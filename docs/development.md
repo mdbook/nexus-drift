@@ -31,7 +31,7 @@ npm run sim           # headless simulation harness (below)
 
 ## Simulation harness
 
-A read-only, headless runner for the sim core, so the game can be run off-screen and its state/telemetry exported deterministically for balance analysis - no browser, no changes to gameplay logic. Lives in `src/sim/` and reuses the existing pure core (`createInitialGameState` + `advanceGame` + `computeDerived`).
+`npm run sim` runs the game headless and exports its state and telemetry for balance analysis. It needs no browser, it's read-only, and a given seed always produces the same output. The code is in `src/sim/` and reuses the pure sim core (`createInitialGameState` + `advanceGame` + `computeDerived`) without changing gameplay logic.
 
 ```bash
 # Snapshot the derived metrics at specific ticks (deterministic for a given seed)
@@ -44,7 +44,14 @@ npm run sim -- --seed 42 --ticks 5000 --every 500 --state --out run.json
 npm run sim -- --seed 42 --ticks 5000 --trace --out run.json
 ```
 
-`--seed` and `--ticks` are required; `--snapshot <csv>` and/or `--every <n>` pick which ticks to capture (default: just the final tick); `--state` adds the full `GameState` (heavy - default is the lightweight `DerivedState` only); `--trace` captures decision traces into `result.traces` (opt-in, behavior-neutral - the sim is byte-identical with tracing off); `--out <path>` writes JSON to a file instead of stdout. Export uses plain `JSON.stringify` and reloads through the existing `migrateGameState` path. See [`docs/agent/sim-harness.md`](docs/agent/sim-harness.md) for the full API and design.
+`--seed` and `--ticks` are required. The rest are optional:
+
+- `--snapshot <csv>` and/or `--every <n>` pick which ticks to capture. Default is just the final tick.
+- `--state` adds the full `GameState`, which is heavy. Without it you get the lightweight `DerivedState` only.
+- `--trace` captures decision traces into `result.traces`. Tracing doesn't change the sim; the run is byte-identical with it off.
+- `--out <path>` writes JSON to a file instead of stdout.
+
+Export uses plain `JSON.stringify`, and the output reloads through the existing `migrateGameState` path. See [`docs/agent/sim-harness.md`](docs/agent/sim-harness.md) for the full API and design.
 
 ## Build and deploy
 

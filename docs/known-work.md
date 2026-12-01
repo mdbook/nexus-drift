@@ -2,9 +2,9 @@
 
 Follow-ups that were deliberately scoped out of earlier releases. Most have an in-source `TODO` comment.
 
-Follow-up work for `3.2.0+` that was deliberately scoped out of `3.1.0`
-because the touch surface was too large for a release polish pass. Each
-item has an in-source `TODO(3.2.0)` comment anchoring it.
+This first group was cut from `3.1.0` and pushed to `3.2.0+` because each
+item touched too much code for a release polish pass. Each one has an
+in-source `TODO(3.2.0)` comment.
 
 - **`computeDerived` lift** - `computeDerived` runs ~15× per tick because
   every subsystem recomputes it independently. Naïve WeakMap memoization is
@@ -34,9 +34,9 @@ item has an in-source `TODO(3.2.0)` comment anchoring it.
 
 ### Audit-pass polish (3.1.4)
 
-Smaller follow-ups surfaced by the 3.1.4 audit that were consciously
-scoped out. Not structural - mostly a11y, tooling, and migration
-tightening. Each of these can be its own tiny PR.
+Smaller follow-ups from the 3.1.4 audit that were left out on purpose.
+None are structural; most are a11y, tooling or migration tightening,
+and each can be its own small PR.
 
 - **TODO: `AchievementsModal` target-scroll effect re-runs per sim
   render.** The sorted list re-creates each sim render at
