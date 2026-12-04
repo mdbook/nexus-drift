@@ -10,7 +10,7 @@ const STEPS: readonly { target: string; title: string; body: string }[] = [
   {
     target: "field",
     title: "This is your colony",
-    body: "Workers mine the nodes on their own and haul everything back to the base in the middle.",
+    body: "Workers mine the nodes on their own and haul everything back to the base at the bottom.",
   },
   {
     target: "field",

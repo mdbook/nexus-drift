@@ -93,12 +93,12 @@ export function secondsUntilAffordable(
   return wait;
 }
 
-/** Short wait label for a buy button: "45s", "3m", "2h". Empty when there is no finite wait. */
+/** Short wait label for a buy button: "45 sec", "3 min", "2 hr" (the button uppercases it, so a bare "m" would read as millions). Empty when there is no finite wait. */
 export function formatWait(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "";
-  if (seconds < 60) return `${Math.ceil(seconds)}s`;
-  if (seconds < 3600) return `${Math.ceil(seconds / 60)}m`;
-  return `${Math.ceil(seconds / 3600)}h`;
+  if (seconds < 60) return `${Math.ceil(seconds)} sec`;
+  if (seconds < 3600) return `${Math.ceil(seconds / 60)} min`;
+  return `${Math.ceil(seconds / 3600)} hr`;
 }
 
 /**

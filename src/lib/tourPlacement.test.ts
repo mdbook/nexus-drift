@@ -16,8 +16,8 @@ describe("placeCoach", () => {
   });
 
   it("goes inside a target that fills the screen, and never leaves the viewport", () => {
-    const pos = placeCoach({ left: 0, top: 40, width: 900, height: 850 }, card, viewport);
-    expect(pos.top).toBe(64);
+    const pos = placeCoach({ left: 0, top: 230, width: 900, height: 660 }, card, viewport);
+    expect(pos.top).toBe(254);
     const phone = placeCoach({ left: 300, top: 0, width: 80, height: 40 }, card, { width: 320, height: 600 });
     expect(phone.left).toBe(12);
     expect(phone.left + card.width).toBeLessThanOrEqual(320 - 8);

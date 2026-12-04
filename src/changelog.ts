@@ -37,7 +37,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         title: "Clearer buying",
         items: [
-          "An upgrade you cannot afford yet used to say Queue, which queued nothing. It now shows the wait until your income covers it, like 45s or 3m, or Save up when income alone will not get there.",
+          "An upgrade you cannot afford yet used to say Queue, which queued nothing. It now shows the wait until your income covers it, like 45 sec or 3 min, or Save up when income alone will not get there.",
           "On desktop, notifications appear over the lower-left of the field instead of on top of the sidebar's buy buttons.",
         ],
       },

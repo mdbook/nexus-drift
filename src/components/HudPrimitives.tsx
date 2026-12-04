@@ -108,7 +108,7 @@ export function UpgradeTile({
   cost: Partial<Record<ResourceKey, number>>;
   /** Why this tile can't be bought right now; `undefined` means purchasable. */
   reason: PurchaseFailReason | undefined;
-  /** Short "time until affordable" label ("45s", "3m"); empty when unknown. */
+  /** Short "time until affordable" label ("45 sec", "3 min"); empty when unknown. */
   wait?: string;
   /** Current per-upgrade autobuy opt-in (`upgradeAutoFlags[key] ?? false`). */
   autoOn: boolean;

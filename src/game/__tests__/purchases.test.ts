@@ -241,9 +241,9 @@ describe("secondsUntilAffordable", () => {
   });
 
   it("formats the wait for a button label", () => {
-    expect(formatWait(44.2)).toBe("45s");
-    expect(formatWait(61)).toBe("2m");
-    expect(formatWait(7200)).toBe("2h");
+    expect(formatWait(44.2)).toBe("45 sec");
+    expect(formatWait(61)).toBe("2 min");
+    expect(formatWait(7200)).toBe("2 hr");
     expect(formatWait(Infinity)).toBe("");
     expect(formatWait(0)).toBe("");
   });
