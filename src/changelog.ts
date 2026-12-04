@@ -16,6 +16,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.8.4",
+    badge: "Standing Still",
+    summary:
+      "One more frame-rate pass: the parts of the field that stand still stop being redrawn for nothing.",
+    sections: [
+      {
+        title: "Performance",
+        items: [
+          "Turrets, missile silos and resource nodes are redrawn when the simulation steps, 30 times a second, instead of on every screen frame. On a 120 Hz display that skips three of every four redraws for them, which leaves more of each frame for the things that move.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.8.3",
     badge: "Glide",
     summary: "More of the same quiet work: smoother missiles and less redrawing in the side panels.",
