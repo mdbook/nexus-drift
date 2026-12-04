@@ -26,6 +26,7 @@ import { EventBackdrop } from "@/components/EventBackdrop";
 import { EventChip } from "@/components/EventChip";
 import { FieldStatsStrip } from "@/components/FieldStatsStrip";
 import { FieldSvg } from "@/components/FieldSvg";
+import { FpsOverlay } from "@/components/FpsOverlay";
 import { AdminPanel } from "@/components/AdminPanel";
 import { ResourcePill, StatusBadge } from "@/components/HudPrimitives";
 import { Sidebar } from "@/components/Sidebar";
@@ -76,6 +77,7 @@ import { cn } from "@/lib/cn";
 import { isBetaBuild } from "@/lib/isBetaBuild";
 import { ADMIN_SPEED_PRESETS } from "@/game/adminCommands";
 import { useGameLoop } from "@/hooks/useGameLoop";
+import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { INITIAL_MANUAL_OVERRIDE_SEQUENCE, recordManualOverrideClick } from "@/lib/manualOverride";
 
 function useAdminPanel() {
@@ -357,7 +359,13 @@ export default function App() {
     return loaded;
   });
   const { open: adminOpen, setOpen: setAdminOpen } = useAdminPanel();
-  const { game, derived, uiGame, uiDerived, mutateGame } = useGameLoop(initialGame, speed);
+  // Coarse-pointer desktop layouts (iPad) keep the tick-rate field to stay inside their render budget.
+  const lowFxMode = useLowFxMode();
+  const { game, fieldGame, derived, uiGame, uiDerived, mutateGame } = useGameLoop(
+    initialGame,
+    speed,
+    !lowFxMode
+  );
   const {
     liveVersion,
     updateAvailable,
@@ -876,7 +884,7 @@ export default function App() {
             )}
 
             <div className={`min-h-0 flex-1 overflow-hidden rounded-[20px] ${fieldFooterInsetClass}`}>
-              <FieldSvg game={game} derived={derived} interactions={fieldInteractions} />
+              <FieldSvg game={fieldGame} derived={derived} interactions={fieldInteractions} />
             </div>
 
             <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5 bg-slate-950/80 backdrop-blur-sm">
@@ -919,6 +927,8 @@ export default function App() {
           />
         </div>
       </div>
+
+      {adminOpen && <FpsOverlay />}
 
       {adminOpen && (
         <AdminPanel

@@ -19,13 +19,15 @@ npm run format:check
 
 ## Test Coverage
 
-342 tests total across:
+353 tests total across:
 
 - `src/game/__tests__/advanceGame.test.ts` (152) — simulation invariants, subsystem behavior, achievement edge cases, projectile behavior, corruption linger, worker-slot gating/costs, surround-pressure combat, save/load round-trip, turret/scout/sentinel/city HP, multi-class enemy targeting, missile silo subsystem, worker class abilities, worker corruption + warden parasite latch, warden kill credit, sentinel cleanse, worker reboot, `stepWardenSpawn` gates, `xpForLevel` curve pin, `archiveLog` routing/cap/migration.
 - `src/game/__tests__/aiBehavior.test.ts` (30) — worker path safety, commitment, flee-direction retargeting, crowded-node avoidance, archetype targeting, brute target stability, squad bucketing, sentinel intercept priority, scout finish-bias, sticky retarget threshold, ambusher dash, ghost reposition, group dispersal, threat-field path weighting, spook memory.
 - `src/game/__tests__/interactionAchievements.test.ts` (16) — interaction-driven achievement paths, event HUD linger, anomaly gating, migration of newer interaction fields, manual-override timing, and the 4.0 operator-model achievements (`first_manual_purchase` fires on a manual buy but never from autobuy, `autobuy_off_milestone` continuous-tick threshold + reset + no spurious fire, `full_manual_run` needs tier 3 AND autobuy off).
 - `src/game/__tests__/adminCommands.test.ts` (6) — admin resource grants, upgrade mutation, timed event trigger/revert, seeded enemy spawning, corruption cleanup, shell-effect commands for speed/banner.
 - `src/game/__tests__/awayProgress.test.ts` (4) — away progress: no credit under `AWAY.minMs` or for a bad duration, passive-rate credit for the four mined resources only (flux, cores and runtime untouched) plus one `away` toast, the `AWAY.capMs` clamp, and duration formatting.
+- `src/lib/fps.test.ts` (7) — admin FPS readout smoothing math: `computeFps` / `computeFrameTimeMs` fall back to 0 with under 2 samples or a non-advancing window, even-delta windows give the right fps, known and uneven windows give the expected average.
+- `src/lib/interpolateField.test.ts` (4) — per-frame field smoothing: a moving unit is blended between two ticks while everything else is the newer tick by identity, alpha 1 or the same state returns the newer tick, teleports and newly spawned units snap, and neither tick is mutated.
 - `src/game/__tests__/notifications.test.ts` (4) — unified notification queue idempotence, dismissal, visible-window tick gating, post-expiry promotion.
 - `src/game/__tests__/persistence.test.ts` (12) — empty-store cold start, save→load round-trip, the saved-at stamp round-trip, `clearSavedState` wipe + later-save suppression, malformed-JSON fallback, partial-save guard, v13 autobuy-flag migration (pre-13 → `master="all"`, fresh → `"none"`, explicit v13 choice preserved), and the 4.0 onboarding flag (`state.meta.v4OnboardingSeen` — fresh=false, pre-4.0 migrate=true, stored flag survives save/load).
 - `src/game/__tests__/purchases.test.ts` (13) — `purchaseUpgrade` success/insufficient/tier-gated/max-level + `enforceGates:false`, and autobuy flag gating (`master="none"` zero buys, `"custom"` skips opted-out upgrades, `"all"` buys cheapest first).

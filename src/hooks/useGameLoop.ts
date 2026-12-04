@@ -5,10 +5,13 @@ import { TICK_MS } from "@/game/constants";
 import { cloneGameState } from "@/game/factories";
 import { saveGameState } from "@/game/persistence";
 import { computeDerived } from "@/game/selectors";
+import { interpolateField } from "@/lib/interpolateField";
 import type { DerivedState, GameState } from "@/game/types";
 
 type Snapshot = {
   game: GameState;
+  /** What the field draws: `game`, or a per-frame blend of the last two ticks when smoothing is on. Render-only. */
+  fieldGame: GameState;
   derived: DerivedState;
   uiGame: GameState;
   uiDerived: DerivedState;
@@ -18,6 +21,7 @@ type Snapshot = {
 function snapshotFrom(game: GameState): Snapshot {
   return {
     game,
+    fieldGame: game,
     derived: computeDerived(game),
     uiGame: game,
     uiDerived: computeDerived(game),
@@ -29,9 +33,17 @@ const SAVE_INTERVAL_MS = 30_000;
 const UI_REFRESH_MS = 125;
 const MAX_TICKS_PER_FRAME = 180;
 
-export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): Snapshot {
+/**
+ * `smoothField` redraws the field every display frame with unit positions
+ * blended between the last two sim ticks (see `interpolateField`), so motion
+ * runs at the screen's refresh rate instead of the 30/s tick rate. The blend is
+ * published as `fieldGame`; `game` always stays the real tick.
+ */
+export function useGameLoop(initialGameState: GameState, speedMultiplier = 1, smoothField = true): Snapshot {
   const [snapshot, setSnapshot] = useState<Snapshot>(() => snapshotFrom(cloneGameState(initialGameState)));
   const gameRef = useRef<GameState>(snapshot.game);
+  const prevTickRef = useRef<GameState>(snapshot.game);
+  const smoothRef = useRef(smoothField);
   const speedRef = useRef(speedMultiplier);
   const animFrameRef = useRef(0);
   const accumulatorRef = useRef(0);
@@ -42,16 +54,19 @@ export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): S
   const runtimeCarryRef = useRef(0);
   useEffect(() => {
     speedRef.current = speedMultiplier;
-  }, [speedMultiplier]);
+    smoothRef.current = smoothField;
+  }, [speedMultiplier, smoothField]);
 
   const mutateGame = useCallback((updater: (draft: GameState) => void) => {
     const next = cloneGameState(gameRef.current);
     updater(next);
     const nextDerived = computeDerived(next);
     gameRef.current = next;
+    prevTickRef.current = next;
     setSnapshot((prev) => ({
       ...prev,
       game: next,
+      fieldGame: next,
       derived: nextDerived,
       uiGame: next,
       uiDerived: nextDerived,
@@ -78,6 +93,7 @@ export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): S
       let current = gameRef.current;
       let ticked = false;
       while (accumulatorRef.current >= TICK_MS) {
+        prevTickRef.current = current;
         current = advanceGame(current);
         accumulatorRef.current -= TICK_MS;
         ticked = true;
@@ -87,6 +103,12 @@ export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): S
         current.stats.runtimeMs += runtimeCarryRef.current;
         runtimeCarryRef.current = 0;
         gameRef.current = current;
+      }
+      const field = smoothRef.current
+        ? interpolateField(prevTickRef.current, current, accumulatorRef.current / TICK_MS)
+        : current;
+
+      if (ticked) {
         const nextDerived = computeDerived(current);
         const refreshUi = now - lastUiRefreshRef.current >= UI_REFRESH_MS;
         if (refreshUi) {
@@ -95,6 +117,7 @@ export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): S
         setSnapshot((prev) => ({
           ...prev,
           game: current,
+          fieldGame: field,
           derived: nextDerived,
           uiGame: refreshUi ? current : prev.uiGame,
           uiDerived: refreshUi ? nextDerived : prev.uiDerived,
@@ -104,6 +127,8 @@ export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): S
           lastSaveRef.current = now;
           saveGameState(current);
         }
+      } else if (smoothRef.current) {
+        setSnapshot((prev) => ({ ...prev, fieldGame: field }));
       }
 
       animFrameRef.current = requestAnimationFrame(frame);
@@ -132,9 +157,11 @@ export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): S
         if (applyAwayProgress(next, awayMs)) {
           const nextDerived = computeDerived(next);
           gameRef.current = next;
+          prevTickRef.current = next;
           setSnapshot((prev) => ({
             ...prev,
             game: next,
+            fieldGame: next,
             derived: nextDerived,
             uiGame: next,
             uiDerived: nextDerived,
