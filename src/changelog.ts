@@ -28,12 +28,14 @@ export const CHANGELOG: ChangelogEntry[] = [
           "The Upgrades tab shows a count of what you can afford right now.",
           "The field sits at the bottom of its space, so the spare height reads as sky.",
           "Toasts land above the tab bar. The tour switches tabs on its own to show each step.",
+          "In a browser with its toolbars showing, the Field tab drops the achievement row and the upgrade icon row so the field keeps its shape. The achievement count moves up beside the combat and corruption badges.",
+          "Nothing leaves a gap on the right: five resource pills fill both rows, and the autobuy switch runs the full width.",
         ],
       },
       {
         title: "Sideways",
         items: [
-          "Turn the phone and the field takes the left side with a panel beside it. The tabs move to the right edge, and Field becomes Status: combo, events and the live counts.",
+          "Turn the phone and the field takes the left side with a panel beside it. The tabs move to a slim strip on the right edge, and Field becomes Status: combo, events and the live counts.",
           "The layout keeps clear of the notch and the home bar.",
           "The tour card sits beside the field instead of on top of it.",
         ],

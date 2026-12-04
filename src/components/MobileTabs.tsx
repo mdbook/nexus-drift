@@ -32,7 +32,7 @@ export function MobileTabBar({
   return (
     <nav
       aria-label="Sections"
-      className="hidden shrink-0 gap-1 rounded-[28px] border border-white/10 bg-black/25 p-1 phone:flex land:flex-col land:justify-center"
+      className="hidden shrink-0 gap-1 rounded-[28px] border border-white/10 bg-black/25 p-1 phone:flex land:flex-col land:justify-around"
     >
       {TABS.map(({ key, label, landscapeLabel, icon: Icon }) => {
         const active = tab === key;
@@ -46,7 +46,7 @@ export function MobileTabBar({
             aria-pressed={active}
             aria-label={ready > 0 ? `${text}, ${ready} ready to buy` : text}
             className={cn(
-              "flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 rounded-3xl border text-[10px] uppercase tracking-[0.18em] transition-colors land:w-16 land:flex-none land:tracking-[0.1em]",
+              "flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 rounded-3xl border text-[10px] uppercase tracking-[0.18em] transition-colors land:w-[58px] land:flex-none land:text-[9px] land:tracking-[0.06em]",
               active ? "border-cyan-200/30 bg-white/12 text-white" : "border-transparent text-white/45"
             )}
           >

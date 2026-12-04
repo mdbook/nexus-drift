@@ -332,7 +332,8 @@ const SectorStatusCard = memo(function SectorStatusCard({
 
 const PHONE_RESOURCE_COLUMNS: Record<number, string> = {
   4: "phone:grid-cols-4",
-  5: "phone:grid-cols-3 land:grid-cols-5",
+  // Five pills: three over two wide ones, so the second row has no empty slot.
+  5: "phone:grid-cols-6 phone:[&>*]:col-span-2 phone:[&>*:nth-child(n+4)]:col-span-3 land:grid-cols-5 land:[&>*]:!col-span-1",
   6: "phone:grid-cols-3 land:grid-cols-6",
 };
 
@@ -381,16 +382,33 @@ function AchievementRibbon({
           );
         })}
       </div>
-      <button
-        type="button"
-        className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/35 transition hover:bg-white/10 hover:text-white/70"
-        onClick={() => onOpen()}
-        title="View achievements"
-        aria-label={`Open achievements (${ids.length} of ${ACHIEVEMENT_DEFS.length} unlocked)`}
-      >
-        {ids.length}/{ACHIEVEMENT_DEFS.length}
-      </button>
+      <AchievementCount unlocked={ids.length} onOpen={onOpen} />
     </div>
+  );
+}
+
+function AchievementCount({
+  unlocked,
+  onOpen,
+  className,
+}: {
+  unlocked: number;
+  onOpen: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/35 transition hover:bg-white/10 hover:text-white/70",
+        className
+      )}
+      onClick={() => onOpen()}
+      title="View achievements"
+      aria-label={`Open achievements (${unlocked} of ${ACHIEVEMENT_DEFS.length} unlocked)`}
+    >
+      {unlocked}/{ACHIEVEMENT_DEFS.length}
+    </button>
   );
 }
 
@@ -534,7 +552,7 @@ export default function App() {
   const hasActiveEvents = derived.activeEvents.length > 0;
   const unlockedAchievementIds = (Object.keys(game.achievements) as AchievementId[]).reverse();
   // Sideways on a phone the footer readouts live in the side panel, so the field keeps its full height.
-  const fieldFooterInsetClass = landscapePhone ? "" : "mb-[124px] lg:mb-[83px]";
+  const fieldFooterInsetClass = landscapePhone ? "" : "mb-[124px] short:mb-[84px] lg:mb-[83px]";
   const readyUpgrades = useMemo(
     () =>
       visibleUpgradeDefs(uiGame, uiDerived).filter(
@@ -868,7 +886,8 @@ export default function App() {
       </div>
       {/* Status readouts follow the 8/s UI snapshot like the sidebar: redrawing them on every sim tick costs more than the field between ticks. */}
       <FieldStatsStrip game={uiGame} derived={uiDerived} />
-      <div className="lg:hidden">
+      {/* Short upright phones drop this row: the Upgrades tab shows the same thing. */}
+      <div className="lg:hidden short:hidden">
         <UpgradeIndicatorRail game={uiGame} derived={uiDerived} upgradeIcons={upgradeIcons} />
       </div>
     </>
@@ -1067,9 +1086,23 @@ export default function App() {
                   Corruption {derived.activeCorruptionNodes}
                 </StatusBadge>
               </div>
+              {/* Short upright phones: the achievement row is hidden, its count moves up here. */}
+              {unlockedAchievementIds.length > 0 && (
+                <AchievementCount
+                  unlocked={unlockedAchievementIds.length}
+                  onOpen={openAchievements}
+                  className="hidden short:block"
+                />
+              )}
             </div>
 
-            {!landscapePhone && <AchievementRibbon ids={unlockedAchievementIds} onOpen={openAchievements} />}
+            {!landscapePhone && (
+              <AchievementRibbon
+                ids={unlockedAchievementIds}
+                onOpen={openAchievements}
+                className="short:hidden"
+              />
+            )}
 
             {/* Upright phones: the field sits on the bottom of its space, the spare height reads as sky. */}
             <div

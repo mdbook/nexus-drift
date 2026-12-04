@@ -103,7 +103,7 @@ export const Sidebar = memo(function Sidebar({
           className="mt-2 flex flex-wrap items-center justify-between gap-2 land:mt-0 land:gap-1.5"
         >
           <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Autobuy</span>
-          <div className="flex items-center gap-2.5 land:contents">
+          <div className="flex items-center gap-2.5 phone:w-full phone:flex-wrap phone:gap-1.5 land:contents">
             {/* 4.0 — Idle Mode quick-toggle: one tap flips master to All (the old
                 hands-off idle sim); tapping again while on returns to manual.
                 4.1.0 — when active it reads as a LIT status indicator (glowing
@@ -126,7 +126,7 @@ export const Sidebar = memo(function Sidebar({
             <div
               role="group"
               aria-label="Autobuy master switch"
-              className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 p-0.5"
+              className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 p-0.5 phone:flex-1"
             >
               {MASTER_OPTIONS.map((option) => {
                 const active = game.upgradeAutoMaster === option.value;
@@ -137,7 +137,7 @@ export const Sidebar = memo(function Sidebar({
                     onClick={() => onSetAutoMaster(option.value)}
                     aria-pressed={active}
                     className={cn(
-                      "inline-flex min-h-[36px] items-center justify-center rounded-full px-3 text-[10px] font-medium uppercase tracking-[0.18em] transition-colors",
+                      "inline-flex min-h-[36px] items-center justify-center rounded-full px-3 text-[10px] font-medium uppercase tracking-[0.18em] transition-colors phone:flex-1",
                       active ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"
                     )}
                   >
