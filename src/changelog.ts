@@ -16,6 +16,27 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.8.6",
+    badge: "Open Field",
+    summary: "The field stops being a dark box inside its panel, and the screen gets a little denser.",
+    sections: [
+      {
+        title: "Look",
+        items: [
+          "The field has no black backdrop of its own any more. Nodes, crews and the city sit straight on the panel, the ground runs out to the panel edges, and the dark bar under the field is gone. The day and night shift now tints the whole field panel.",
+          "On a phone the field takes the shape of the world, so the empty bands above and below it are gone.",
+          "Tighter spacing: slimmer resource pills and stat tiles, smaller gaps in the side panels, a little less page margin.",
+          "Upgrade tiles are shorter. The name sits beside its icon, and the buy label stays on one line.",
+          "On narrower desktop windows the upgrade list is one column and the economy tiles are two by two, so labels no longer run out of their tiles.",
+        ],
+      },
+      {
+        title: "Performance",
+        items: ["An upgrade tile redraws only when its own numbers change."],
+      },
+    ],
+  },
+  {
     version: "4.8.5",
     badge: "Straight Answers",
     summary: "A read-through of everything the game tells you, fixing the places where it was wrong.",

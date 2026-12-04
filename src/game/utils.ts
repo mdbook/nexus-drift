@@ -149,3 +149,9 @@ export function makeStars(count: number) {
 export function stateSafe(value: number) {
   return Number.isFinite(value) ? value : 0;
 }
+
+/** 0 at midnight, 1 at noon, over the 30 minute day. Drives the night events and the field's day tone. */
+export function dayFactor(runtimeMs: number) {
+  const cycleMs = 30 * 60_000;
+  return Math.sin(((runtimeMs % cycleMs) / cycleMs) * Math.PI * 2) * 0.5 + 0.5;
+}

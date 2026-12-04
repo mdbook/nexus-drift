@@ -36,13 +36,13 @@ export function ResourcePill({
   tint: string;
 }) {
   return (
-    <Card className="flex items-center gap-3 rounded-3xl border-white/10 bg-white/5 px-3 py-2">
-      <div className="rounded-2xl bg-white/[0.08] p-2">
+    <Card className="flex items-center gap-2.5 rounded-3xl border-white/10 bg-white/5 px-3 py-1.5">
+      <div className="rounded-2xl bg-white/[0.08] p-1.5">
         <Icon className="h-4 w-4" style={{ color: tint }} />
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-[10px] uppercase tracking-[0.22em] text-white/45">{label}</div>
-        <div className="text-lg font-semibold text-white">{fmt(value)}</div>
+        <div className="text-lg font-semibold leading-6 text-white">{fmt(value)}</div>
       </div>
       <div className="text-right">
         <div className="text-[10px] uppercase tracking-[0.2em] text-white/35">rate</div>
@@ -57,9 +57,9 @@ export function ResourcePill({
 
 export function StatTile({ label, value, tint }: { label: string; value: string | number; tint?: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+    <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-1.5">
       <div className="text-[10px] uppercase tracking-[0.22em] text-white/40">{label}</div>
-      <div className="mt-0.5 text-lg font-semibold" style={{ color: tint ?? "rgba(255,255,255,0.95)" }}>
+      <div className="text-lg font-semibold leading-6" style={{ color: tint ?? "rgba(255,255,255,0.95)" }}>
         {value}
       </div>
     </div>
@@ -124,15 +124,18 @@ export const UpgradeTile = memo(function UpgradeTile({
   return (
     <div
       className={cn(
-        "rounded-3xl border px-3 py-2.5 transition-colors",
+        "rounded-3xl border px-3 py-2 transition-colors",
         purchasable ? "border-emerald-300/25 bg-emerald-300/[0.06]" : "border-white/10 bg-white/5"
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="rounded-2xl bg-white/10 p-2">
-          <Icon className="h-4 w-4 text-white/85" />
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="shrink-0 rounded-2xl bg-white/10 p-1.5">
+            <Icon className="h-4 w-4 text-white/85" />
+          </div>
+          <div className="min-w-0 text-sm font-medium leading-tight text-white">{def.label}</div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => onToggleAuto(def.key)}
@@ -151,9 +154,8 @@ export const UpgradeTile = memo(function UpgradeTile({
           <div className="text-[10px] uppercase tracking-[0.22em] text-white/40">v{level}</div>
         </div>
       </div>
-      <div className="mt-2 text-sm font-medium text-white">{def.label}</div>
-      <div className="mt-0.5 text-[11px] leading-snug text-white/45">{def.effectText}</div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.18em]">
+      <div className="mt-1.5 text-[11px] leading-snug text-white/45">{def.effectText}</div>
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.18em]">
         <button
           type="button"
           onClick={() => onBuy(def.key)}
@@ -161,7 +163,7 @@ export const UpgradeTile = memo(function UpgradeTile({
           title={buy.title}
           aria-label={purchasable ? `Buy ${def.label} for ${costText}` : `${def.label}: ${buy.title}`}
           className={cn(
-            "inline-flex min-h-[40px] items-center justify-center rounded-full border px-4 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[32px]",
+            "inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[32px]",
             purchasable
               ? "border-emerald-300/30 bg-emerald-300/15 text-emerald-100 hover:bg-emerald-300/25"
               : cn("cursor-not-allowed border-white/10 bg-white/5", buy.tone)

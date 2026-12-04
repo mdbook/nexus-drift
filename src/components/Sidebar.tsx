@@ -53,7 +53,7 @@ export const Sidebar = memo(function Sidebar({
   });
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 lg:h-full lg:overflow-y-auto">
+    <div className="flex min-w-0 flex-col gap-2 lg:h-full lg:overflow-y-auto">
       <Card className={`${PANEL_CLASS} shrink-0 p-3`}>
         <div className="flex items-center justify-between">
           <div>
@@ -65,7 +65,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-4">
           <StatTile label="Income" value={`${fmt(derived.totalIncome)}/s`} tint="rgba(130,255,210,0.95)" />
           <StatTile
             label="Health"
@@ -76,14 +76,14 @@ export const Sidebar = memo(function Sidebar({
           <StatTile label="Stability" value={`${Math.round(stabilityPct)}%`} tint="rgba(160,235,255,0.95)" />
         </div>
 
-        <div className="mt-3">
+        <div className="mt-2">
           <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-white/40">
             <span>Threat / Defense Balance</span>
             <span>
               {derived.defenseScore.toFixed(1)} : {derived.threatScore.toFixed(1)}
             </span>
           </div>
-          <Progress value={stabilityPct} className="mt-2 h-2 bg-white/10" />
+          <Progress value={stabilityPct} className="mt-1.5 h-2 bg-white/10" />
         </div>
       </Card>
 
@@ -98,7 +98,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div data-tour="autobuy" className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div data-tour="autobuy" className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Autobuy</span>
           <div className="flex items-center gap-2.5">
             {/* 4.0 — Idle Mode quick-toggle: one tap flips master to All (the old
@@ -146,13 +146,13 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <StatTile label="Active Turrets" value={derived.activeTurrets} tint="rgba(255,255,255,0.95)" />
           <StatTile label="Active Scouts" value={derived.activeScouts} tint="rgba(220,180,255,0.95)" />
           <StatTile label="Sentinels" value={derived.activeSentinels} tint="rgba(251,191,36,0.95)" />
         </div>
 
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           {visibleUpgrades.map((def) => {
             const Icon = upgradeIcons[def.key];
             const cost = nextUpgradeCost(def, game.upgrades[def.key]);
@@ -185,7 +185,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <StatTile label="Combat Contacts" value={derived.combatThreats} tint="rgba(255,170,170,0.95)" />
           <StatTile label="Corruptors" value={derived.corruptorCount} tint="rgba(220,170,255,0.95)" />
           <StatTile label="Corrupted Nodes" value={derived.corruptedNodes} tint="rgba(220,170,255,0.95)" />
@@ -198,7 +198,7 @@ export const Sidebar = memo(function Sidebar({
           <StatTile label="Purges" value={game.stats.purges} tint="rgba(220,190,255,0.95)" />
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <StatTile
             label="Threat Tier"
             value={`T${derived.progression.rawTier} ${derived.progression.label}`}
@@ -223,7 +223,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
         )}
 
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="mt-2 grid grid-cols-3 gap-2">
           <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
             <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">Ore Rot</div>
             <div className="mt-1 text-sm font-medium text-white/80">{derived.corruptedByType.ore}</div>
