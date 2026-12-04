@@ -75,7 +75,8 @@ export type UpgradeKey =
   | "archive"
   | "focusedBeam"
   | "missileLauncher"
-  | "tar";
+  | "tar"
+  | "dodge";
 export type StatusTone = "danger" | "toxic" | "ready" | "calm";
 
 export type LogCategory =
@@ -181,6 +182,10 @@ export type Agent = {
   cargoLoad: number;
   /** 4.12 - ticks until this worker can drop another tar patch (see `WORKER_DEFENSE.tar`). */
   tarCooldown: number;
+  /** 4.13 - while > 0 the worker is mid-dodge and takes no damage (see `WORKER_DEFENSE.dodge`). */
+  dodgeTicks: number;
+  /** 4.13 - ticks until this worker can dodge again. */
+  dodgeCooldown: number;
   /**
    * 4.0 — soft player nudge stamped by `suggestWorkerToNode` (`kind: "node"`) or a
    * forced Send-home command stamped by `suggestWorkerHome` (`kind: "home"`, 4.1.0).
@@ -416,6 +421,8 @@ export type Stats = {
   /** Running ticks with 3+ corrupted workers simultaneously — resets if count drops below 3. */
   corruptedWorkerOutbreakTicks: number;
   turretsBroken: number;
+  /** 4.13 — workers knocked out by enemies (each one costs a reboot and its cargo). Migration backfills `?? 0`. */
+  workersLost: number;
   eventsExperienced: string[];
   eventTagsInspected: string[];
   touristClicks: number;

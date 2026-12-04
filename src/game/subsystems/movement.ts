@@ -18,6 +18,7 @@ import {
   WORKER_ABILITIES,
   WORKER_BLOCKING,
   WORKER_AI,
+  WORKER_DEFENSE,
   WORKER_LEAD,
   ZAPPER,
 } from "@/game/balance";
@@ -201,6 +202,8 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       if (agent.sprintCooldown > 0) agent.sprintCooldown -= 1;
       if (agent.sprintTicks > 0) agent.sprintTicks -= 1;
       if (agent.tarCooldown > 0) agent.tarCooldown -= 1;
+      if (agent.dodgeCooldown > 0) agent.dodgeCooldown -= 1;
+      if (agent.dodgeTicks > 0) agent.dodgeTicks -= 1;
       if (agent.kind === "miner") agent.overclockTicks = 0;
       return;
     }
@@ -233,6 +236,8 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     if (agent.sprintCooldown > 0) agent.sprintCooldown -= 1;
     if (agent.sprintTicks > 0) agent.sprintTicks -= 1;
     if (agent.tarCooldown > 0) agent.tarCooldown -= 1;
+    if (agent.dodgeCooldown > 0) agent.dodgeCooldown -= 1;
+    if (agent.dodgeTicks > 0) agent.dodgeTicks -= 1;
 
     updateThreatMemory(agent, combatEnemies);
 
@@ -270,7 +275,11 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     // or recovering — if they're mid-panic the normal exit radius persists.
     const recovering = agent.damageTicks > 0 && agent.hp < agent.maxHp * WORKER.recoveryHpThreshold;
     const nodeWorkRadius = clamp(node.size * 0.45, 16, 24);
-    const atNode = !recovering && Math.hypot(node.x - agent.x, node.y - agent.y) <= nodeWorkRadius;
+    // 4.13 - a worker that just dodged bolts like one that was hit: no holding the node on a miss.
+    const atNode =
+      !recovering &&
+      agent.dodgeTicks <= 0 &&
+      Math.hypot(node.x - agent.x, node.y - agent.y) <= nodeWorkRadius;
     const threatRadius =
       agent.evadeTicks > 0
         ? EVADE_EXIT_RADIUS
@@ -384,10 +393,12 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       const veteranBonus = 1 + agent.veteranRank * 0.05;
       const sprintMult =
         agent.kind === "runner" && agent.sprintTicks > 0 ? WORKER_ABILITIES.sprintSpeedMult : 1;
+      const dodgeMult = agent.dodgeTicks > 0 ? WORKER_DEFENSE.dodge.speedMult : 1;
       const evadeSpeed =
         agent.speed *
         agent.speedMod *
         sprintMult *
+        dodgeMult *
         veteranBonus *
         (WORKER.evadeSpeedBase +
           Math.min(WORKER.evadeSpeedPanicCap, agent.panic / WORKER.evadePanicDivisor)) *

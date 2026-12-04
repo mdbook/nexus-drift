@@ -162,6 +162,16 @@ export const upgradeDefs: UpgradeDef[] = [
     minTier: 1,
     maxLevel: WORKER_DEFENSE.tar.maxLevel,
   },
+  {
+    key: "dodge",
+    label: "Dodge Jets",
+    baseCost: { ore: UPGRADES.dodge.baseCost, gems: GEM_UPGRADE_COST.dodge },
+    growth: UPGRADES.dodge.growth,
+    effectText:
+      "Workers slip the first hits of an attack. Longer and more often per level (costs ore + gems).",
+    minTier: 1,
+    maxLevel: WORKER_DEFENSE.dodge.maxLevel,
+  },
 ];
 
 export function getUpgradeDef(key: UpgradeDef["key"]) {

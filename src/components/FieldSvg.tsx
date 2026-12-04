@@ -2727,6 +2727,20 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                 stroke="rgba(255,255,255,0.09)"
                 strokeDasharray="4 5"
               />
+              {/* 4.13 - mid-dodge: a thin broken white ring that fades as the window closes. */}
+              {agent.dodgeTicks > 0 && !isRebooting && (
+                <circle
+                  cx={agent.x}
+                  cy={agent.y}
+                  r="19"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.85)"
+                  strokeWidth="1.5"
+                  strokeDasharray="10 7"
+                  opacity={Math.min(1, agent.dodgeTicks / 12)}
+                  pointerEvents="none"
+                />
+              )}
               {/* 4.11 — pack fill: a small bar under the worker in the colour of what it mostly carries. */}
               {agent.cargoLoad > 0 &&
                 !isRebooting &&

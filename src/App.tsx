@@ -19,6 +19,7 @@ import {
   Rocket,
   Shield,
   Swords,
+  Wind,
   Zap,
 } from "lucide-react";
 import { Background } from "@/components/Background";
@@ -142,6 +143,7 @@ const upgradeIcons: Record<UpgradeKey, ComponentType<{ className?: string }>> = 
   focusedBeam: Zap,
   missileLauncher: Rocket,
   tar: Droplets,
+  dodge: Wind,
 };
 
 const PUBLIC_SPEEDS = [1, 2, 4] as const;
