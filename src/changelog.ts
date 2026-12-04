@@ -16,6 +16,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.10.1",
+    badge: "Heads Up",
+    summary: "Full screen now shows your resources along the top.",
+    sections: [
+      {
+        title: "Full screen",
+        items: [
+          "Your resource counts sit in small pills along the top of the full screen field. On a computer they show the rate too.",
+          "Notifications sit just under them, on the right.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.10.0",
     badge: "Wide Open",
     summary: "Full screen mode: the field takes the whole screen and everything else steps aside.",

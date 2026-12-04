@@ -37,9 +37,9 @@ The button in the field's top right corner toggles `useFieldFullscreen` (`src/ho
 
 - **The layout does the filling**: the shell goes `invisible` and the field card alone opts back in with `visible !fixed inset-0`. The card's header row, the achievement ribbon and the footer HUD are not shown, and the footer inset is dropped. Nothing is unmounted, so leaving the mode restores the page as it was.
 - **Browser full screen is an extra**: `requestFullscreen` is called where it exists (not iPhone Safari). Leaving browser full screen (Esc, a system gesture) leaves the mode via `fullscreenchange`; Esc also works without it.
-- Overlays that render outside the shell (toasts, worker popover, tooltips, tour, dialogs) stay on top. Toasts move to the top right, beside the leave button (`NotificationStack` `topRight`), and stack downward; the pick-then-send chip moves to the top left on a sideways phone and to the bottom on an upright one so the two never overlap. Starting the tour leaves the mode first.
+- Overlays that render outside the shell (toasts, worker popover, tooltips, tour, dialogs) stay on top. The top strip is the HUD: `ResourceBar` `floating` takes the resource row out of the hidden shell (`visible fixed`, compact `ResourcePill`s, no rate on phones, taps pass through) and the leave button sits at its right end. Toasts move to the top right under that strip (`NotificationStack` `topRight`, one row lower on an upright phone where the pills wrap to two rows) and stack downward; the pick-then-send chip sits under the strip too, at the left on a sideways phone and at the bottom on an upright one, so the three never overlap. Starting the tour leaves the mode first.
 - Upright screens only gain sky, so a `portrait:` hint asks the player to turn the screen.
-- Anything new inside the shell that must show in full screen has to live inside the field card.
+- Anything new inside the shell that must show in full screen has to live inside the field card, or opt back in with `visible fixed` the way the resource bar does.
 
 ## Grid And Flex Children Must Have `min-w-0`
 
