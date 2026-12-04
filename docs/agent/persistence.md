@@ -1,7 +1,7 @@
 # Persistence & Save Migration
 
-**Source files:** `src/game/factories.ts`, `src/game/persistence.ts`, `src/game/types.ts`
-**Tests:** `src/game/__tests__/persistence.test.ts`, save-migration assertions in `advanceGame.test.ts`
+**Source files:** `src/game/factories.ts`, `src/game/persistence.ts`, `src/game/awayProgress.ts`, `src/game/types.ts`
+**Tests:** `src/game/__tests__/persistence.test.ts`, `src/game/__tests__/awayProgress.test.ts`, save-migration assertions in `advanceGame.test.ts`
 **Key invariants:** any GameState field change touches three places; migration always stamps `SCHEMA_VERSION`; RNG state restored from `rng.state`, not just `citySeed`; `spawnTick` / `dyingTicks` are renderer-only.
 
 ## Save Slot
@@ -12,7 +12,13 @@ Autosaves to `localStorage["nexusDriftSave"]` every 30 seconds, plus a flush whe
 
 Save migration must restore the serialized RNG state from `rng.state`, not just `citySeed`, or long-run determinism breaks after reload.
 
-Hidden tabs pause the accumulator — no catch-up burst on refocus.
+Hidden tabs pause the accumulator: no catch-up burst on refocus. Instead, away time is paid as a flat credit (see below).
+
+## Away Progress (4.6.0)
+
+`saveGameState(state, savedAt)` also writes `localStorage["nexusDriftSave:savedAt"]`, the wall-clock time the state was last live. It sits beside the save, not in `GameState`, so there is no schema change and the sim never sees it. A hidden tab does not tick, so every save made while hidden is stamped with the hide time, not the current time.
+
+`applyAwayProgress(state, awayMs)` in `src/game/awayProgress.ts` credits `computeDerived(state).rates` for gold, ore, gems and energy over the away time, clamped by `AWAY` in `balance.ts` (`minMs` 1 minute, `capMs` 8 hours), and queues an `away` notification. Nothing else advances: no mining, combat, events, XP or `stats.runtimeMs`. It has two callers, both UI path: the `App.tsx` load initializer (`Date.now() - loadSavedAt()`) and the `useGameLoop` tab-return handler, which saves right after crediting so a quick close cannot pay the same stretch twice. The headless sim never calls it. Saves from before 4.6.0 have no stamp and get no credit on their first load.
 
 ## Save State And Migration (Check On Every Feature)
 

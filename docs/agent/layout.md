@@ -108,6 +108,12 @@ The 4.3.0 **press-and-hold lead marker** follows the same budget: while `game.le
 
 **Press-and-hold drag-to-lead gesture (4.3.0).** The field `<svg>` carries pointer handlers (`onPointerDown/Move/Up/Cancel`, `onLostPointerCapture`, `onClickCapture`) that implement tap-vs-drag disambiguation without stealing taps. A press promotes to **lead mode** only once it clears the tap threshold — held `LEAD_GESTURE.holdMs` (150) **or** moved `LEAD_GESTURE.moveThresholdPx` (8 screen px) — decided by the pure `shouldEnterLeadMode` helper in `lib/leadGesture.ts` (unit-tested, no DOM). Below the threshold the press stays a plain tap and the existing entity `onClick` handlers (node suggest / inspect) fire unchanged; a **completed** lead gesture sets `swallowClickRef` so `onClickCapture` eats exactly one trailing click (release never also fires a tap). Pointer→world coords go through the SVG's `getScreenCTM().inverse()` (handles viewBox scale + letterboxing). On promote it `setPointerCapture`s so the drag tracks off-target. App wires `onLeadStart` / `onLeadMove` / `onLeadEnd` → `setLeadPoint` / `clearLeadPoint` via `mutateGame`; the handlers no-op when App supplies no lead callbacks. Sim-side movement bias + neutrality live in [workers.md](workers.md) §Press-and-hold Lead.
 
+### Per-frame field smoothing (4.6.0)
+
+The sim ticks every 33 ms, so a field that only redraws on a tick moves in 30 steps a second no matter how fast the display is. `useGameLoop(initial, speed, smoothField)` now also publishes `fieldGame` on every animation frame: `interpolateField(prevTick, currentTick, alpha)` from `src/lib/interpolateField.ts` blends the positions of agents, enemies, scouts, sentinels, the tourist and the lost drone, and passes everything else through as the current tick. `FieldSvg` draws `fieldGame`; every other consumer keeps reading `game`, which is always the real tick. A jump of more than 40 world units in one tick (respawn, blink) snaps. The blend is render-only and never reaches the sim, the save or the trace.
+
+`App.tsx` passes `smoothField = !lowFxMode`, so coarse-pointer desktop layouts keep the tick-rate field and their existing render budget. The admin-mode FPS readout (`FpsOverlay`, top-left while the admin panel is open) is the instrument for checking the result on a given machine.
+
 ### `prefers-reduced-motion`
 
 `FieldSvg.tsx` reads `useReducedMotion()` (framer-motion, same as `Background.tsx`) and folds it into the FX gate two ways:

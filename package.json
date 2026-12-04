@@ -2,7 +2,7 @@
   "name": "nexus-drift",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "version": "4.5.2",
+  "version": "4.6.0",
   "type": "module",
   "scripts": {
     "predev": "node scripts/write-version.mjs",

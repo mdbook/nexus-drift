@@ -467,6 +467,17 @@ export const SCOUT = {
   cleanseSynergyPerExtra: 0.6,
 } as const;
 
+/**
+ * Away progress: passive income credited for time the tab was hidden or closed.
+ * Only the passive rates count (nobody mines or fights while away), so this is
+ * always well under active play. Shorter than `minMs` credits nothing; longer
+ * than `capMs` credits the cap.
+ */
+export const AWAY = {
+  minMs: 60_000,
+  capMs: 8 * 60 * 60_000,
+} as const;
+
 export const FLUX = {
   softCap: 200,
   overCapBuffer: 50,

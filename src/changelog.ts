@@ -16,6 +16,28 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.6.0",
+    badge: "Welcome Back",
+    summary:
+      "The colony now earns while you are away. Come back to a tab you left in the background, or reopen the game later, and your passive income for that time is waiting.",
+    sections: [
+      {
+        title: "Away progress",
+        items: [
+          "Leave the tab hidden or closed for more than a minute and you are paid your passive income for the time away, up to 8 hours. A short 'While you were away' note shows what came in.",
+          "Only passive income counts. Workers do not mine and nothing attacks while you are gone, so you can never come back to a dead colony.",
+        ],
+      },
+      {
+        title: "Smoother motion",
+        items: [
+          "Workers, raiders, scouts and sentinels used to move in 30 steps a second, whatever your screen could do. The field now redraws every frame and glides them between steps, so a 120 Hz display shows 120 Hz motion.",
+          "Admin mode (tap the version badge five times, or press space five times) now shows a small FPS and frame-time readout in the top-left corner.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.5.2",
     badge: "Safe Keeping",
     summary:

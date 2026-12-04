@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadSavedState, SAVE_KEY, saveGameState } from "@/game/persistence";
+import { loadSavedAt, loadSavedState, SAVE_KEY, saveGameState } from "@/game/persistence";
 import { createInitialGameState, migrateGameState, SCHEMA_VERSION } from "@/game/factories";
 import { advanceGame } from "@/game/advanceGame";
 
@@ -85,6 +85,12 @@ describe("persistence load/save round-trip", () => {
     expect(loaded.resources).toEqual(createInitialGameState().resources);
   });
 
+  it("saved-at stamp: null with no save, round-trips the time passed to saveGameState", () => {
+    expect(loadSavedAt()).toBeNull();
+    saveGameState(createInitialGameState(7), 1_700_000_000_000);
+    expect(loadSavedAt()).toBe(1_700_000_000_000);
+  });
+
   it("clearSavedState wipes the save and drops later saves (no restore on reload)", async () => {
     // Fresh module instance: the suppression flag is page-lifetime state, keep it out of other tests.
     vi.resetModules();
@@ -95,6 +101,7 @@ describe("persistence load/save round-trip", () => {
     fresh.clearSavedState();
     fresh.saveGameState(createInitialGameState(7));
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+    expect(fresh.loadSavedAt()).toBeNull();
   });
 });
 
