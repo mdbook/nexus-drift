@@ -12,6 +12,7 @@ import { useReducedMotion } from "framer-motion";
 import { WORLD_H, WORLD_W } from "@/game/constants";
 import { LEAD_GESTURE, MISSILE_SILO, SCOUT_HP, SENTINEL, SENTINEL_HP, WORKER_LEAD } from "@/game/balance";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
+import { useValueStore, type ValueStore } from "@/lib/valueStore";
 import { AGENT_STYLE, ENEMY_STYLE, NODE_STYLE } from "@/game/data";
 import type { DerivedState, GameState } from "@/game/types";
 import { isCloaked } from "@/game/enemyUtils";
@@ -326,7 +327,7 @@ function buildDistrict(seed: number, turretXs: number[]) {
 }
 
 function renderHomeDistrict(
-  game: GameState,
+  citySeed: number,
   district: DistrictRenderData | null,
   dayFactor: number,
   paletteDrift: number
@@ -391,11 +392,11 @@ function renderHomeDistrict(
 
       {Array.from({ length: districtSpines }, (_, index) => {
         const lane = activeTurretXs[index % activeTurretXs.length] ?? 500;
-        const rawOffset = (seededNoise(game.citySeed, 420 + index) - 0.5) * 110;
+        const rawOffset = (seededNoise(citySeed, 420 + index) - 0.5) * 110;
         const laneOffset = Math.abs(rawOffset) < 42 ? (rawOffset < 0 ? -42 : 42) : rawOffset;
         const x = lane + laneOffset;
         const towerHeight =
-          (20 + seededNoise(game.citySeed, 450 + index) * 18 + index * 4 + progress * 10) * towerScale;
+          (20 + seededNoise(citySeed, 450 + index) * 18 + index * 4 + progress * 10) * towerScale;
         const y = 548 - towerHeight;
         const palette =
           activePalette[
@@ -656,9 +657,15 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
   // too; iPad (already low-FX) behaviour is unchanged since reduceFx is a superset.
   const prefersReducedMotion = useReducedMotion();
   const reduceFx = lowFxMode || prefersReducedMotion;
+  // Every tick clones the turrets, so key the list by its values: the city memos
+  // below then hold until a turret is actually added.
+  const turretXsKey = game.turrets
+    .slice(0, derived.activeTurrets)
+    .map((turret) => turret.x)
+    .join(",");
   const activeTurretXs = useMemo(
-    () => game.turrets.slice(0, derived.activeTurrets).map((turret) => turret.x),
-    [game.turrets, derived.activeTurrets]
+    () => (turretXsKey ? turretXsKey.split(",").map(Number) : []),
+    [turretXsKey]
   );
   const districtBuildings = useMemo(
     () => buildDistrict(game.citySeed, activeTurretXs),
@@ -708,6 +715,16 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
   const dayCycleMs = 30 * 60 * 1000;
   const dayPhase = (game.stats.runtimeMs % dayCycleMs) / dayCycleMs;
   const dayFactor = Math.sin(dayPhase * Math.PI * 2) * 0.5 + 0.5;
+  // The city is close to half of the field's elements and only changes when it
+  // grows, so build it once and reuse it. Its two slow animations step in small
+  // increments (window light over the 30 min day, palette drift at stage 5)
+  // instead of invalidating it every tick.
+  const cityDayFactor = Math.round(dayFactor * 100) / 100;
+  const cityPaletteDrift = Math.round(paletteDrift * 20) / 20;
+  const homeDistrict = useMemo(
+    () => renderHomeDistrict(game.citySeed, district, cityDayFactor, cityPaletteDrift),
+    [game.citySeed, district, cityDayFactor, cityPaletteDrift]
+  );
   const skyLight = Math.round(dayFactor * 18);
   const skyColor = `rgb(${skyLight}, ${skyLight + 4}, ${skyLight + 10})`;
   const nightOverlayOpacity = dayFactor < 0.5 ? 1 - dayFactor * 2 : 0;
@@ -989,7 +1006,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         />
       )}
 
-      {renderHomeDistrict(game, district, dayFactor, paletteDrift)}
+      {homeDistrict}
 
       {(() => {
         // 3.0.0: city damage overlay + HP bar. A soft red wash layers over the
@@ -3033,5 +3050,14 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
  * button). The `interactions` prop in App.tsx is now a useMemo'd handler bundle
  * so identity stays stable across those renders.
  */
-export const FieldSvg = memo(FieldSvgInner);
+/**
+ * The field, fed from the per-frame field store: a frame between sim ticks
+ * redraws this component alone. Everything else arrives as props at tick rate.
+ */
+export const FieldSvg = memo(function FieldSvg({
+  fieldStore,
+  ...rest
+}: Omit<FieldSvgProps, "game"> & { fieldStore: ValueStore<GameState> }) {
+  return <FieldSvgInner game={useValueStore(fieldStore)} {...rest} />;
+});
 FieldSvg.displayName = "FieldSvg";

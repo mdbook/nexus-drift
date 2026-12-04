@@ -16,7 +16,7 @@ Nexus Drift is a React + TypeScript + Vite app that runs an ambient autonomous c
 - `GameState` carries a seeded `Rng` instance and `citySeed`, so simulation randomness is deterministic once a run starts. **All gameplay randomness must flow through the seeded `Rng`, never `Math.random()`.** The utility helpers `rand`, `pick`, `chance`, and `pickWeighted` in `src/game/utils.ts` still use `Math.random` and are only safe for cosmetic layers (starfield); keep them out of every subsystem.
 - `cloneGameState()` uses shallow-spread. State must remain single-level (objects of primitives or arrays of flat objects). Deeper nesting will silently break cloning. If a new field is an object or array, add an explicit spread or map in `cloneGameState()` so it gets deep-copied. Primitive fields are handled by `...prev` automatically.
 - Presentation-only calculations live in `selectors.ts` and are exposed to React as derived state. Do not put derived calculations inside subsystems.
-- React rendering sits on top of the sim via `useGameLoop()`: `requestAnimationFrame` + fixed-tick accumulator, pauses on hidden tabs (away time is paid as a flat passive-income credit on return or load, see [persistence.md](persistence.md)), autosaves every 30 seconds and on tab hide/close, and publishes a live field snapshot (`fieldGame`, redrawn every display frame with unit positions blended between the last two ticks by `interpolateField`, so motion runs at the screen refresh rate rather than the 30/s tick rate) plus a short-throttled UI snapshot (`125ms`) so sidebar/chrome rendering is not locked to the full sim cadence. `useGameLoop()` also caps catch-up work at 180 simulation ticks per animation frame so admin 100× mode cannot back up an unbounded queue.
+- React rendering sits on top of the sim via `useGameLoop()`: `requestAnimationFrame` + fixed-tick accumulator, pauses on hidden tabs (away time is paid as a flat passive-income credit on return or load, see [persistence.md](persistence.md)), autosaves every 30 seconds and on tab hide/close, and publishes a live field snapshot (`fieldStore`, updated every display frame with unit positions blended between the last two ticks by `interpolateField`, so motion runs at the screen refresh rate rather than the 30/s tick rate; it is a `ValueStore` from `src/lib/valueStore.ts` and not React state, so a frame between ticks re-renders `FieldSvg` alone) plus a short-throttled UI snapshot (`125ms`) so sidebar/chrome rendering is not locked to the full sim cadence. `useGameLoop()` also caps catch-up work at 180 simulation ticks per animation frame so admin 100× mode cannot back up an unbounded queue.
 
 ## Tick Math
 
@@ -30,7 +30,9 @@ Nexus Drift is a React + TypeScript + Vite app that runs an ambient autonomous c
 
 ## Snapshot Channels
 
-Sector card, resource bar, and sidebar intentionally read the throttled `uiGame` / `uiDerived` snapshot. The field SVG and field-card live indicators still read the per-tick snapshot.
+Sector card, resource bar, sidebar, the upgrade indicator rails and the field stats strip intentionally read the throttled `uiGame` / `uiDerived` snapshot. The field SVG reads `fieldStore` every frame plus per-tick `derived`; the Combat / Corruption badges, event chips and popovers read the per-tick snapshot.
+
+Inside `FieldSvg` the home district (close to half of the field's elements) is built in a `useMemo` keyed on the city seed, the district data, and stepped copies of the day factor and palette drift, so it is reused across frames and ticks until the city changes. Keep per-tick values out of that memo's inputs.
 
 ## Project Structure
 

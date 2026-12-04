@@ -382,7 +382,7 @@ export default function App() {
   const { open: adminOpen, setOpen: setAdminOpen } = useAdminPanel();
   // Coarse-pointer desktop layouts (iPad) keep the tick-rate field to stay inside their render budget.
   const lowFxMode = useLowFxMode();
-  const { game, fieldGame, derived, uiGame, uiDerived, mutateGame } = useGameLoop(
+  const { game, fieldStore, derived, uiGame, uiDerived, mutateGame } = useGameLoop(
     initialGame,
     speed,
     !lowFxMode
@@ -845,8 +845,8 @@ export default function App() {
         <div className="hidden lg:absolute lg:right-6 lg:top-[84px] lg:z-20 lg:block lg:w-full lg:max-w-[420px]">
           <Card className={`${PANEL_CLASS} overflow-hidden p-0`}>
             <UpgradeIndicatorRail
-              game={game}
-              derived={derived}
+              game={uiGame}
+              derived={uiDerived}
               upgradeIcons={upgradeIcons}
               tooltipPlacement="below"
             />
@@ -930,7 +930,7 @@ export default function App() {
 
             <div className={`min-h-0 flex-1 overflow-hidden rounded-[20px] ${fieldFooterInsetClass}`}>
               <FieldSvg
-                game={fieldGame}
+                fieldStore={fieldStore}
                 derived={derived}
                 interactions={fieldInteractions}
                 pickedWorkerId={pickedWorker ? pickedWorker.id : null}
@@ -976,9 +976,10 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <FieldStatsStrip game={game} derived={derived} />
+              {/* Status readouts follow the 8/s UI snapshot like the sidebar: redrawing them on every sim tick costs more than the field between ticks. */}
+              <FieldStatsStrip game={uiGame} derived={uiDerived} />
               <div className="lg:hidden">
-                <UpgradeIndicatorRail game={game} derived={derived} upgradeIcons={upgradeIcons} />
+                <UpgradeIndicatorRail game={uiGame} derived={uiDerived} upgradeIcons={upgradeIcons} />
               </div>
             </div>
           </Card>

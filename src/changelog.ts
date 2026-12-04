@@ -16,6 +16,28 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.8.2",
+    badge: "Light Work",
+    summary:
+      "No new features. The game does much less redrawing per frame, which should help it hold a high frame rate on fast displays and stay cooler on laptops and phones.",
+    sections: [
+      {
+        title: "Performance",
+        items: [
+          "The city skyline is close to half of everything drawn on the field, and it was rebuilt on every frame. It is now built once and reused until the city grows.",
+          "Between simulation steps only the field redraws. Before, the whole page rechecked itself on every frame.",
+          "The upgrade icon row and the readouts under the field refresh 8 times a second, like the sidebar already did, instead of 30 or more.",
+        ],
+      },
+      {
+        title: "Small print",
+        items: [
+          "City window lights still dim and brighten over the day, and the stage 5 skyline still shifts colour, but both now change in small steps you should not be able to see.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.8.1",
     badge: "Fine Print",
     summary:
