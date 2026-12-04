@@ -91,7 +91,7 @@ export const Sidebar = memo(function Sidebar({
         </div>
       </Card>
 
-      <Card className={`${PANEL_CLASS} shrink-0 p-3`}>
+      <Card data-tour="upgrades" className={`${PANEL_CLASS} shrink-0 p-3`}>
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Automation</div>
@@ -102,7 +102,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div data-tour="autobuy" className="mt-3 flex items-center justify-between gap-2">
           <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Autobuy</span>
           <div className="flex items-center gap-2.5">
             {/* 4.0 — Idle Mode quick-toggle: one tap flips master to All (the old

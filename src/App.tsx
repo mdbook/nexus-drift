@@ -33,6 +33,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { UpgradeIndicatorRail } from "@/components/UpgradeIndicatorRail";
 import { AchievementsModal } from "@/components/AchievementsModal";
 import { NotificationStack, type NotificationAction } from "@/components/NotificationStack";
+import { Tour } from "@/components/Tour";
 import { dismissNotification } from "@/game/notifications";
 import { WikiOverlay } from "@/components/WikiOverlay";
 import { Card } from "@/components/ui/card";
@@ -209,11 +210,13 @@ function HeaderControls({
   setSpeed,
   speedOptions,
   onNewGame,
+  onTour,
 }: {
   speed: number;
   setSpeed: (value: number) => void;
   speedOptions: readonly number[];
   onNewGame: () => void;
+  onTour: () => void;
 }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -223,6 +226,13 @@ function HeaderControls({
         ))}
       </div>
       <NewGameButton onClick={onNewGame} />
+      <button
+        type="button"
+        className="text-xs text-white/40 transition-colors hover:text-white/75"
+        onClick={onTour}
+      >
+        Tour
+      </button>
     </div>
   );
 }
@@ -289,7 +299,10 @@ const ResourceBar = memo(function ResourceBar({
   derived: ReturnType<typeof useGameLoop>["uiDerived"];
 }) {
   return (
-    <div className="order-4 mb-2 grid grid-cols-2 gap-2 md:grid-cols-3 lg:order-3 lg:grid-cols-6">
+    <div
+      data-tour="resources"
+      className="order-4 mb-2 grid grid-cols-2 gap-2 md:grid-cols-3 lg:order-3 lg:grid-cols-6"
+    >
       {resourceDefs.map((resource) => {
         const Icon = resourceIcons[resource.key];
         return (
@@ -352,6 +365,8 @@ export default function App() {
   // Pick-then-send: the worker chosen in its popover; the next node tap sends it.
   // The ref mirrors the state so the memoized field handlers stay stable.
   const [pickedWorkerId, setPickedWorkerId] = useState<number | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const closeTour = useCallback(() => setTourOpen(false), []);
   const pickedWorkerRef = useRef<number | null>(null);
   const pickWorker = useCallback((id: number | null) => {
     pickedWorkerRef.current = id;
@@ -781,6 +796,7 @@ export default function App() {
               clearSavedState();
               window.location.reload();
             }}
+            onTour={() => setTourOpen(true)}
           />
         </div>
 
@@ -839,7 +855,10 @@ export default function App() {
         <ResourceBar game={uiGame} derived={uiDerived} />
 
         <div className="order-2 grid min-h-0 flex-1 grid-cols-1 gap-3 lg:order-4 lg:overflow-hidden lg:grid-cols-[1.45fr_0.85fr]">
-          <Card className={`${PANEL_CLASS} relative flex min-w-0 flex-col overflow-hidden p-0 lg:h-full`}>
+          <Card
+            data-tour="field"
+            className={`${PANEL_CLASS} relative flex min-w-0 flex-col overflow-hidden p-0 lg:h-full`}
+          >
             <div className="flex shrink-0 items-center justify-center gap-2 px-4 pb-2 pt-4 md:justify-start">
               <div className="relative flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-2 md:hidden">
                 <Shield className="h-4 w-4 text-white/55" />
@@ -1116,7 +1135,16 @@ export default function App() {
         />
       )}
 
-      {!game.meta.v4OnboardingSeen && <V4OnboardingCard onDismiss={dismissOnboarding} />}
+      {!game.meta.v4OnboardingSeen && (
+        <V4OnboardingCard
+          onDismiss={dismissOnboarding}
+          onTour={() => {
+            dismissOnboarding();
+            setTourOpen(true);
+          }}
+        />
+      )}
+      {tourOpen && <Tour onClose={closeTour} />}
     </div>
   );
 }
