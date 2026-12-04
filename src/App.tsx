@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Gem,
   Hammer,
+  Handshake,
   Hexagon,
   Maximize2,
   Minimize2,
@@ -96,6 +97,7 @@ import { cn } from "@/lib/cn";
 import { isBetaBuild } from "@/lib/isBetaBuild";
 import { ADMIN_SPEED_PRESETS } from "@/game/adminCommands";
 import { useGameLoop } from "@/hooks/useGameLoop";
+import { sellSurplusByHand } from "@/game/subsystems/trade";
 import { smokeTarget, throwSmoke } from "@/game/subsystems/workerDefense";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { INITIAL_MANUAL_OVERRIDE_SEQUENCE, recordManualOverrideClick } from "@/lib/manualOverride";
@@ -152,6 +154,7 @@ const upgradeIcons: Record<UpgradeKey, ComponentType<{ className?: string }>> = 
   packShield: ShieldHalf,
   smoke: Cloud,
   shock: PlugZap,
+  trade: Handshake,
 };
 
 const PUBLIC_SPEEDS = [1, 2, 4] as const;
@@ -851,6 +854,18 @@ export default function App() {
   }, [mutateGame]);
   const smokeInDanger = useMemo(() => smokeTarget(uiGame) !== null, [uiGame]);
 
+  // 4.19 - Trade Post: the sell button in the economy card and its Auto switch.
+  const onSellSurplus = useCallback(() => {
+    mutateGame((next) => {
+      sellSurplusByHand(next);
+    });
+  }, [mutateGame]);
+  const onToggleTradeAuto = useCallback(() => {
+    mutateGame((next) => {
+      next.tradeAuto = !next.tradeAuto;
+    });
+  }, [mutateGame]);
+
   // 4.0 Phase 3 — popover action buttons route through the same store.
   const onPopoverSendHome = useCallback(
     (agentId: number) => {
@@ -1269,6 +1284,8 @@ export default function App() {
               onPurchase={onPurchase}
               onToggleAuto={onToggleAuto}
               onSetAutoMaster={onSetAutoMaster}
+              onSellSurplus={onSellSurplus}
+              onToggleTradeAuto={onToggleTradeAuto}
               mobileTab={mobileTab}
             />
           </div>

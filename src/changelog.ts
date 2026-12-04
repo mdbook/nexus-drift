@@ -16,6 +16,28 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.19.0",
+    badge: "Fair Trade",
+    summary: "A Trade Post sells the ore, gems and energy you are not using for gold.",
+    sections: [
+      {
+        title: "Trade Post",
+        items: [
+          "New upgrade at Tier 2: the Trade Post. Late in a run ore, gems and energy used to pile up while every upgrade waited on gold. The post sells the spare for gold, one shipment about every 20 seconds.",
+          "It only sells what is spare. It keeps back the next level of every upgrade you can buy and the gems a prestige needs, so a shipment never slows an upgrade down.",
+          "The Sell button sits in the economy card and shows what the next shipment is worth. Auto beside it sends each shipment for you, and is on by default.",
+          "Eight levels, paid in ore and energy. Each level sells at a better price.",
+        ],
+      },
+      {
+        title: "What it changes",
+        items: [
+          "The first 40 minutes play the same. The first prestige comes up to half an hour sooner, and the late game moves about 5% faster.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.18.0",
     badge: "Next Stop",
     summary: "A line above the upgrades tells you what unlocks next and how far off it is.",

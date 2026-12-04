@@ -1,6 +1,6 @@
 # Layout & HUD
 
-**Source files:** `src/App.tsx`, `src/components/FieldSvg.tsx`, `src/components/FieldPopover.tsx`, `src/components/Sidebar.tsx`, `src/components/idleModeButton.ts`, `src/components/V4OnboardingCard.tsx`, `src/components/FieldStatsStrip.tsx`, `src/components/EventChip.tsx`, `src/components/UpgradeIndicatorRail.tsx`, `src/components/MobileTabs.tsx`, `src/lib/mobileTabs.ts`, `src/lib/landscapeQuery.ts`, `src/hooks/useLandscapePhone.ts`, `tailwind.config.ts`, `src/hooks/useLowFxMode.ts`, `src/hooks/useCoarsePointer.ts`, `src/hooks/useTooltip.ts`
+**Source files:** `src/App.tsx`, `src/components/FieldSvg.tsx`, `src/components/FieldPopover.tsx`, `src/components/Sidebar.tsx`, `src/components/idleModeButton.ts`, `src/components/V4OnboardingCard.tsx`, `src/components/FieldStatsStrip.tsx`, `src/components/EventChip.tsx`, `src/components/AbilityControl.tsx`, `src/components/UpgradeIndicatorRail.tsx`, `src/components/MobileTabs.tsx`, `src/lib/mobileTabs.ts`, `src/lib/landscapeQuery.ts`, `src/hooks/useLandscapePhone.ts`, `tailwind.config.ts`, `src/hooks/useLowFxMode.ts`, `src/hooks/useCoarsePointer.ts`, `src/hooks/useTooltip.ts`
 **Tests:** `src/lib/mobileTabs.test.ts`, `src/lib/tourPlacement.test.ts` (the rest is visual)
 **Key invariants:** `lg` breakpoint, not `xl`; grid/flex children carry `min-w-0`; HUD lives in the field card footer on mobile; fixed-position tooltips with viewport ref.
 
@@ -157,6 +157,10 @@ One row in the upgrade card, between the defender tiles and the upgrade tiles: `
 - Once every gate is open, the goal is prestige. The bar is the scarcer of gold / `PRESTIGE.goldGate` and gems / `PRESTIGE.gemsGate`, and the text names what is in the way: Autobuy off, the bank, too many hostiles, or corrupted nodes.
 
 A new kind of goal (a worker slot, an achievement) is a new branch in that function; the row needs no change. The middle text truncates on narrow screens, so keep titles short.
+
+## Ability Controls (`AbilityControl`)
+
+`src/components/AbilityControl.tsx` is the one control for anything the player can fire by hand or leave on Auto: a use button that counts down in seconds while the ability recharges (and can show a `detail`, such as what using it would bring) and an Auto switch beside it. `SmokeControl` (on the field) and `TradeControl` (bottom row of the Economy card, shown once the Trade Post is bought) are thin wrappers that supply icon, labels and hover text. A new ability with a cooldown gets a wrapper, not a new button style. The Trade row wraps onto two lines in narrow columns (a phone held sideways) instead of squeezing the button text.
 
 ## Idle Mode Status Indicator (Sidebar)
 

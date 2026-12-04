@@ -36,6 +36,8 @@ export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> 
   smoke: { baseCost: 50, growth: 1.5 },
   // 4.17.0: baseCost is gems, the whole price. Gems pile up from the second tier on.
   shock: { baseCost: 60, growth: 1.35 },
+  // 4.19.0: no gold. baseCost is ore; the energy share is ENERGY_UPGRADE_COST.trade.
+  trade: { baseCost: 600, growth: 1.45 },
 };
 
 export const WORKER = {
@@ -1208,6 +1210,7 @@ export const ORE_UPGRADE_COST = {
  */
 export const ENERGY_UPGRADE_COST = {
   tar: 60,
+  trade: 120,
 } as const;
 
 export const GEM_UPGRADE_COST = {
@@ -1413,3 +1416,31 @@ export const WORKER_DEFENSE = {
  * score: the tier curve stays where the core upgrades put it.
  */
 export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar", "dodge", "packShield", "smoke", "shock"];
+
+/**
+ * 4.19.0: the Trade Post (`trade` upgrade). From the third hour on, ore, gems
+ * and energy pile up while every upgrade waits on gold. A shipment sells a
+ * share of the surplus for gold.
+ *
+ * Surplus is what sits in the bank above the reserve: the next level of every
+ * open upgrade that costs that resource, plus the prestige gem gate. Selling
+ * only the surplus means a shipment never delays an upgrade or a prestige.
+ *
+ * One cooldown serves the button and Auto, like the Smoke Bomb. Each level
+ * raises the price. Numbers and the sim runs behind them: balance-log.md
+ * "4.19.0: Trade Post".
+ */
+export const TRADE = {
+  minTier: 2,
+  maxLevel: 8,
+  /** Ticks between shipments (about 20 s at 1x). */
+  cooldownTicks: 600,
+  /** Share of each resource's surplus one shipment carries. */
+  share: 0.25,
+  /** Gold per unit sold at level 1. */
+  prices: { ore: 0.08, gems: 0.4, energy: 0.2 },
+  /** Extra price per level above the first. */
+  priceBonusPerLevel: 0.08,
+  /** A shipment worth less gold than this stays home and the cooldown does not start. */
+  minGold: 5,
+} as const;

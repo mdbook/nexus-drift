@@ -3,6 +3,7 @@ import { TICK_WRAP } from "@/game/constants";
 import { cloneGameState } from "@/game/factories";
 import { elapsedTicks } from "@/game/utils";
 import { stepAutobuy } from "@/game/subsystems/autobuy";
+import { stepTrade } from "@/game/subsystems/trade";
 import { stepAchievements } from "@/game/subsystems/achievements";
 import { stepCombat, stepZapperFire, resolveEnemyDeaths, tickDeathFades } from "@/game/subsystems/combat";
 import { stepCorruption } from "@/game/subsystems/corruption";
@@ -96,6 +97,8 @@ export function advanceGame(prev: GameState, ctx?: SimTraceCtx): GameState {
   resolveEnemyDeaths(state);
   stepMining(state);
   stepAutobuy(state, ctx);
+  // 4.19 - after autobuy, on the beat it just reset: the shipment sells what the upgrades did not want.
+  stepTrade(state);
   stepProjectiles(state);
   tickDeathFades(state);
   stepEvents(state);

@@ -36,6 +36,7 @@ const UPGRADE_CATEGORY: Record<UpgradeKey, UpgradeCategory> = {
   packShield: "defense",
   smoke: "defense",
   shock: "defense",
+  trade: "yield",
 };
 
 const CATEGORY_STYLE: Record<
