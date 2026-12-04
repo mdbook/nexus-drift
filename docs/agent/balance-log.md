@@ -776,3 +776,18 @@ has no tier gate and costs energy only.
   can hold it for a worker with a full pack or a pile of enemies, which should
   do at least as well, but there is no number for it.
 - In `WORKER_DEFENSE_KEYS`, so it stays out of the director score.
+
+**8.3 hour check** (seeds 1 / 7, autobuy All, Auto on; the bomb is at level 5 by hour 1.5 on both):
+
+| metric                          | 4.15.0 (1 / 7)                           | 4.16.0 (1 / 7)                            |
+| ------------------------------- | ---------------------------------------- | ----------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h | 33 / 92 / 166 / 217, 30 / 92 / 158 / 212 | 28 / 87 / 160 / 216, 33 / 100 / 168 / 221 |
+| lowest colony hp, any step      | 56 / 88                                  | 100 / 78                                  |
+| first prestige                  | just before 5 h / just before 5 h        | just before 5 h / 4.5 h                   |
+| prestige count @ 8 h            | 68 / 62                                  | 63 / 68                                   |
+| workers lost @ 8 h              | 33 / 36                                  | 30 / 20                                   |
+
+No stall: upgrades climb at every half hour checkpoint on both seeds. Core
+upgrades at 8 hours are level on seed 1 and 4% ahead on seed 7, the same
+spread between seeds as in earlier releases. Two seeds are not a loss
+measurement (see 4.15.0); the 16 seed table above is.
