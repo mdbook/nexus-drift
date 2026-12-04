@@ -34,7 +34,14 @@ import {
   resolveAntiCornerEvasion,
   updateThreatMemory,
 } from "@/game/subsystems/workerAI";
-import { rechargeShield, stepTarPatches, tarSpeedFactor, tryDropTar } from "@/game/subsystems/workerDefense";
+import {
+  inSmoke,
+  rechargeShield,
+  stepSmoke,
+  stepTarPatches,
+  tarSpeedFactor,
+  tryDropTar,
+} from "@/game/subsystems/workerDefense";
 import type { Agent, Enemy, GameState } from "@/game/types";
 import { clamp, dist, normalize, appendLog } from "@/game/utils";
 
@@ -732,6 +739,7 @@ export function stepLostDrone(state: GameState) {
 export function stepEnemies(state: GameState) {
   const derived = computeDerived(state);
   stepTarPatches(state);
+  stepSmoke(state);
   state.enemies.forEach((enemy) => {
     // Skip enemies that are in the death fade-out — they no longer act.
     if (enemy.hp <= 0) return;
@@ -828,7 +836,11 @@ export function stepEnemies(state: GameState) {
     // doesn't jitter between workers every tick. All other enemies re-pick
     // every tick (cheap and keeps responsiveness on non-worker pivots).
     const currentTankTarget =
-      enemy.kind === "brute" && enemy.targetKind === "agent" && enemy.targetId !== null
+      enemy.kind === "brute" &&
+      enemy.targetKind === "agent" &&
+      enemy.targetId !== null &&
+      // 4.16 - smoke breaks a brute's lock too.
+      !inSmoke(state, enemy.x, enemy.y)
         ? (state.agents.find(
             (agent) =>
               agent.id === enemy.targetId &&

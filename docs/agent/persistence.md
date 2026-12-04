@@ -48,6 +48,7 @@ Do this even for fields that seem cosmetic or optional. A missing field on a loa
   - 4.12.0 Tar Sprayer adds, again **additive within v13**: the `tar` key in `upgrades` (the `{ ...base.upgrades, ...raw.upgrades }` merge backfills 0), `Agent.tarCooldown` (`?? 0`) and `state.tarPatches` (deep-copied in `cloneGameState`, `[]` when missing).
   - 4.13.0 Dodge Jets adds, **additive within v13**: the `dodge` key in `upgrades` (same merge backfill), `Agent.dodgeTicks` and `Agent.dodgeCooldown` (`?? 0`), and `stats.workersLost` (`?? 0`).
   - 4.14.0 Pack Shield adds, **additive within v13**: the `packShield` key in `upgrades` (same merge backfill), `Agent.shieldCharges` and `Agent.shieldHitTicks` (`?? 0`). A pre-4.14 save loads with no bubbles; they fill on each worker's next unload.
+  - 4.16.0 Smoke Bomb adds, **additive within v13**: the `smoke` key in `upgrades` (same merge backfill), `state.smokeClouds` (deep-copied in `cloneGameState`, `[]` when missing), `state.smokeCooldown` (`?? 0`) and `state.smokeAuto` (`?? true`: an older save loads with the bomb ready and Auto on).
 
 All new fields carry `?? []` / `?? {}` / `?? 0` migration fallbacks.
 

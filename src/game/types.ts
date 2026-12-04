@@ -77,7 +77,8 @@ export type UpgradeKey =
   | "missileLauncher"
   | "tar"
   | "dodge"
-  | "packShield";
+  | "packShield"
+  | "smoke";
 export type StatusTone = "danger" | "toxic" | "ready" | "calm";
 
 export type LogCategory =
@@ -500,6 +501,15 @@ export type TarPatch = {
   slow: number;
 };
 
+/** 4.16 - a smoke cloud on the field. Enemies standing in it cannot see workers. */
+export type SmokeCloud = {
+  id: number;
+  x: number;
+  y: number;
+  /** Ticks left before the cloud clears. */
+  ticks: number;
+};
+
 export type GameState = {
   schemaVersion: number;
   citySeed: number;
@@ -543,6 +553,12 @@ export type GameState = {
   enemies: Enemy[];
   projectiles: Projectile[];
   tarPatches: TarPatch[];
+  /** 4.16 - live smoke clouds. */
+  smokeClouds: SmokeCloud[];
+  /** 4.16 - ticks until the Smoke Bomb is ready again. One cooldown for the button and Auto. */
+  smokeCooldown: number;
+  /** 4.16 - Auto: the colony throws the bomb itself when a worker is about to be hit. */
+  smokeAuto: boolean;
   city: CityState;
   stats: Stats;
   timers: Timers;

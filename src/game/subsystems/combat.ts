@@ -18,7 +18,7 @@ import {
 import { addProjectile, emptyCargo } from "@/game/factories";
 import { damageEnemy } from "@/game/enemyUtils";
 import { computeDerived } from "@/game/selectors";
-import { avoidsHit } from "@/game/subsystems/workerDefense";
+import { avoidsHit, inSmoke } from "@/game/subsystems/workerDefense";
 import type { Agent, GameState, Scout, Sentinel, Turret } from "@/game/types";
 import { clamp, dist, appendLog } from "@/game/utils";
 
@@ -343,9 +343,11 @@ export function stepZapperFire(state: GameState) {
     let bestTargetKind: "agent" | "turret" | "scout" | "sentinel" = "agent";
     let bestX = 0;
     let bestY = 0;
+    // 4.16 - a zapper in smoke cannot pick out a worker; structures are still fair game.
+    const blind = inSmoke(state, enemy.x, enemy.y);
 
     for (const agent of state.agents) {
-      if (!agent.active) continue;
+      if (blind || !agent.active) continue;
       if (agent.corrupted || agent.rebootTicks > 0) continue;
       const d = dist(agent.x, agent.y, enemy.x, enemy.y);
       if (d < ZAPPER.firingRange && d < bestDist) {
@@ -424,6 +426,8 @@ export function stepCombat(state: GameState) {
 
   for (const enemy of state.enemies) {
     if (enemy.kind !== "sapper" || enemy.hp <= 0) continue;
+    // 4.16 - a sapper in smoke does not see the worker it would blow up on.
+    if (inSmoke(state, enemy.x, enemy.y)) continue;
 
     const nearWorker = state.agents.some(
       (agent) =>
@@ -479,11 +483,13 @@ export function stepCombat(state: GameState) {
       (enemy) =>
         enemy.hp > 0 &&
         enemy.role !== "corruptor" &&
-        dist(enemy.x, enemy.y, agent.x, agent.y) < COMBAT.detectionRadius
+        dist(enemy.x, enemy.y, agent.x, agent.y) < COMBAT.detectionRadius &&
+        // 4.16 - an enemy in smoke cannot land a hit on a worker.
+        !inSmoke(state, enemy.x, enemy.y)
     );
 
     if (!attackers.length) return;
-    // 4.13 / 4.14 - Dodge Jets or the Pack Shield: the hit does nothing.
+    // 4.13 / 4.14 / 4.16 - Dodge Jets, the Pack Shield or an Auto Smoke Bomb: the hit does nothing.
     if (avoidsHit(state, agent)) return;
 
     const rawIncoming = attackers.reduce((sum, enemy) => sum + ENEMY_CONTACT_DAMAGE[enemy.kind], 0);

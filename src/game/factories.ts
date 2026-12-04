@@ -496,6 +496,7 @@ export function createInitialGameState(seed?: number): GameState {
       tar: 0,
       dodge: 0,
       packShield: 0,
+      smoke: 0,
     },
     // 4.0 identity: fresh players buy manually. Autobuy is opt-in from here.
     upgradeAutoMaster: "none",
@@ -520,6 +521,9 @@ export function createInitialGameState(seed?: number): GameState {
     enemies: [],
     projectiles: [],
     tarPatches: [],
+    smokeClouds: [],
+    smokeCooldown: 0,
+    smokeAuto: true,
     city: makeCityState(),
     stats: {
       mined: 0,
@@ -631,6 +635,7 @@ export function cloneGameState(prev: GameState): GameState {
     })),
     projectiles: prev.projectiles.map((projectile) => ({ ...projectile })),
     tarPatches: prev.tarPatches.map((patch) => ({ ...patch })),
+    smokeClouds: prev.smokeClouds.map((cloud) => ({ ...cloud })),
     city: { ...prev.city },
     notifications: prev.notifications.map((entry) => ({ ...entry })),
     archiveLog: prev.archiveLog.map((entry) => ({ ...entry })),
@@ -892,6 +897,10 @@ export function migrateGameState(raw: SerializedGameState): GameState {
       : base.projectiles,
     // 4.12 - saves from before tar have no patches.
     tarPatches: Array.isArray(raw.tarPatches) ? raw.tarPatches.map((patch) => ({ ...patch })) : [],
+    // 4.16 - saves from before the Smoke Bomb: no clouds, ready, Auto on.
+    smokeClouds: Array.isArray(raw.smokeClouds) ? raw.smokeClouds.map((cloud) => ({ ...cloud })) : [],
+    smokeCooldown: raw.smokeCooldown ?? 0,
+    smokeAuto: raw.smokeAuto ?? true,
     notifications: migrateNotifications(raw),
     archiveLog: Array.isArray(raw.archiveLog)
       ? raw.archiveLog.map((entry) =>

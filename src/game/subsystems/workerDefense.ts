@@ -4,6 +4,7 @@ import type { Agent, GameState } from "@/game/types";
 const TAR = WORKER_DEFENSE.tar;
 const DODGE = WORKER_DEFENSE.dodge;
 const PACK_SHIELD = WORKER_DEFENSE.packShield;
+const SMOKE = WORKER_DEFENSE.smoke;
 
 /** Enemy speed multiplier inside a patch dropped at this Tar Sprayer level. */
 export function tarSlowAtLevel(level: number): number {
@@ -104,10 +105,98 @@ export function trySoakHit(state: GameState, agent: Agent): boolean {
   return true;
 }
 
+/** Ticks a cloud lasts at this Smoke Bomb level. */
+export function smokeDurationAtLevel(level: number): number {
+  return SMOKE.durationBase + (Math.min(level, SMOKE.maxLevel) - 1) * SMOKE.durationPerLevel;
+}
+
+/** Ticks between bombs at this Smoke Bomb level. */
+export function smokeCooldownAtLevel(level: number): number {
+  return SMOKE.cooldownBase - (Math.min(level, SMOKE.maxLevel) - 1) * SMOKE.cooldownPerLevel;
+}
+
+/** True when (x, y) is inside a live cloud. An enemy standing there cannot see workers. */
+export function inSmoke(state: GameState, x: number, y: number): boolean {
+  for (const cloud of state.smokeClouds) {
+    if (Math.hypot(cloud.x - x, cloud.y - y) <= SMOKE.radius) return true;
+  }
+  return false;
+}
+
+/** The Smoke Bomb is owned and off cooldown. */
+export function smokeReady(state: GameState): boolean {
+  return state.upgrades.smoke > 0 && state.smokeCooldown <= 0;
+}
+
+function canBeHit(agent: Agent): boolean {
+  return agent.active && agent.hp > 0 && !agent.corrupted && agent.rebootTicks <= 0;
+}
+
+/**
+ * The worker the button drops the cloud on: the one with the most enemies that can still see it
+ * within `dangerRadius`, the most hurt one on a tie. Null when no worker has an enemy that close.
+ */
+export function smokeTarget(state: GameState): Agent | null {
+  const hunters = state.enemies.filter(
+    (enemy) => enemy.hp > 0 && enemy.role !== "corruptor" && !inSmoke(state, enemy.x, enemy.y)
+  );
+  let best: Agent | null = null;
+  let bestCount = 0;
+  for (const agent of state.agents) {
+    if (!canBeHit(agent)) continue;
+    let count = 0;
+    for (const enemy of hunters) {
+      if (Math.hypot(enemy.x - agent.x, enemy.y - agent.y) < SMOKE.dangerRadius) count += 1;
+    }
+    if (count === 0) continue;
+    if (count > bestCount || (count === bestCount && best && agent.hp / agent.maxHp < best.hp / best.maxHp)) {
+      best = agent;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+/** Drops a cloud on this worker and starts the shared cooldown. False when the bomb is not ready. */
+export function dropSmoke(state: GameState, agent: Agent): boolean {
+  if (!smokeReady(state)) return false;
+  const level = state.upgrades.smoke;
+  state.smokeClouds.push({
+    // The cooldown allows one bomb per tick at most, so the tick is unique.
+    id: state.timers.tick,
+    x: agent.x,
+    y: agent.y,
+    ticks: smokeDurationAtLevel(level),
+  });
+  state.smokeCooldown = smokeCooldownAtLevel(level);
+  return true;
+}
+
+/** The button: a cloud on the worker in the most trouble. False when not ready or nobody is in danger. */
+export function throwSmoke(state: GameState): boolean {
+  if (!smokeReady(state)) return false;
+  const agent = smokeTarget(state);
+  return agent ? dropSmoke(state, agent) : false;
+}
+
+/** Auto: called when a hit is about to land on this worker. True means a cloud went down and the hit misses. */
+export function tryAutoSmoke(state: GameState, agent: Agent): boolean {
+  return state.smokeAuto && dropSmoke(state, agent);
+}
+
+/** Clears clouds and runs the cooldown. Once per tick. */
+export function stepSmoke(state: GameState) {
+  if (state.smokeCooldown > 0) state.smokeCooldown -= 1;
+  if (state.smokeClouds.length === 0) return;
+  for (const cloud of state.smokeClouds) cloud.ticks -= 1;
+  state.smokeClouds = state.smokeClouds.filter((cloud) => cloud.ticks > 0);
+}
+
 /**
  * The one question the damage paths ask: does this hit miss the worker?
- * Dodge first (it costs nothing but its cooldown), then the bubble.
+ * Dodge first (it costs nothing but its cooldown), then the bubble, then the
+ * colony's one Smoke Bomb if Auto is on.
  */
 export function avoidsHit(state: GameState, agent: Agent): boolean {
-  return tryDodge(state, agent) || trySoakHit(state, agent);
+  return tryDodge(state, agent) || trySoakHit(state, agent) || tryAutoSmoke(state, agent);
 }

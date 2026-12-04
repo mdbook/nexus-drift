@@ -16,6 +16,29 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.16.0",
+    badge: "Vanishing Act",
+    summary: "A Smoke Bomb you can throw yourself, or leave on Auto.",
+    sections: [
+      {
+        title: "Smoke Bomb",
+        items: [
+          "New upgrade, open from the very start and paid in energy. It drops a smoke cloud on a worker in trouble. Enemies inside the cloud lose sight of workers: they stop chasing and their hits miss until they walk out or the smoke clears.",
+          "Once you own it, a Smoke button sits in the top left corner of the field (bottom left in full screen). Press it and the cloud lands on the worker with the most enemies on it.",
+          "The colony has one bomb. After a throw the button counts down the seconds until it is ready again.",
+          "Auto, the switch beside the button, throws the bomb for you the moment a worker is about to be hit. It is on by default and shares the same countdown, so turn it off if you want to pick the moment yourself.",
+          "Each level makes the smoke last longer and the bomb ready sooner. It tops out at level 5.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "In test runs on Auto about 1 in 4 fewer workers are knocked out in the first 40 minutes, most of that in the early game where workers had no gear at all. The pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.15.0",
     badge: "Room to Run",
     summary: "Chased workers no longer run themselves into the edge of the field.",

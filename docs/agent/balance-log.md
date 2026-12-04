@@ -738,3 +738,41 @@ against 40 and 29, the same total): most knockouts happen in the first hour,
 before the shield is maxed, and that is where the 16 seed table above measures
 the change. If a later release needs the long-run loss number, run the 16
 seeds for 2 hours instead of reading it from this check.
+
+## 4.16.0: Smoke Bomb
+
+Fourth worker-defense upgrade and the first with a button
+([workers.md](workers.md), Worker Defense Upgrades). A cloud dropped on a
+worker; enemies standing in it cannot see workers. The sim runs it on Auto,
+which throws the bomb at the moment a hit would land on a worker with no dodge
+or bubble left. Same 16 seeds, 40 minutes, autobuy on All, against 4.15.0.
+
+**Where the losses were.** In the 4.15.0 runs 13.4 of the 18.2 workers lost by
+minute 40 go down in the first 20 minutes, at Tier 0. Tar, dodge and the shield
+all open at Tier 1, so for that stretch workers had nothing. Energy sat unused
+over the same stretch (142 banked at minute 10, 128 at minute 20). So the bomb
+has no tier gate and costs energy only.
+
+| cut            | workers lost by 20 min | by 40 min | paired difference @ 40 (standard error) | seeds better | core upgrades @ 40 min | units mined | colony hp @ 40 min (worst seed) | energy banked @ 10 / 20 / 40 min |
+| -------------- | ---------------------- | --------- | --------------------------------------- | ------------ | ---------------------- | ----------- | ------------------------------- | -------------------------------- |
+| 4.15.0         | 13.4                   | 18.2      |                                         |              | 23.9                   | 8,738       | 95.3 (84)                       | 142 / 128 / 135                  |
+| 4.16.0 on Auto | 8.9                    | 13.4      | 4.8 fewer (1.1)                         | 13 of 16     | 24.6                   | 9,305       | 99.7 (98)                       | 38 / 56 / 61                     |
+
+- **Shipped values.** 50 energy, growth 1.5, 5 levels, no tier gate. Cloud
+  radius 64 px (contact reaches 32, so everything on the worker is inside).
+  The cloud lasts 150 ticks plus 15 per level; the bomb is ready again after
+  1350 ticks less 150 per level. One cooldown for the colony.
+- **What autobuy does with it.** Level 1.7 by minute 10, 2.1 by minute 20, 2.9
+  by minute 40. It competes with tar for energy: tar is at level 3.1 at minute
+  40 against 4.1 before.
+- **Result.** 26% fewer workers lost by minute 40, a third fewer in the first
+  20 minutes. Fewer knockouts means more mining: units mined is 6% up and core
+  upgrades at minute 40 are 24.6, a little over the 22 to 24 target. Left as
+  is: the alternative is to make the bomb worse or dearer, and its price is in
+  energy, which the core upgrades do not use. If the early game needs slowing
+  again, do it with the worker slot or drill costs from 4.8.0, not here.
+- **Not measured: a player on the button.** The sim only runs Auto. Auto
+  spends the bomb on the first hit that would land, whoever it is on. A player
+  can hold it for a worker with a full pack or a pile of enemies, which should
+  do at least as well, but there is no number for it.
+- In `WORKER_DEFENSE_KEYS`, so it stays out of the director score.
