@@ -2384,7 +2384,11 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
           onKeyDown={
             touristInteractive ? (event) => onSvgActivate(event, interactions?.onTouristClick) : undefined
           }
-          style={touristInteractive ? { cursor: "pointer", outline: "none" } : undefined}
+          className={
+            touristInteractive
+              ? "cursor-pointer outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
+              : undefined
+          }
         >
           {/* Transparent hit area so the tiny tourist is still reasonably clickable. */}
           {touristInteractive && <circle r={coarsePointer ? 26 : 16} fill="rgba(0,0,0,0.001)" />}

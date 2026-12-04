@@ -67,10 +67,11 @@ import {
 } from "@/game/interactions";
 import { FieldPopover, type PopoverTarget } from "@/components/FieldPopover";
 import { V4OnboardingCard } from "@/components/V4OnboardingCard";
-import { loadSavedState, SAVE_KEY } from "@/game/persistence";
+import { clearSavedState, loadSavedState } from "@/game/persistence";
 import { purchaseUpgrade, setUpgradeAutoFlag, setUpgradeAutoMaster } from "@/game/purchases";
 import type { GameState, UpgradeKey, VisibleResourceKey } from "@/game/types";
 import { clamp, fmt, appendLog } from "@/game/utils";
+import { cn } from "@/lib/cn";
 import { isBetaBuild } from "@/lib/isBetaBuild";
 import { ADMIN_SPEED_PRESETS } from "@/game/adminCommands";
 import { useGameLoop } from "@/hooks/useGameLoop";
@@ -167,19 +168,31 @@ function SpeedButton({ value, active, onClick }: { value: number; active: boolea
   );
 }
 
+const NEW_GAME_CONFIRM_MS = 4000;
+
 function NewGameButton({ onClick }: { onClick: () => void }) {
   const id = "new-game-btn";
   const { open, triggerRef, triggerProps, anchor } = useTooltip(id, 200);
+  // Wiping the save takes two clicks: the first arms the button for a few seconds.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), NEW_GAME_CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
-        className="text-xs text-white/40 transition-colors hover:text-white/75"
-        onClick={onClick}
+        className={cn(
+          "text-xs transition-colors",
+          armed ? "text-rose-300 hover:text-rose-200" : "text-white/40 hover:text-white/75"
+        )}
+        onClick={() => (armed ? onClick() : setArmed(true))}
         {...triggerProps}
       >
-        New Game
+        {armed ? "Wipe save? Click again" : "New Game"}
       </button>
       <TooltipPanel id={id} open={open} anchor={anchor} width={200} borderClass="border-rose-500/30">
         <p className="text-xs leading-5 text-white/75">Wipes your save and starts a fresh run.</p>
@@ -494,9 +507,8 @@ export default function App() {
       onNodeClick: (nodeId: number) => {
         mutateGame((next) => {
           // 4.5.0 — order toggle: clicking a node a worker is already committed to
-          // CANCELS that order (returns it to normal AI) instead of re-stamping and
-          // re-charging energy. Checked first, so a re-click undoes rather than
-          // double-charges.
+          // CANCELS that order (returns it to normal AI) instead of re-stamping it.
+          // Checked first, so a re-click undoes.
           if (cancelWorkerOrderToNode(next, nodeId)) {
             appendLog(next, "Order cancelled — worker back on normal duty.", "system");
             return;
@@ -727,7 +739,7 @@ export default function App() {
             setSpeed={handleSpeedSelect}
             speedOptions={speedOptions}
             onNewGame={() => {
-              localStorage.removeItem(SAVE_KEY);
+              clearSavedState();
               window.location.reload();
             }}
           />

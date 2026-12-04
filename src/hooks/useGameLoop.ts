@@ -113,9 +113,13 @@ export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): S
   }, []);
 
   useEffect(() => {
+    // The 30s autosave alone loses whatever happened since the last one when the
+    // tab closes, so flush on hide too (pagehide covers closes Safari reports late).
+    const flushSave = () => saveGameState(gameRef.current);
     const onVisibility = () => {
       if (document.hidden) {
         hiddenAtRef.current = performance.now();
+        flushSave();
       } else if (hiddenAtRef.current !== null) {
         lastTimeRef.current = performance.now();
         accumulatorRef.current = 0;
@@ -124,7 +128,11 @@ export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): S
     };
 
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flushSave);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flushSave);
+    };
   }, []);
 
   return { ...snapshot, mutateGame };

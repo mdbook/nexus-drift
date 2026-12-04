@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadSavedState, SAVE_KEY, saveGameState } from "@/game/persistence";
 import { createInitialGameState, migrateGameState, SCHEMA_VERSION } from "@/game/factories";
 import { advanceGame } from "@/game/advanceGame";
@@ -83,6 +83,18 @@ describe("persistence load/save round-trip", () => {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ schemaVersion: SCHEMA_VERSION }));
     const loaded = loadSavedState();
     expect(loaded.resources).toEqual(createInitialGameState().resources);
+  });
+
+  it("clearSavedState wipes the save and drops later saves (no restore on reload)", async () => {
+    // Fresh module instance: the suppression flag is page-lifetime state, keep it out of other tests.
+    vi.resetModules();
+    const fresh = await import("@/game/persistence");
+    fresh.saveGameState(createInitialGameState(7));
+    expect(localStorage.getItem(SAVE_KEY)).not.toBeNull();
+
+    fresh.clearSavedState();
+    fresh.saveGameState(createInitialGameState(7));
+    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
   });
 });
 
