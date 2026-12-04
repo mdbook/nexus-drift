@@ -16,6 +16,30 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.10.0",
+    badge: "Wide Open",
+    summary: "Full screen mode: the field takes the whole screen and everything else steps aside.",
+    sections: [
+      {
+        title: "Full screen",
+        items: [
+          "A new button in the top right corner of the field fills the screen with it. Press it again, or Esc, to come back.",
+          "On a computer, a tablet or an Android phone the browser goes full screen too. On an iPhone the field fills the browser window.",
+          "Everything still works in there: tap workers, send them to nodes, mark enemies.",
+          "Notifications show in the top right corner while the field is full screen.",
+          "The world is wide, so a phone held upright gets a hint to turn sideways.",
+        ],
+      },
+      {
+        title: "Small phones",
+        items: [
+          "The smallest upright phones give the combo row to the field, so it is about a third taller. The combo still shows in the stats row.",
+          "A small phone held sideways keeps its header on one row: Archive and Source shrink to their icons.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.9.0",
     badge: "Pocket Colony",
     summary: "The phone gets its own layout: tabs instead of one long scroll, and a proper sideways mode.",

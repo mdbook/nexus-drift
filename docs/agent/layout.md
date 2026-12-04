@@ -25,10 +25,21 @@ Phones get a fixed `100dvh` shell with four tabs (`MobileTabBar`): Field, Upgrad
 - **Upright**: compact two-row header (the eyebrow row dissolves into it with `phone:contents`), resource pills on top on every tab, a one-row sector status bar, then the open tab, then the tab bar. On the Field tab the SVG keeps the world's shape and sits at the bottom of its space (`phone:justify-end` on its wrapper), so spare height reads as sky.
 - **Sideways (`land:`)**: field on the left, a side panel in the middle, the tab bar as a column on the right. The Field tab is called Status there and the side panel shows the sector status card (`inPanel`), the achievement ribbon and the field HUD (events, stats strip, upgrade rail), which leave the field footer. `useLandscapePhone` exists only for those pieces that move in the DOM; plain styling uses `land:`.
 - **Short upright phones (`short:`, portrait, at most 730 px tall)**: what a phone browser shows with its toolbars up (about 390x664). The Field tab hides the achievement ribbon and the upgrade rail there (the footer inset drops from 124 px to 84 px to match) and shows `AchievementCount` beside the status badges instead, so the field keeps the world's shape. `short:` is listed after `phone:` in `tailwind.config.ts` so it wins.
+- **Smallest phones**: upright at 600 px tall or less (about 375x553), the page-level combo card is hidden (`[@media(orientation:portrait)_and_(max-height:600px)]:hidden` on `SectorStatusCard`); the combo stays in the stats row. Sideways under 740 px wide, the Archive and Source labels hide (`land:[@media(max-width:739px)]:hidden`) so the header stays on one row.
 - **No dead space on the right**: five resource pills use a six-column grid (three pills, then two wide ones); the autobuy group stretches to the full row (`phone:flex-1`); the sideways tab column spreads its tabs over the full height.
 - **Safe areas**: `index.html` sets `viewport-fit=cover`; the shell pads with `env(safe-area-inset-*)` on the bottom and, sideways, on both sides.
 - **Tour**: `TOUR_TAB` in `App` maps a tour target to its tab, and `Tour` calls `onTarget` so each step opens the tab that holds its element.
 - Check new HUD work at 390x844, 390x664 (browser toolbars showing), 360x640 and 844x390. Tablets held upright keep the stacked page on purpose.
+
+## Full Screen Field (4.10.0)
+
+The button in the field's top right corner toggles `useFieldFullscreen` (`src/hooks/useFieldFullscreen.ts`). It works on every layout.
+
+- **The layout does the filling**: the shell goes `invisible` and the field card alone opts back in with `visible !fixed inset-0`. The card's header row, the achievement ribbon and the footer HUD are not shown, and the footer inset is dropped. Nothing is unmounted, so leaving the mode restores the page as it was.
+- **Browser full screen is an extra**: `requestFullscreen` is called where it exists (not iPhone Safari). Leaving browser full screen (Esc, a system gesture) leaves the mode via `fullscreenchange`; Esc also works without it.
+- Overlays that render outside the shell (toasts, worker popover, tooltips, tour, dialogs) stay on top. Toasts move to the top right, beside the leave button (`NotificationStack` `topRight`), and stack downward; the pick-then-send chip moves to the top left on a sideways phone and to the bottom on an upright one so the two never overlap. Starting the tour leaves the mode first.
+- Upright screens only gain sky, so a `portrait:` hint asks the player to turn the screen.
+- Anything new inside the shell that must show in full screen has to live inside the field card.
 
 ## Grid And Flex Children Must Have `min-w-0`
 
