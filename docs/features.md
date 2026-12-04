@@ -6,7 +6,7 @@ What the game does, grouped by area. For how to play, see the [Player Guide](../
 
 - **You run the colony.** Upgrade tiles are click-to-buy when affordable, with a tone-coded tooltip explaining any gate or shortfall; autobuy stays as an opt-in fallback with a per-tile Auto chip and a master **All / None / Custom** switch. Fresh 4.0 runs start in manual mode; loaded 3.x saves come up on autobuy-everything, unchanged.
 - **Soft field guidance.** Click a resource node to nudge the nearest idle worker toward it; click an enemy to inspect it and mark it a defense priority. Both are soft - the AI stays authoritative under threat and every safety/flee rule still wins.
-- **Inspect popovers.** Click a worker, enemy, or the city core for a fixed-position popover (task / HP / modifiers, or hp / regen / energy factor); the worker popover can Send-home and the enemy popover can Mark-priority.
+- **Inspect popovers.** Click a worker, enemy, or the city core for a fixed-position popover (task / HP / modifiers, or hp / regen / energy factor); the worker popover can Send-to-a-node (pick the worker, then click the node) or Send-home, and the enemy popover can Mark-priority.
 - **One-tap Idle Mode** returns the classic hands-off sim, and a first-run overlay explains the model once (skipped for returning saves).
 - **Operator actions are free (4.5.1).** Node nudges, threat marks, send-home and the held drag-to-lead cost nothing. Energy is still a mined resource.
 

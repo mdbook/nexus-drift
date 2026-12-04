@@ -130,7 +130,7 @@ Keep these helpers authoritative — `App.tsx`, `EventChip.tsx`, and `FieldSvg.t
 
 ## Unified Notification Stack
 
-`NotificationStack` renders the head three entries of `state.notifications` (cap = `NOTIFICATION_VISIBLE_LIMIT`); additional entries hold in an invisible queue with paused timers and promote automatically as visible slots free up.
+`NotificationStack` renders the head three entries of `state.notifications` (cap = `NOTIFICATION_VISIBLE_LIMIT`); additional entries hold in an invisible queue with paused timers and promote automatically as visible slots free up. The stack is `fixed`: bottom-right on phone, lower-left of the field (above its footer strip) from `lg` up so it never covers the sidebar's buy buttons.
 
 Per-kind body components route off `notification.kind` (achievement / enemy-discovered). Adding a new toast variant is a three-step contract documented at the top of `src/game/notifications.ts`:
 
