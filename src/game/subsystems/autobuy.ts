@@ -186,6 +186,7 @@ export function stepAutobuy(state: GameState, ctx?: SimTraceCtx) {
       // trace's candidates/chosenKey reflect only what was actually auto-eligible.
       if (!isAutoEligible(state, def.key)) return false;
       if (def.minTier !== undefined && derived.progression.tier < def.minTier) return false;
+      if (def.maxLevel !== undefined && state.upgrades[def.key] >= def.maxLevel) return false;
 
       const smartGate =
         (def.key !== "bot" || state.upgrades.drill >= 2) &&

@@ -135,6 +135,17 @@ Constants in `WORKER_ABILITIES`, `balance.ts`.
 
 At the end of each `stepCombat` worker-damage loop, if the worker is not recovering (`hp >= maxHp * 0.6`), not disabled, and not corrupted, it deals `WORKER_ABILITIES.retaliateBase (0.35) + upgrades.bot * retaliatePerBot (0.05)` damage to each attacker via `damageEnemy`. This routes through the existing `damageEnemy` funnel so shield absorption applies. Retaliation is suppressed for corrupted workers since they cannot self-defend. **Cloak is intentionally not consulted by retaliation** — that's how `warden_killed` kill credit reaches the achievement; do not add a cloak filter there.
 
+## Worker Defense Upgrades (4.12.0)
+
+Constants in `WORKER_DEFENSE`, `balance.ts`; logic in `subsystems/workerDefense.ts`. These are upgrades that help workers get away from what is chasing them. Rule for everything in this block: the game has to play itself, so an ability is either passive or it ships with an auto mode next to its button, and the headless sim runs the auto mode.
+
+- **Tar Sprayer** (`tar` upgrade, ore + energy, Tier 1, 8 levels). Passive. While a worker is running from a threat (the same branch of `stepWorkers` that sets `evadeTicks`), `tryDropTar` leaves a patch where it stands and starts that worker's `tarCooldown`. A patch is `{ id, x, y, ticks, slow }` in `state.tarPatches`, radius 46 px, lasts 150 ticks (about 5 s). `stepEnemies` multiplies each enemy's speed by `tarSpeedFactor` (the stickiest patch it stands in, else 1), on top of the event speed modifier, so every movement branch is slowed the same way. A latched warden does not move, so tar does nothing to it.
+  - Level 1: enemies move at 0.62 speed, one drop per worker every 360 ticks (about 12 s). Each level: 0.04 stickier and 24 ticks sooner. Level 8: 0.34 speed, every 192 ticks.
+  - The slow value is stored on the patch when it is dropped, so a level bought mid-chase only affects new patches.
+  - Tar slows enemies; it does not stop them or cut damage. Surround pressure in `stepCombat` is untouched.
+
+`UpgradeDef.maxLevel` (new in 4.12.0) is the generic level cap: `purchaseFailReason` returns `"maxed"` at the cap and autobuy drops the upgrade from its candidates. Sentinel keeps its own slot-based cap.
+
 ## Personalities and Territories
 
 `WORKER_PERSONALITY`, `WORKER_REGIONS` in `balance.ts`.

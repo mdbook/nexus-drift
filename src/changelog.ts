@@ -16,6 +16,28 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.12.0",
+    badge: "Sticky Situation",
+    summary: "Workers can now slow down whatever is chasing them.",
+    sections: [
+      {
+        title: "Tar Sprayer",
+        items: [
+          "New upgrade, open from threat tier 1. A worker that has to run drops a patch of tar, and enemies that cross it slow right down for a few seconds.",
+          "Each level makes the tar stickier and lets each worker drop it more often. It tops out at level 8.",
+          "It costs ore and energy, the two resources that tend to pile up, and no gold.",
+          "It works on its own, so it helps the same whether you are playing or leaving the colony to run.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "Tar levels do not make the enemy waves grow faster. The pace of a run is about the same as before, and the colony takes fewer bad hits in the first hour.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.11.0",
     badge: "Heavy Lifting",
     summary: "Workers now carry what they mine and have to bring it home.",

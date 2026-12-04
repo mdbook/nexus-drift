@@ -213,6 +213,7 @@ export function makeWorker(kind: Agent["kind"], id: number, currentTick = 0, slo
     spookedTicks: 0,
     cargo: emptyCargo(),
     cargoLoad: 0,
+    tarCooldown: 0,
   };
 }
 
@@ -488,6 +489,7 @@ export function createInitialGameState(seed?: number): GameState {
       archive: 0,
       focusedBeam: 0,
       missileLauncher: 0,
+      tar: 0,
     },
     // 4.0 identity: fresh players buy manually. Autobuy is opt-in from here.
     upgradeAutoMaster: "none",
@@ -511,6 +513,7 @@ export function createInitialGameState(seed?: number): GameState {
     missileSilos: makeMissileSilos(),
     enemies: [],
     projectiles: [],
+    tarPatches: [],
     city: makeCityState(),
     stats: {
       mined: 0,
@@ -620,6 +623,7 @@ export function cloneGameState(prev: GameState): GameState {
       trail: enemy.trail.map(([x, y]) => [x, y] as [number, number]),
     })),
     projectiles: prev.projectiles.map((projectile) => ({ ...projectile })),
+    tarPatches: prev.tarPatches.map((patch) => ({ ...patch })),
     city: { ...prev.city },
     notifications: prev.notifications.map((entry) => ({ ...entry })),
     archiveLog: prev.archiveLog.map((entry) => ({ ...entry })),
@@ -777,6 +781,7 @@ export function migrateGameState(raw: SerializedGameState): GameState {
             // 4.11 — pre-hauling saves have no cargo: workers start empty.
             cargo: { ...emptyCargo(), ...(agent.cargo ?? {}) },
             cargoLoad: agent.cargoLoad ?? 0,
+            tarCooldown: agent.tarCooldown ?? 0,
           };
         })
       : base.agents,
@@ -873,6 +878,8 @@ export function migrateGameState(raw: SerializedGameState): GameState {
     projectiles: Array.isArray(raw.projectiles)
       ? raw.projectiles.map((projectile) => ({ ...projectile }))
       : base.projectiles,
+    // 4.12 - saves from before tar have no patches.
+    tarPatches: Array.isArray(raw.tarPatches) ? raw.tarPatches.map((patch) => ({ ...patch })) : [],
     notifications: migrateNotifications(raw),
     archiveLog: Array.isArray(raw.archiveLog)
       ? raw.archiveLog.map((entry) =>

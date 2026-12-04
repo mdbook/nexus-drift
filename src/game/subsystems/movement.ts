@@ -33,6 +33,7 @@ import {
   resolveAntiCornerEvasion,
   updateThreatMemory,
 } from "@/game/subsystems/workerAI";
+import { stepTarPatches, tarSpeedFactor, tryDropTar } from "@/game/subsystems/workerDefense";
 import type { Agent, Enemy, GameState } from "@/game/types";
 import { clamp, dist, normalize, appendLog } from "@/game/utils";
 
@@ -199,6 +200,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       // Keep timers ticking down so state doesn't stale-freeze.
       if (agent.sprintCooldown > 0) agent.sprintCooldown -= 1;
       if (agent.sprintTicks > 0) agent.sprintTicks -= 1;
+      if (agent.tarCooldown > 0) agent.tarCooldown -= 1;
       if (agent.kind === "miner") agent.overclockTicks = 0;
       return;
     }
@@ -230,6 +232,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     // Decrement per-agent sprint timers every tick (runner ability).
     if (agent.sprintCooldown > 0) agent.sprintCooldown -= 1;
     if (agent.sprintTicks > 0) agent.sprintTicks -= 1;
+    if (agent.tarCooldown > 0) agent.tarCooldown -= 1;
 
     updateThreatMemory(agent, combatEnemies);
 
@@ -340,6 +343,9 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
         Math.max(0, Math.pow(evadeThreats.length, 1.5) - 1) * EVADE_BONUS_PER_THREAT
       );
       agent.evadeTicks = Math.max(agent.evadeTicks, EVADE_PERSIST_TICKS + cascadeBonus);
+
+      // 4.12 - Tar Sprayer: leave a slowing patch behind for whatever is chasing.
+      tryDropTar(state, agent);
 
       // Runner sprint: triggered when threatened with high enough panic and
       // the cooldown has elapsed. Gives a short speed burst during evasion.
@@ -684,12 +690,14 @@ export function stepLostDrone(state: GameState) {
 
 export function stepEnemies(state: GameState) {
   const derived = computeDerived(state);
+  stepTarPatches(state);
   state.enemies.forEach((enemy) => {
     // Skip enemies that are in the death fade-out — they no longer act.
     if (enemy.hp <= 0) return;
 
     enemy.flash = Math.max(0, enemy.flash - 1);
-    const speedScale = state.eventModifiers.enemySpeedScale;
+    // 4.12 - an enemy standing in a tar patch moves slower.
+    const speedScale = state.eventModifiers.enemySpeedScale * tarSpeedFactor(state, enemy.x, enemy.y);
 
     // 3.1.5 — a latched warden is a parasite pinned to its host worker.
     // Its position is overwritten by stepWardenAttach each tick; skipping
