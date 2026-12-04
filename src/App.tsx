@@ -942,7 +942,7 @@ export default function App() {
                 role="status"
               >
                 <span>
-                  Tap a node to send {pickedWorker.kind} #{pickedWorker.id}
+                  Pick a node to send {pickedWorker.kind} #{pickedWorker.id}
                 </span>
                 <button
                   type="button"

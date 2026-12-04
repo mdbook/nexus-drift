@@ -292,11 +292,11 @@ export function resolveEnemyDeaths(state: GameState) {
   if (regular > 0 && purged > 0) {
     appendLog(
       state,
-      `Defense grid cleared ${regular} hostile${regular > 1 ? "s" : ""}; scouts purged ${purged} corrupter${purged > 1 ? "s" : ""}.`,
+      `Defense grid cleared ${regular} hostile${regular > 1 ? "s" : ""}; scouts purged ${purged} corruptor${purged > 1 ? "s" : ""}.`,
       "combat"
     );
   } else if (purged > 0) {
-    appendLog(state, `Assault scouts purged ${purged} toxic corrupter${purged > 1 ? "s" : ""}.`, "combat");
+    appendLog(state, `Assault scouts purged ${purged} toxic corruptor${purged > 1 ? "s" : ""}.`, "combat");
   } else {
     appendLog(state, `Defense grid cleared ${regular} hostile${regular > 1 ? "s" : ""}.`, "combat");
   }

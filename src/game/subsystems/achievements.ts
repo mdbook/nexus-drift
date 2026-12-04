@@ -32,7 +32,11 @@ export function stepAchievements(state: GameState) {
   // All upgrade tracks have at least 1 level
   const upgradeValues = Object.values(state.upgrades);
   if (upgradeValues.every((v) => v >= 1)) unlockAchievement(state, "all_upgrades_1");
-  if (upgradeValues.every((v) => v >= 5)) unlockAchievement(state, "all_upgrades_5");
+  // Sentinel is hard-capped at one level per deployed mech (2 today), so it counts once maxed.
+  const sentinelCap = Math.min(5, state.sentinels.length);
+  if (Object.entries(state.upgrades).every(([key, v]) => v >= (key === "sentinel" ? sentinelCap : 5))) {
+    unlockAchievement(state, "all_upgrades_5");
+  }
 
   // Operator model (4.0): running with master autobuy off. `full_manual_run`
   // is a snapshot check (tier reached while off); `autobuy_off_milestone` is a

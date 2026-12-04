@@ -187,7 +187,7 @@ export const Sidebar = memo(function Sidebar({
 
         <div className="mt-3 grid grid-cols-2 gap-2">
           <StatTile label="Combat Contacts" value={derived.combatThreats} tint="rgba(255,170,170,0.95)" />
-          <StatTile label="Corrupters" value={derived.corruptorCount} tint="rgba(220,170,255,0.95)" />
+          <StatTile label="Corruptors" value={derived.corruptorCount} tint="rgba(220,170,255,0.95)" />
           <StatTile label="Corrupted Nodes" value={derived.corruptedNodes} tint="rgba(220,170,255,0.95)" />
           <StatTile
             label="Blocked Damage"
@@ -201,7 +201,7 @@ export const Sidebar = memo(function Sidebar({
         <div className="mt-3 grid grid-cols-2 gap-2">
           <StatTile
             label="Threat Tier"
-            value={`T${derived.progression.tier} ${derived.progression.label}`}
+            value={`T${derived.progression.rawTier} ${derived.progression.label}`}
             tint="rgba(255,235,185,0.95)"
           />
           <StatTile

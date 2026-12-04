@@ -598,7 +598,7 @@ const CATEGORIES: WikiCategory[] = [
         accent: "cyan",
         tagline: "Mid-field logistics runner. Flinches. Survives.",
         preview: RUNNER_PREVIEW,
-        lore: "The sector's middle belt belongs to Ops. They balance ore and flux hauls through the most trafficked corridors, which means they also catch most of the crossfire. Courage is moderate; panic-sprint protocols were added after the third lane-collapse incident.",
+        lore: "The sector's middle belt belongs to Ops. They balance ore and energy hauls through the most trafficked corridors, which means they also catch most of the crossfire. Courage is moderate; panic-sprint protocols were added after the third lane-collapse incident.",
         notes: [
           "Routes prefer the mid-field where raids tend to cluster.",
           "Will break contact and sprint clear when cornered.",
@@ -615,7 +615,7 @@ const CATEGORIES: WikiCategory[] = [
         preview: DRONE_PREVIEW,
         lore: "Energy and gem seams live on the right rim, and Scout Drones inherited the beat. Their chassis hums with a passive corruption scanner — older pilots swear the drones pull back seconds before a void reading actually trips. Cautious to a fault, and the colony is better for it.",
         notes: [
-          "Harvest gem and energy nodes; never ore lines.",
+          "Harvest gem and energy nodes; rarely ore lines.",
           "Back off early when threat density spikes.",
           "Passive corruption sensing feeds the purge wing's target list.",
         ],
@@ -691,7 +691,7 @@ const CATEGORIES: WikiCategory[] = [
         lore: "A mountain of plating around a void-slab heart. Brutes move at a crawl and do not care — they eat turret fire like weather and put themselves face-first into the perimeter. When one finally comes apart, the Core fragment it leaves behind is worth the damage.",
         notes: [
           "Drops Core fragments on death — non-resetting, precious.",
-          "Prioritises static defences over workers.",
+          "Leans on turrets harder than most hostiles.",
           "Missile silos were built for this silhouette.",
         ],
       },
@@ -880,7 +880,7 @@ const CATEGORIES: WikiCategory[] = [
         title: "Defense Turret",
         icon: Crosshair,
         accent: "cyan",
-        tagline: "Perimeter gun. Unlocks once siege class arrives.",
+        tagline: "Perimeter gun. Unlocks at Tier 2 (Skirmish).",
         preview: TURRET_PREVIEW,
         lore: "Turrets do not show up until the sector starts taking real hits. They are perimeter weapons — short range, fast cadence, plain and endlessly repairable — and they go in the ground the day the first brute walks the line. Sustained assault breaks them, and the hull reboots at half health: scarred, ready, already reacquiring.",
         notes: [
@@ -966,7 +966,7 @@ const CATEGORIES: WikiCategory[] = [
         tagline: "Colony reset. Permanent multiplier. Steep cost.",
         lore: "Every colony eventually reaches the ceiling of what this sector will give it. Prestige is the decision to fold — to trade accumulated wealth for a permanent multiplier on the next run. Requires extreme resource reserves; the colony that prestiges is the colony that could have kept going.",
         notes: [
-          "Resets most progression; stacks a permanent bonus.",
+          "Wipes most stockpiles, keeps upgrades and sector level; stacks a permanent bonus.",
           "Cores do not reset across prestige.",
           "Gated behind exceptional wealth thresholds.",
         ],
@@ -1126,7 +1126,7 @@ const CATEGORIES: WikiCategory[] = [
         title: "Null Surge",
         icon: Moon,
         accent: "fuchsia",
-        tagline: "Rarest threat. Turrets dark. Hostiles faster.",
+        tagline: "Rarest threat. Turrets half blind. Hostiles faster.",
         lore: "The sector goes quiet the way a held breath goes quiet. Turrets lose power in unison — every one of them, all at once — and the hostiles on the field accelerate. Null surges are short. They do not need to be long.",
       },
     ],
@@ -1248,7 +1248,7 @@ const CATEGORIES: WikiCategory[] = [
         tagline: "The stuff you pull out of a cleansed seam. It was never ours.",
         hidden: true,
         lockedHint: LORE_UNLOCKS["lore-flux"].hint,
-        lore: "A cleansed node gives back flux, and the crew logged it as a resource because it behaves like one — you can spend it, bank it, build with it. What it actually is takes longer to admit. Flux is Drift. It is Nexus resonance that had already sunk into a seam and started converting it, forced back out under a scout's fire and caught before it could dissipate.\n\nWhich means every unit of flux in the vault is a piece of the thing the colony is fighting, repurposed. The purge wing runs on it. The slot expansions are paid in it. The colony has been quietly building itself out of its enemy for a long time now, and nobody has stopped to ask what it means that the two are becoming hard to tell apart.",
+        lore: "A cleansed node gives back flux, and the crew logged it as a resource because it behaves like one — you can spend it, bank it, build with it. What it actually is takes longer to admit. Flux is Drift. It is Nexus resonance that had already sunk into a seam and started converting it, forced back out under a scout's fire and caught before it could dissipate.\n\nWhich means every unit of flux in the vault is a piece of the thing the colony is fighting, repurposed. The purge wing runs on it. The foundry is built with it. The colony has been quietly building itself out of its enemy for a long time now, and nobody has stopped to ask what it means that the two are becoming hard to tell apart.",
         notes: [
           "Flux is reclaimed Drift-resonance — you cannot mine it, only cleanse it loose.",
           "The defense economy is literally built out of the Drift it fights.",
@@ -1403,7 +1403,7 @@ const CATEGORIES: WikiCategory[] = [
         lore: "A warden's infection is usually a quiet thing — one worker, one bad telemetry read, a sentinel beam and it is over. An outbreak is what happens when the cleanse can't keep up: infected units turning faster than they can be purified, the field crossing the threshold where the corrupted outnumber the clean.\n\nFor the length of an outbreak the colony gets a preview of the ending. Workers turning on the district they were built to feed. The grid dimming as its own crews chew the walls. It is survivable — the record proves that, since there is a record — but the operators who lived through one describe the same thing: for a few minutes, the sector stopped pretending. It let the colony see exactly what it is being slowly, patiently turned into.",
         notes: [
           "Triggered when warden infections outpace sentinel cleanses.",
-          "Corrupted workers attack the home district directly.",
+          "Corrupted workers freeze and drain nearby nodes until a sentinel cleanses them.",
           "Survivable — and a preview of what assimilation actually looks like.",
         ],
       },
@@ -1434,7 +1434,7 @@ const CATEGORIES: WikiCategory[] = [
         lockedHint: LORE_UNLOCKS["sec-null"].hint,
         lore: "A null surge is not an attack and not an event. It is the Nexus, for a handful of seconds, reaching up through the grid and simply switching the colony off — every turret dark in the same instant, no ramp, no warning, a coordination no hostile could manage.\n\nThat is the part that should frighten anyone reading this. The Drift throws monsters, and monsters can be shot. The null surge throws nothing. It just demonstrates, briefly and without malice, that the hand on the colony's power was never the colony's. Then the lights come back and the shift resumes and everyone agrees not to think about the fact that it can do that whenever it likes, and chooses, almost always, not to.",
         notes: [
-          "Simultaneous, coordinated turret blackout — impossible for a hostile.",
+          "Every turret's range halved at once and one knocked out. No hostile could do that.",
           "Not an assault. A reminder of who controls the grid.",
           "The rarest and quietest thing the sector does.",
         ],

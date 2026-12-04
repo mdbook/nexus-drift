@@ -214,7 +214,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
         />
         <Indicator
           label="Tier"
-          value={`T${derived.progression.tier}`}
+          value={`T${derived.progression.rawTier}`}
           tone={tierTone}
           icon={Swords}
           detail={
@@ -228,7 +228,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
           value={`x${game.combo.toFixed(1)}`}
           tone={comboTone}
           icon={Activity}
-          detail="Sector combo multiplier. Climbs with kills, clears, and steady play. Feeds prestige bonuses."
+          detail="Multiplier on everything your workers mine. Climbs with each sector level and each prestige."
         />
       </div>
     </div>

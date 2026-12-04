@@ -225,6 +225,20 @@ describe("event HUD linger and anomaly gating", () => {
     expect(state.achievements.tier_8).toBe(true);
     expect(state.achievements.tier_10).toBe(true);
   });
+
+  it("Full Doctrine counts the Sentinel track at its hard cap, since it cannot reach level 5", () => {
+    const state = createInitialGameState();
+    for (const key of Object.keys(state.upgrades) as Array<keyof typeof state.upgrades>) {
+      state.upgrades[key] = 5;
+    }
+    state.upgrades.sentinel = state.sentinels.length - 1;
+    stepAchievements(state);
+    expect(state.achievements.all_upgrades_5).toBeFalsy();
+
+    state.upgrades.sentinel = state.sentinels.length;
+    stepAchievements(state);
+    expect(state.achievements.all_upgrades_5).toBe(true);
+  });
 });
 
 describe("lost drone spawn and migration", () => {
