@@ -676,3 +676,65 @@ and 4% ahead. Seed 7 runs ahead in the first hour again (Tier 3 at minute 60,
 as it did in 4.12.0); seed 1 does not. If the shield needs to be weaker, cut
 `chargesPerLevel` or `maxLevel` before touching `knockback`: a shove shorter
 than the blocking reach (39 px) stops working at all.
+
+## 4.15.0: Edge push
+
+Not an upgrade: a change to plain worker evasion ([workers.md](workers.md),
+Evasion). The 4.14.0 chase logs showed about 60% of knocked out workers going
+down within 30 px of a map edge. Evasion summed "away from each enemy" and
+nothing else, so a chased worker ran until the clamp stopped it and was pinned
+there. Two candidate fixes were put behind temporary knobs and run on the same
+16 seeds, 40 minutes, autobuy on All, against 4.14.0:
+
+- **Wall push.** Each of the four edges pushes the fleeing worker back in with
+  `k * (1 / gap - 1 / buffer)`, zero beyond the buffer. Same scale as the threat
+  terms, which are about 1 / distance.
+- **Home pull.** A flat pull toward the worker's home pad for every fleeing
+  worker (hauling already does this for workers with a well-filled pack, at
+  0.02).
+
+| cut                              | workers lost by 40 min | paired difference (standard error) | seeds better | core upgrades @ 40 min | units mined | colony hp @ 40 min (worst seed) |
+| -------------------------------- | ---------------------- | ---------------------------------- | ------------ | ---------------------- | ----------- | ------------------------------- |
+| 4.14.0                           | 26.7                   |                                    |              | 23.6                   | 9,018       | 88.3 (62)                       |
+| wall push 1, buffer 80           | 22.4                   | 4.3 fewer (2.1)                    | 10 of 16     | 23.8                   | 8,715       | 90.1 (36)                       |
+| wall push 2.5, buffer 80         | 18.6                   | 8.1 fewer (2.0)                    | 15 of 16     | 23.2                   | 8,291       | 88.9 (59)                       |
+| wall push 4, buffer 80           | 21.0                   | 5.7 fewer (2.1)                    | 13 of 16     | 24.2                   | 9,270       | 84.2 (23)                       |
+| wall push 7, buffer 80           | 20.2                   | 6.5 fewer (1.5)                    | 14 of 16     | 23.0                   | 8,904       | 93.4 (75)                       |
+| wall push 4, buffer 50           | 20.8                   | 5.9 fewer (2.2)                    | 10 of 16     | 24.2                   | 8,980       | 95.1 (82)                       |
+| wall push 2.5, buffer 140 (ship) | 18.2                   | 8.5 fewer (1.8)                    | 14 of 16     | 23.9                   | 8,738       | 95.3 (84)                       |
+| home pull 0.03                   | 35.4                   | 8.7 more (3.0)                     | 4 of 16      | 23.5                   | 7,367       | 92.9 (69)                       |
+| home pull 0.03, wall push 1      | 33.2                   | 6.6 more (2.4)                     | 4 of 16      | 22.6                   | 7,101       | 91.5 (45)                       |
+| home pull 0.06, wall push 2.5    | 125.5                  | 98.8 more (7.2)                    | 0 of 16      | 23.2                   | 7,180       | 71.6 (18)                       |
+
+- **The wall push works at every strength tried.** All six cuts land between
+  18 and 22 lost, against 26.7. Past 2.5 a stronger push does not help: the
+  worker is thrown back toward what is chasing it. A wider buffer at the same
+  strength is slightly better and has the best worst-seed colony hp, so 2.5 at
+  140 px ships: 18.2 lost, 32% fewer.
+- **The home pull makes it worse, as it did in 4.14.0.** Workers run through
+  the enemies between them and the pad, and mine less because they spend the
+  time walking home. Dropped for good.
+- **Pace.** Core upgrades at minute 40 are 23.9 against 23.6, inside the 22 to
+  24 target. Units mined moves between 8,300 and 9,300 across the wall-push
+  cuts with no trend, which is seed noise.
+- Shipped as `WORKER_AI.edgePush` 2.5 and `WORKER_AI.edgeBuffer` 140. The
+  shipped code reproduces the "ship" row exactly.
+
+**8.3 hour check** (seeds 1 / 7, autobuy All):
+
+| metric                          | 4.14.0 (1 / 7)                            | 4.15.0 (1 / 7)                           |
+| ------------------------------- | ----------------------------------------- | ---------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h | 29 / 94 / 166 / 218, 44 / 106 / 172 / 224 | 33 / 92 / 166 / 217, 30 / 92 / 158 / 212 |
+| lowest colony hp, any step      | 68 / 92                                   | 56 / 88                                  |
+| first prestige                  | just before 5 h / 4.5 h                   | just before 5 h / just before 5 h        |
+| prestige count @ 8 h            | 64 / 62                                   | 68 / 62                                  |
+| workers lost @ 8 h              | 40 / 29                                   | 33 / 36                                  |
+
+No stall: upgrades climb at every half hour checkpoint on both seeds. Seed 1
+is level with 4.14.0. Seed 7 ends 5% behind it, but 4.14.0's seed 7 was the
+run that reached Tier 3 in the first hour; 212 is in line with 4.13.0 on the
+same seed (216). Two seeds say nothing about losses over a long run (33 and 36
+against 40 and 29, the same total): most knockouts happen in the first hour,
+before the shield is maxed, and that is where the 16 seed table above measures
+the change. If a later release needs the long-run loss number, run the 16
+seeds for 2 hours instead of reading it from this check.

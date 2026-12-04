@@ -1121,6 +1121,10 @@ export const WORKER_AI = {
   stickyThreshold: 0.64, // only switch target if candidate score is < this * current — lower = stickier
   // 4.11 — how hard node choice leans toward the resource hauling is behind on (0 = off).
   haulNeedWeight: 0.45,
+  // 4.15 - fleeing workers are pushed off the field edges: strength, and how far in (px) it reaches.
+  // Sim grid in docs/agent/balance-log.md "4.15.0: Edge push".
+  edgePush: 2.5,
+  edgeBuffer: 140,
   threatMemoryDecay: 0.92,
   threatMemoryGain: 0.18,
   cornerRotationCandidates: [

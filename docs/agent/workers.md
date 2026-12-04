@@ -153,7 +153,7 @@ Constants in `WORKER_DEFENSE`, `balance.ts`; logic in `subsystems/workerDefense.
   - Charges refill in `bankCargo` (any unload at the home pad) and when a rebooted worker redeploys. A level bought while the worker is in the field does not fill until then.
   - Drawn as a thin sky-blue ring while charged and a brighter ring that runs outward on a pop.
 - **Dodging and popping workers ignore body blocking (4.14.0).** While `dodgeTicks > 0` or `shieldHitTicks > 0`, `stepWorkers` uses a blocking speed scale of 1. `WORKER_BLOCKING` cuts a worker to 0.69 speed with one enemy touching and 0.38 with two; a drone then moves at about 0.68 px per tick against a mite's 0.62 to 0.67, so a touched worker never got clear and avoiding a hit only moved the next one back. This applies to Dodge Jets too.
-  - Known and not fixed here: plain evasion runs away from the enemy with no regard for the map edge. In chase logs over six 40 minute runs, about 60% of knocked out workers went down within 30 px of an edge, pinned there. See the 4.14.0 entry in [balance-log.md](balance-log.md).
+  - Chase logs for this release showed about 60% of knocked out workers going down within 30 px of a map edge, pinned there. That was fixed in 4.15.0: see Edge push under Evasion.
 
 `UpgradeDef.maxLevel` (new in 4.12.0) is the generic level cap: `purchaseFailReason` returns `"maxed"` at the cap and autobuy drops the upgrade from its candidates. Sentinel keeps its own slot-based cap.
 
@@ -177,6 +177,8 @@ Workers proactively avoid threats but not too aggressively. Tuning:
 - `WORKER_AI.pathSafetyPenalty`: 34.
 - Workers at their node use a tighter `harvestingEvasionRadius` (42 px) so they finish a harvest under mild pressure.
 - Direction blends 70% old heading / 30% new signal for smooth curves.
+
+**Edge push (4.15.0)**: `edgePush(x, y)` in `movement.ts` adds a force pointing in from each of the four edges a worker is clamped to (x 20 to `WORLD_W - 20`, y 50 to `WORLD_H - 32`). It is `WORKER_AI.edgePush * (1 / gap - 1 / WORKER_AI.edgeBuffer)` with the gap floored at 6 px, and zero once the worker is `edgeBuffer` (140 px) from that edge, so evasion in the middle of the field is unchanged. It is summed with the threat terms before the direction is normalized, which is what turns a worker along a wall instead of into it. Before this, evasion steered away from the enemy and nothing else, and a chased worker ended up pinned against an edge. A flat pull toward the home pad was tried for the same job and made losses worse; do not bring it back without a new sim grid ([balance-log.md](balance-log.md), 4.15.0).
 
 **Harvesting stubbornness** (worker stays put under light pressure): harvesting workers ignore one or two nearby enemies until `damageTicks` shows actual damage. Three or more nearby enemies still force early evasion. This rule is scoped to active node work — workers that are already recovering, disabled, or away from a node use the normal evasion logic.
 
