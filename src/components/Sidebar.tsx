@@ -183,7 +183,7 @@ export const Sidebar = memo(function Sidebar({
           "shrink-0 p-3",
           onTabs(mobileTab, "colony", "log"),
           // The log tab is this card with only the log in it, filling the screen.
-          mobileTab === "log" && "phone:flex phone:min-h-0 phone:flex-1 phone:flex-col"
+          mobileTab === "log" && "phone:flex phone:min-h-0 phone:flex-1 phone:flex-col land:p-1.5"
         )}
       >
         <div className={cn("flex items-center justify-between", onTabs(mobileTab, "colony"))}>
