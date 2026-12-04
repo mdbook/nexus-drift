@@ -19,6 +19,7 @@ What the game does, grouped by area. For how to play, see the [Player Guide](../
 - **3.0.0**: Workers now have per-individual variance (speed ±12%, fear ±20%, harvest bias ±15%) plus class abilities: miner overclock, runner sprint burst, drone corruption scan
 - Workers commit hard to partially mined resources; one or two nearby enemies no longer dislodge an undamaged harvesting worker; live enemy bodies slow movement; fleeing workers can retarget ahead
 - Flux and Cores feed multi-resource upgrades (Foundry, Data Archive, Sentinel Mechs)
+- **Tar Sprayer (4.12.0)**: fleeing workers drop tar patches that slow whatever is chasing them. Passive, 8 levels, paid in ore and energy
 - Seeded random events (12 event types) temporarily bend yields, speed, corruption pressure, and surprise spawns
 
 ## Combat & Enemies

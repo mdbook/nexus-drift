@@ -18,6 +18,7 @@ import {
   SCOUT_HP,
   SENTINEL,
   SENTINEL_HP,
+  WORKER_DEFENSE,
   WORKER_LEAD,
 } from "@/game/balance";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
@@ -1531,6 +1532,28 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           </g>
         );
       })}
+
+      {/* 4.12 - tar patches dropped by fleeing workers. Flat amber-brown so they read on the dark field, under every unit;
+          each fades over its last second. */}
+      {game.tarPatches.map((patch) => (
+        <g
+          key={`tar-${patch.id}`}
+          transform={`translate(${patch.x} ${patch.y})`}
+          opacity={Math.min(1, patch.ticks / 30)}
+          pointerEvents="none"
+        >
+          <circle
+            r={WORKER_DEFENSE.tar.radius}
+            fill="rgba(150,98,30,0.3)"
+            stroke="rgba(228,166,72,0.7)"
+            strokeWidth="1.5"
+            strokeDasharray="5 4"
+          />
+          <circle cx="-14" cy="9" r="17" fill="rgba(62,38,10,0.6)" />
+          <circle cx="15" cy="-11" r="13" fill="rgba(62,38,10,0.6)" />
+          <circle cx="6" cy="18" r="8" fill="rgba(62,38,10,0.6)" />
+        </g>
+      ))}
 
       <FieldStructures
         turrets={game.turrets}

@@ -26,6 +26,8 @@ export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> 
   archive: { baseCost: 0, growth: 1.3 },
   focusedBeam: { baseCost: 600, growth: 1.35 },
   missileLauncher: { baseCost: 600, growth: 1.3 },
+  // 4.12.0: no gold. baseCost is ore; the energy share is ENERGY_UPGRADE_COST.tar.
+  tar: { baseCost: 400, growth: 1.3 },
 };
 
 export const WORKER = {
@@ -862,6 +864,8 @@ export const DEFENSE = {
     // mid-game even as the player pours cores/flux into the late-game kit.
     focusedBeam: 1.3,
     missileLauncher: 2.2,
+    // 4.12.0: worker self-defense counts for less than a gun.
+    tar: 0.6,
   },
   threat: {
     corruptorMultiplier: 1.3,
@@ -1181,6 +1185,14 @@ export const ORE_UPGRADE_COST = {
   drill: 120,
 } as const;
 
+/**
+ * 4.12.0: energy share of an upgrade's base cost, scaled by growth like the two
+ * blocks around it. Energy had nothing to spend it on; worker gear runs on it.
+ */
+export const ENERGY_UPGRADE_COST = {
+  tar: 60,
+} as const;
+
 export const GEM_UPGRADE_COST = {
   reactor: 15,
   arsenal: 12,
@@ -1270,3 +1282,37 @@ export const WORKERS_AT_HOME: Record<WorkerKind, { x: number; y: number; speed: 
   runner: { x: 320, y: 440, speed: 1.28, task: "Hauling" },
   drone: { x: 700, y: 440, speed: 1.02, task: "Optimizing" },
 };
+
+/**
+ * 4.12.0 - worker defense upgrades. Things workers do to get away from what is
+ * chasing them. Every active ability here must also work with nobody at the
+ * controls (the headless sim and idle players), so each one is either passive
+ * or carries an auto mode.
+ */
+export const WORKER_DEFENSE = {
+  /**
+   * Tar Sprayer (`tar` upgrade). A worker that is running from an enemy drops a
+   * patch of tar where it stands; enemies inside the patch move at `slow` speed.
+   * Passive: no button. Each worker has its own cooldown.
+   */
+  tar: {
+    maxLevel: 8,
+    /** Patch radius in world px. */
+    radius: 46,
+    /** How long a patch lasts (about 5 s at 1x). */
+    durationTicks: 150,
+    /** Enemy speed multiplier inside a patch at level 1, better by `slowPerLevel` each level. */
+    slowBase: 0.62,
+    slowPerLevel: 0.04,
+    /** Per-worker ticks between drops at level 1 (about 12 s), shorter by `cooldownPerLevel` each level. */
+    cooldownBase: 360,
+    cooldownPerLevel: 24,
+  },
+} as const;
+
+/**
+ * Worker-defense upgrade keys. They are left out of `totalUpgrades` and
+ * `weightedUpgradeScore`, so buying worker gear does not raise the director
+ * score: the tier curve stays where the core upgrades put it.
+ */
+export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar"];

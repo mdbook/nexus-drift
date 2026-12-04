@@ -74,7 +74,8 @@ export type UpgradeKey =
   | "sentinel"
   | "archive"
   | "focusedBeam"
-  | "missileLauncher";
+  | "missileLauncher"
+  | "tar";
 export type StatusTone = "danger" | "toxic" | "ready" | "calm";
 
 export type LogCategory =
@@ -178,6 +179,8 @@ export type Agent = {
   cargo: Record<VisibleResourceKey, number>;
   /** 4.11 — how full the pack is, in mining ticks spent loading (see `HAULING.capacity`). */
   cargoLoad: number;
+  /** 4.12 - ticks until this worker can drop another tar patch (see `WORKER_DEFENSE.tar`). */
+  tarCooldown: number;
   /**
    * 4.0 — soft player nudge stamped by `suggestWorkerToNode` (`kind: "node"`) or a
    * forced Send-home command stamped by `suggestWorkerHome` (`kind: "home"`, 4.1.0).
@@ -474,6 +477,17 @@ export type LostDrone = {
   spawnTick: number;
 };
 
+/** 4.12 - a tar patch dropped by a fleeing worker. Enemies inside `WORKER_DEFENSE.tar.radius` move slower. */
+export type TarPatch = {
+  id: number;
+  x: number;
+  y: number;
+  /** Ticks left before the patch dries up. */
+  ticks: number;
+  /** Enemy speed multiplier inside the patch, fixed when it was dropped. */
+  slow: number;
+};
+
 export type GameState = {
   schemaVersion: number;
   citySeed: number;
@@ -516,6 +530,7 @@ export type GameState = {
   missileSilos: MissileSilo[];
   enemies: Enemy[];
   projectiles: Projectile[];
+  tarPatches: TarPatch[];
   city: CityState;
   stats: Stats;
   timers: Timers;
@@ -574,6 +589,8 @@ export type UpgradeDef = {
   growth: number;
   effectText: string;
   minTier?: number;
+  /** Hard level cap. Past it the tile reads "maxed" and autobuy skips it. */
+  maxLevel?: number;
 };
 
 export type EventId =

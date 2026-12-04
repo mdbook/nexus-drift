@@ -496,3 +496,51 @@ game needs to come down further, the next lever is foundry on packs.
 
 `stats.mined` now counts units loaded, so "Mine 1,000 total resources" lands at
 about 8 minutes and the 10,000 one at about 50 minutes (they were hours away).
+
+## 4.12.0: Tar Sprayer
+
+First worker-defense upgrade ([workers.md](workers.md), Worker Defense
+Upgrades). A fleeing worker drops a tar patch; enemies inside it move at 0.62
+speed at level 1, down to 0.34 at level 8. The goal for the numbers: workers
+and the colony take fewer bad hits, and the pace of a run does not move.
+
+40 minute runs with autobuy on All, 8 seeds (1, 3, 5, 7, 11, 23, 42, 99).
+"Core upgrades" leaves tar levels out so the pace compares with 4.11.0.
+
+| cut                                  | core upgrades @ 40 min | tar levels @ 40 min | colony hp @ 40 min, average (worst seed) |
+| ------------------------------------ | ---------------------- | ------------------- | ---------------------------------------- |
+| 4.11.0                               | 22.8 (22 to 24)        | none                | 79 (21)                                  |
+| 160 gold + 300 ore                   | 20.8 (19 to 22)        | 3.5                 | 82 (68)                                  |
+| 400 ore + 60 energy                  | 22.9                   | 4.0                 | 84 (44)                                  |
+| same, tar left out of the tier score | 23.8 (21 to 26)        | 4.1                 | 86 (56)                                  |
+
+- **Gold cost rejected.** Autobuy takes the cheapest tile, so a gold-priced tar
+  ate two core upgrades by minute 40. Ore sits at about 8,000 and energy at
+  about 450 unspent at minute 40 on 4.11.0, so tar is paid in those. It is the
+  first thing a player can spend energy on (`ENERGY_UPGRADE_COST`).
+- **Out of the director score.** Counted like any other upgrade, each tar level
+  adds about 1.7 score and Tier 2 came about 5 minutes sooner. With more
+  worker-defense upgrades planned that would move the whole tier curve, so the
+  keys in `WORKER_DEFENSE_KEYS` are left out of `totalUpgrades` and
+  `weightedUpgradeScore`. Tar still counts in `defenseScore` (0.6 per level).
+- **Result.** The lowest colony hp any seed shows at a 5 minute checkpoint goes
+  from 21 to 50 (per seed: 31, 50, 21, 63, 57, 50, 68, 59 before; 62, 66, 57,
+  50, 61, 64, 68, 56 after). Units mined by minute 40 go from 9,181 to 9,790,
+  about 7% more, because workers spend less time running and rebooting; that
+  is where the extra core upgrade comes from.
+
+**8.3 hour check** (seeds 1 / 7, autobuy All; tar is at level 8 by hour 2 on both):
+
+| metric                      | 4.11.0 (1 / 7)                 | 4.12.0 (1 / 7)                 |
+| --------------------------- | ------------------------------ | ------------------------------ |
+| core upgrades @ 2 / 4 / 8 h | 91 / 161 / 213, 87 / 159 / 212 | 97 / 160 / 215, 93 / 159 / 216 |
+| Tier 5 checkpoint           | 90 min                         | 90 min                         |
+| lowest colony hp, any step  | 31 / 85                        | 80 / 68                        |
+| first prestige              | just before 5 h                | just before 5 h                |
+| prestige count @ 8 h        | 74 / 68                        | 64 / 71                        |
+
+No stall: upgrades climb at every checkpoint and gold never pins at 0. Hours 1
+to 2 run about 7% ahead on core upgrades (seed 7 reaches Tier 3 by minute 60,
+where 4.11.0 was still on Tier 2), and the two versions are level again by
+hour 4. If the first two hours need to come back, raise the tar cost or its
+`minTier`; do not touch `HAULING.loadShare`.

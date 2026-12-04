@@ -12,7 +12,7 @@ import {
 /**
  * Why a purchase was refused. `undefined` on success.
  * - `"locked"` — the upgrade's `minTier` gate is above the current tier.
- * - `"maxed"` — the upgrade is at its hard cap (only Sentinel today: capped by deployed slots).
+ * - `"maxed"` — the upgrade is at its hard cap (Sentinel: deployed slots; others: `UpgradeDef.maxLevel`).
  * - `"insufficient"` — the player cannot afford the next level.
  */
 export type PurchaseFailReason = "locked" | "maxed" | "insufficient";
@@ -62,8 +62,11 @@ export function purchaseFailReason(
     if (def.minTier !== undefined && derived.progression.tier < def.minTier) {
       return "locked";
     }
-    // Sentinel is the only upgrade with a hard cap: one level per deployed slot.
+    // Sentinel caps at one level per deployed slot; other caps come from `maxLevel`.
     if (key === "sentinel" && state.upgrades.sentinel >= state.sentinels.length) {
+      return "maxed";
+    }
+    if (def.maxLevel !== undefined && state.upgrades[key] >= def.maxLevel) {
       return "maxed";
     }
   }

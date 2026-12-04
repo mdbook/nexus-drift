@@ -1,4 +1,10 @@
-import { GEM_UPGRADE_COST, ORE_UPGRADE_COST, UPGRADES } from "@/game/balance";
+import {
+  ENERGY_UPGRADE_COST,
+  GEM_UPGRADE_COST,
+  ORE_UPGRADE_COST,
+  UPGRADES,
+  WORKER_DEFENSE,
+} from "@/game/balance";
 import type {
   EnemyKind,
   EnemyVisual,
@@ -143,6 +149,18 @@ export const upgradeDefs: UpgradeDef[] = [
     baseCost: { gold: UPGRADES.missileLauncher.baseCost, gems: GEM_UPGRADE_COST.missileLauncher },
     growth: UPGRADES.missileLauncher.growth,
     effectText: "Long-range missile silos: few shots, big hits, massive range. +12 dmg / level (costs gems).",
+  },
+  {
+    key: "tar",
+    label: "Tar Sprayer",
+    // 4.12.0: ore and energy, the two resources that pile up. No gold, so it
+    // does not slow the core upgrade pace.
+    baseCost: { ore: UPGRADES.tar.baseCost, energy: ENERGY_UPGRADE_COST.tar },
+    growth: UPGRADES.tar.growth,
+    effectText:
+      "Fleeing workers drop tar that slows chasers. Stickier and more often per level (costs ore + energy).",
+    minTier: 1,
+    maxLevel: WORKER_DEFENSE.tar.maxLevel,
   },
 ];
 

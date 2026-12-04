@@ -45,6 +45,7 @@ Do this even for fields that seem cosmetic or optional. A missing field on a loa
   - 4.0 Phase 3 adds two more **additive-within-v13** fields (no bump): `stats.autobuyOffTicks` (continuous master-autobuy-off tick counter for `autobuy_off_milestone`; backfills `?? 0`) and `state.meta: { v4OnboardingSeen: boolean }` (deep-copied `{ ...prev.meta }` in `cloneGameState`). `meta` uses the **same asymmetric default as `upgradeAutoMaster`**: fresh 4.0 runs default `v4OnboardingSeen: false` (show the onboarding overlay once), but a loaded save with NO `meta` is a pre-4.0 returning player and migrates to `true` (skip the overlay). A 4.0-era save carrying `meta` keeps its stored flag.
 
   - 4.11.0 hauling adds three more **additive-within-v13** fields (no bump): `Agent.cargo` (per-resource record, deep-copied in `cloneGameState`, backfilled with `emptyCargo()`), `Agent.cargoLoad` (`?? 0`) and `state.haulRate` (hauled-income readout, deep-copied, backfilled with `emptyCargo()`). A pre-4.11 save loads with empty packs.
+  - 4.12.0 Tar Sprayer adds, again **additive within v13**: the `tar` key in `upgrades` (the `{ ...base.upgrades, ...raw.upgrades }` merge backfills 0), `Agent.tarCooldown` (`?? 0`) and `state.tarPatches` (deep-copied in `cloneGameState`, `[]` when missing).
 
 All new fields carry `?? []` / `?? {}` / `?? 0` migration fallbacks.
 

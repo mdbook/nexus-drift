@@ -7,6 +7,7 @@ import {
   Cpu,
   Crosshair,
   Diamond,
+  Droplets,
   ExternalLink,
   Gem,
   Hammer,
@@ -140,6 +141,7 @@ const upgradeIcons: Record<UpgradeKey, ComponentType<{ className?: string }>> = 
   archive: Bot,
   focusedBeam: Zap,
   missileLauncher: Rocket,
+  tar: Droplets,
 };
 
 const PUBLIC_SPEEDS = [1, 2, 4] as const;

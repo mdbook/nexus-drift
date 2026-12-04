@@ -3,6 +3,7 @@ import {
   CITY_HP,
   CORRUPTION,
   DEFENSE,
+  WORKER_DEFENSE_KEYS,
   ECONOMY,
   FLUX,
   PRESTIGE,
@@ -146,7 +147,8 @@ export function computeDerived(state: GameState): DerivedState {
     state.upgrades.arsenal * DEFENSE.score.arsenal +
     state.upgrades.sentinel * DEFENSE.score.sentinel +
     state.upgrades.focusedBeam * DEFENSE.score.focusedBeam +
-    state.upgrades.missileLauncher * DEFENSE.score.missileLauncher;
+    state.upgrades.missileLauncher * DEFENSE.score.missileLauncher +
+    state.upgrades.tar * DEFENSE.score.tar;
   const threatScore =
     combatThreats +
     corruptorCount * DEFENSE.threat.corruptorMultiplier +
@@ -189,7 +191,10 @@ export function computeDerived(state: GameState): DerivedState {
     combatThreats >= DEFENSE.hostilePressureEnemyThreshold ||
     colonyHealth < DEFENSE.hostilePressureColonyHealth;
   const corruptionPressure = corruptorCount > 0 || activeCorruptionNodes > 0;
-  const totalUpgrades = Object.values(state.upgrades).reduce((sum, value) => sum + value, 0);
+  // Worker-defense levels do not count toward the director score (see WORKER_DEFENSE_KEYS).
+  const totalUpgrades =
+    Object.values(state.upgrades).reduce((sum, value) => sum + value, 0) -
+    WORKER_DEFENSE_KEYS.reduce((sum, key) => sum + state.upgrades[key], 0);
   const weightedUpgradeScore =
     state.upgrades.miner * DEFENSE.weightedUpgrade.miner +
     state.upgrades.drill * DEFENSE.weightedUpgrade.drill +
