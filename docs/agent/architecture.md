@@ -32,7 +32,7 @@ Nexus Drift is a React + TypeScript + Vite app that runs an ambient autonomous c
 
 Sector card, resource bar, sidebar, the upgrade indicator rails and the field stats strip intentionally read the throttled `uiGame` / `uiDerived` snapshot. The field SVG reads `fieldStore` every frame plus per-tick `derived`; the Combat / Corruption badges, event chips and popovers read the per-tick snapshot.
 
-Inside `FieldSvg` the home district (close to half of the field's elements) is built in a `useMemo` keyed on the city seed, the district data, and stepped copies of the day factor and palette drift, so it is reused across frames and ticks until the city changes. Keep per-tick values out of that memo's inputs.
+Inside `FieldSvg` the home district (close to half of the field's elements) is built in a `useMemo` keyed on the city seed, the district data, and stepped copies of the day factor and palette drift, so it is reused across frames and ticks until the city changes. Keep per-tick values out of that memo's inputs. Two more places compare by content because the sim clones state every tick: `UpgradeDot` is memoized on primitive props, and `ActivityLog` uses `sameLogView` (`src/lib/logView.ts`) so it redraws on a new entry or a new whole second only.
 
 ## Project Structure
 

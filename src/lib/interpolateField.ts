@@ -1,4 +1,4 @@
-import type { GameState } from "@/game/types";
+import type { GameState, Projectile } from "@/game/types";
 
 // Units move a few world units per tick. A jump this large in one tick is a
 // teleport (respawn, blink, send-home snap), so it snaps instead of streaking.
@@ -22,6 +22,19 @@ function lerpById<T extends Point & { id: number }>(prev: readonly T[], next: T[
   });
 }
 
+// Homing missiles are the only projectiles that travel (their head is x1/y1);
+// every other projectile is a fixed line that fades.
+function lerpMissiles(prev: readonly Projectile[], next: Projectile[], alpha: number): Projectile[] {
+  if (prev.length === 0 || !next.some((entry) => entry.tag === "turret-missile")) return next;
+  const before = new Map(prev.map((entry) => [entry.id, entry]));
+  return next.map((entry) => {
+    const from = entry.tag === "turret-missile" ? before.get(entry.id) : undefined;
+    if (!from) return entry;
+    const head = lerpPoint({ x: from.x1, y: from.y1 }, { x: entry.x1, y: entry.y1 }, alpha);
+    return head.x === entry.x1 && head.y === entry.y1 ? entry : { ...entry, x1: head.x, y1: head.y };
+  });
+}
+
 /**
  * The field as it looks `alpha` (0..1) of the way from tick `prev` to tick
  * `next`, so the renderer can draw every display frame instead of only on the
@@ -37,6 +50,7 @@ export function interpolateField(prev: GameState, next: GameState, alpha: number
     enemies: lerpById(prev.enemies, next.enemies, t),
     scouts: lerpById(prev.scouts, next.scouts, t),
     sentinels: lerpById(prev.sentinels, next.sentinels, t),
+    projectiles: lerpMissiles(prev.projectiles, next.projectiles, t),
     touristWorker:
       prev.touristWorker && next.touristWorker
         ? lerpPoint(prev.touristWorker, next.touristWorker, t)

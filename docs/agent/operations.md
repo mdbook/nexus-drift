@@ -19,7 +19,7 @@ npm run format:check
 
 ## Test Coverage
 
-364 tests total across:
+369 tests total across:
 
 - `src/game/__tests__/advanceGame.test.ts` (152) — simulation invariants, subsystem behavior, achievement edge cases, projectile behavior, corruption linger, worker-slot gating/costs, surround-pressure combat, save/load round-trip, turret/scout/sentinel/city HP, multi-class enemy targeting, missile silo subsystem, worker class abilities, worker corruption + warden parasite latch, warden kill credit, sentinel cleanse, worker reboot, `stepWardenSpawn` gates, `xpForLevel` curve pin, `archiveLog` routing/cap/migration.
 - `src/game/__tests__/aiBehavior.test.ts` (30) — worker path safety, commitment, flee-direction retargeting, crowded-node avoidance, archetype targeting, brute target stability, squad bucketing, sentinel intercept priority, scout finish-bias, sticky retarget threshold, ambusher dash, ghost reposition, group dispersal, threat-field path weighting, spook memory.
@@ -27,7 +27,7 @@ npm run format:check
 - `src/game/__tests__/adminCommands.test.ts` (6) — admin resource grants, upgrade mutation, timed event trigger/revert, seeded enemy spawning, corruption cleanup, shell-effect commands for speed/banner.
 - `src/game/__tests__/awayProgress.test.ts` (4) — away progress: no credit under `AWAY.minMs` or for a bad duration, passive-rate credit for the four mined resources only (flux, cores and runtime untouched) plus one `away` toast, the `AWAY.capMs` clamp, and duration formatting.
 - `src/lib/fps.test.ts` (7) — admin FPS readout smoothing math: `computeFps` / `computeFrameTimeMs` fall back to 0 with under 2 samples or a non-advancing window, even-delta windows give the right fps, known and uneven windows give the expected average.
-- `src/lib/interpolateField.test.ts` (4) — per-frame field smoothing: a moving unit is blended between two ticks while everything else is the newer tick by identity, alpha 1 or the same state returns the newer tick, teleports and newly spawned units snap, and neither tick is mutated.
+- `src/lib/interpolateField.test.ts` (5) — per-frame field smoothing: a moving unit is blended between two ticks while everything else is the newer tick by identity, alpha 1 or the same state returns the newer tick, teleports and newly spawned units snap, and neither tick is mutated; a homing missile head is blended while fixed-line projectiles keep identity.
 - `src/game/__tests__/notifications.test.ts` (4) — unified notification queue idempotence, dismissal, visible-window tick gating, post-expiry promotion.
 - `src/game/__tests__/persistence.test.ts` (12) — empty-store cold start, save→load round-trip, the saved-at stamp round-trip, `clearSavedState` wipe + later-save suppression, malformed-JSON fallback, partial-save guard, v13 autobuy-flag migration (pre-13 → `master="all"`, fresh → `"none"`, explicit v13 choice preserved), and the 4.0 onboarding flag (`state.meta.v4OnboardingSeen` — fresh=false, pre-4.0 migrate=true, stored flag survives save/load).
 - `src/game/__tests__/purchases.test.ts` (16) — `secondsUntilAffordable` / `formatWait` (the buy button's time-until-affordable label), `purchaseUpgrade` success/insufficient/tier-gated/max-level + `enforceGates:false`, and autobuy flag gating (`master="none"` zero buys, `"custom"` skips opted-out upgrades, `"all"` buys cheapest first).
@@ -35,6 +35,7 @@ npm run format:check
 - `src/game/__tests__/leadPoint.test.ts` (7) — 4.3.0 press-and-hold drag-to-lead: lead-point set/move/clear, workers herd toward the held point, distance falloff, fleeing worker ignores the pull, headless neutrality (`state.leadPoint` never touched on the sim/replay path), and (4.5.1) the FREE/anti-flicker guarantee — a held lead survives a full `advanceGame` tick at energy 0 (never auto-released) and workers still follow it at energy 0 (replaces the removed 4.4.0 energy drain-while-held / auto-release-on-bottom-out tests).
 - `src/game/__tests__/lore.test.ts` (9) — archive-lore unlock computation: entries unlock deterministically by progress thresholds, no duplicate/false unlocks, and the unlocked-lore set survives save/load migration.
 - `src/lib/tourPlacement.test.ts` (4) — tour coach-card placement: below the target, flipped above near the bottom edge, inside a screen-filling target, always clamped into the viewport; the outline box as the union of a target's children.
+- `src/lib/logView.test.ts` (4) — activity-log redraw check: a cloned log in the same second is unchanged; a new second, a new entry (also at the length cap) or a longer archive is a change.
 - `src/lib/valueStore.test.ts` (3) — the per-frame value store behind the field: notifies on a new value, stays quiet on the same value, stops after unsubscribe.
 - `src/lib/versionCheck.test.ts` (7) — flat-version parsing, preview-version generation, semver comparison, `/version` fetch handling.
 - `src/lib/leadGesture.test.ts` (4) — `shouldEnterLeadMode` press-and-hold threshold: distinguishes a quick tap (suggest/inspect) from a hold-drag (lead) by time/displacement, plus the 4.5.0 de-twitch assertion (the old 150ms/8px tap stays a tap; thresholds are now 350ms/14px).
