@@ -102,7 +102,7 @@ Categories and examples:
 - `state.stats.purges` counts completed node cleanses only — increment in `stepScouts()` when a node is actually cleansed; do not increment for corruptor or blight deaths.
 - `state.stats.sentinelKills` counts lethal sentinel hits only. Credit at the damage site in `stepSentinels()`, not later in `resolveEnemyDeaths()` based on `targetId`.
 - `state.stats.wardensKilled` increments in `resolveEnemyDeaths()` only when a warden is killed before attaching; successful attachment removes the warden without kill credit.
-- Other tracked stats: `phantomsKilled`, `leechesKilled`, `sappersKilled`, `corruptedPurified`, `corruptedWorkerOutbreakTicks`, `turretsBroken`, `autobuyOffTicks` (4.0 — continuous master-autobuy-off ticks). Migration adds `?? 0` fallbacks for all of these.
+- Other tracked stats: `phantomsKilled`, `leechesKilled`, `sappersKilled`, `corruptedPurified`, `corruptedWorkerOutbreakTicks`, `turretsBroken`, `autobuyOffTicks` (4.0 — continuous master-autobuy-off ticks), `workersLost` (4.13.0, workers knocked out by enemies). Migration adds `?? 0` fallbacks for all of these.
 
 ### Display-tier gotcha
 

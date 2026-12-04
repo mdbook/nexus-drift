@@ -32,6 +32,7 @@ const UPGRADE_CATEGORY: Record<UpgradeKey, UpgradeCategory> = {
   focusedBeam: "defense",
   missileLauncher: "defense",
   tar: "defense",
+  dodge: "defense",
 };
 
 const CATEGORY_STYLE: Record<

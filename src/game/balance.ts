@@ -28,6 +28,8 @@ export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> 
   missileLauncher: { baseCost: 600, growth: 1.3 },
   // 4.12.0: no gold. baseCost is ore; the energy share is ENERGY_UPGRADE_COST.tar.
   tar: { baseCost: 400, growth: 1.3 },
+  // 4.13.0: baseCost is ore; the gem share is GEM_UPGRADE_COST.dodge.
+  dodge: { baseCost: 500, growth: 1.3 },
 };
 
 export const WORKER = {
@@ -866,6 +868,7 @@ export const DEFENSE = {
     missileLauncher: 2.2,
     // 4.12.0: worker self-defense counts for less than a gun.
     tar: 0.6,
+    dodge: 0.6,
   },
   threat: {
     corruptorMultiplier: 1.3,
@@ -1197,6 +1200,8 @@ export const GEM_UPGRADE_COST = {
   reactor: 15,
   arsenal: 12,
   missileLauncher: 18,
+  // 4.13.0
+  dodge: 40,
 } as const;
 
 /**
@@ -1308,6 +1313,25 @@ export const WORKER_DEFENSE = {
     cooldownBase: 360,
     cooldownPerLevel: 24,
   },
+  /**
+   * Dodge Jets (`dodge` upgrade). When a worker is about to take a hit and its
+   * dodge is ready, it slips the hit and every other one for a short window,
+   * with a small speed burst to open a gap. Passive, per-worker cooldown, no
+   * dice: the same chase always plays out the same way.
+   */
+  dodge: {
+    maxLevel: 8,
+    /** Ticks of no damage at level 1 (combat lands every 12 ticks, so 3 hits), longer by `windowPerLevel`. */
+    windowBase: 30,
+    windowPerLevel: 6,
+    /** Ticks between dodges at level 1 (about 12 s), shorter by `cooldownPerLevel` each level. */
+    cooldownBase: 360,
+    cooldownPerLevel: 20,
+    /** A worker with a well-filled pack (`HAULING.fleeHomeFill`) is ready again this much sooner. */
+    loadedCooldownScale: 0.75,
+    /** Flee speed multiplier while the window is open. */
+    speedMult: 1.25,
+  },
 } as const;
 
 /**
@@ -1315,4 +1339,4 @@ export const WORKER_DEFENSE = {
  * `weightedUpgradeScore`, so buying worker gear does not raise the director
  * score: the tier curve stays where the core upgrades put it.
  */
-export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar"];
+export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar", "dodge"];

@@ -16,6 +16,28 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.13.0",
+    badge: "Light on Their Feet",
+    summary: "Workers can now slip out of an attack.",
+    sections: [
+      {
+        title: "Dodge Jets",
+        items: [
+          "New upgrade, open from threat tier 1. When something lands on a worker, the first few hits miss and the worker bolts with a short burst of speed. A white dashed ring shows while it is dodging.",
+          "The jets then need a few seconds to recharge. Each level makes the dodge last longer and recharge sooner. It tops out at level 8.",
+          "A worker with a full pack recharges faster, so the ones carrying the most are the hardest to catch.",
+          "It costs ore and gems, no gold, and works on its own like the Tar Sprayer.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "Dodge levels do not make the enemy waves grow faster, and the pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.12.0",
     badge: "Sticky Situation",
     summary: "Workers can now slow down whatever is chasing them.",

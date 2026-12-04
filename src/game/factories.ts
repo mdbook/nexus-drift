@@ -214,6 +214,8 @@ export function makeWorker(kind: Agent["kind"], id: number, currentTick = 0, slo
     cargo: emptyCargo(),
     cargoLoad: 0,
     tarCooldown: 0,
+    dodgeTicks: 0,
+    dodgeCooldown: 0,
   };
 }
 
@@ -490,6 +492,7 @@ export function createInitialGameState(seed?: number): GameState {
       focusedBeam: 0,
       missileLauncher: 0,
       tar: 0,
+      dodge: 0,
     },
     // 4.0 identity: fresh players buy manually. Autobuy is opt-in from here.
     upgradeAutoMaster: "none",
@@ -533,6 +536,7 @@ export function createInitialGameState(seed?: number): GameState {
       corruptedPurified: 0,
       corruptedWorkerOutbreakTicks: 0,
       turretsBroken: 0,
+      workersLost: 0,
       eventsExperienced: [],
       eventTagsInspected: [],
       touristClicks: 0,
@@ -674,6 +678,7 @@ export function migrateGameState(raw: SerializedGameState): GameState {
       corruptedPurified: raw.stats?.corruptedPurified ?? 0,
       corruptedWorkerOutbreakTicks: raw.stats?.corruptedWorkerOutbreakTicks ?? 0,
       turretsBroken: raw.stats?.turretsBroken ?? 0,
+      workersLost: raw.stats?.workersLost ?? 0,
       eventsExperienced: Array.isArray(raw.stats?.eventsExperienced)
         ? [
             ...new Set(
@@ -782,6 +787,8 @@ export function migrateGameState(raw: SerializedGameState): GameState {
             cargo: { ...emptyCargo(), ...(agent.cargo ?? {}) },
             cargoLoad: agent.cargoLoad ?? 0,
             tarCooldown: agent.tarCooldown ?? 0,
+            dodgeTicks: agent.dodgeTicks ?? 0,
+            dodgeCooldown: agent.dodgeCooldown ?? 0,
           };
         })
       : base.agents,

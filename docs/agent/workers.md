@@ -135,7 +135,7 @@ Constants in `WORKER_ABILITIES`, `balance.ts`.
 
 At the end of each `stepCombat` worker-damage loop, if the worker is not recovering (`hp >= maxHp * 0.6`), not disabled, and not corrupted, it deals `WORKER_ABILITIES.retaliateBase (0.35) + upgrades.bot * retaliatePerBot (0.05)` damage to each attacker via `damageEnemy`. This routes through the existing `damageEnemy` funnel so shield absorption applies. Retaliation is suppressed for corrupted workers since they cannot self-defend. **Cloak is intentionally not consulted by retaliation** — that's how `warden_killed` kill credit reaches the achievement; do not add a cloak filter there.
 
-## Worker Defense Upgrades (4.12.0)
+## Worker Defense Upgrades (4.12.0, 4.13.0)
 
 Constants in `WORKER_DEFENSE`, `balance.ts`; logic in `subsystems/workerDefense.ts`. These are upgrades that help workers get away from what is chasing them. Rule for everything in this block: the game has to play itself, so an ability is either passive or it ships with an auto mode next to its button, and the headless sim runs the auto mode.
 
@@ -143,6 +143,11 @@ Constants in `WORKER_DEFENSE`, `balance.ts`; logic in `subsystems/workerDefense.
   - Level 1: enemies move at 0.62 speed, one drop per worker every 360 ticks (about 12 s). Each level: 0.04 stickier and 24 ticks sooner. Level 8: 0.34 speed, every 192 ticks.
   - The slow value is stored on the patch when it is dropped, so a level bought mid-chase only affects new patches.
   - Tar slows enemies; it does not stop them or cut damage. Surround pressure in `stepCombat` is untouched.
+- **Dodge Jets** (`dodge` upgrade, ore + gems, Tier 1, 8 levels, 4.13.0). Passive, no dice. When a worker is about to take contact damage or a sapper blast and its `dodgeCooldown` is 0, `tryDodge` opens a window (`Agent.dodgeTicks`) in which every hit misses, and starts the cooldown. While the window is open the worker flees at 1.25x speed and is drawn with a white dashed ring.
+  - Level 1: 30 tick window (combat lands every 12 ticks, so 3 hits), ready again after 360 ticks (about 12 s). Each level: 6 ticks longer and 20 ticks sooner. Level 8: 72 ticks, every 220. A worker with a well-filled pack (`HAULING.fleeHomeFill`) is ready again in 0.75 of that, so the full haulers are the hardest to catch.
+  - A worker that dodges bolts like one that was hit. `stepWorkers` normally lets an undamaged worker hold its node against one or two enemies (`shouldHoldNodeUnderLightPressure`); a miss leaves no `damageTicks`, so without the `dodgeTicks <= 0` check on `atNode` the worker would stand still and spend the whole window where it was.
+  - A missed hit skips the whole damage block, retaliation included, and surround pressure applies again in full once the window closes.
+  - `stats.workersLost` (4.13.0) counts workers knocked out, bumped in `killWorker`. It is there to measure worker-defense changes in the sim.
 
 `UpgradeDef.maxLevel` (new in 4.12.0) is the generic level cap: `purchaseFailReason` returns `"maxed"` at the cap and autobuy drops the upgrade from its candidates. Sentinel keeps its own slot-based cap.
 

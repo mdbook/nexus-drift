@@ -544,3 +544,59 @@ to 2 run about 7% ahead on core upgrades (seed 7 reaches Tier 3 by minute 60,
 where 4.11.0 was still on Tier 2), and the two versions are level again by
 hour 4. If the first two hours need to come back, raise the tar cost or its
 `minTier`; do not touch `HAULING.loadShare`.
+
+## 4.13.0: Dodge Jets
+
+Second worker-defense upgrade ([workers.md](workers.md), Worker Defense
+Upgrades). When a hit is about to land and the jets are ready, it misses, and
+so does every other hit for a short window. The goal for the numbers: fewer
+workers knocked out, and the pace of a run does not move.
+
+`stats.workersLost` is new in this release so the sim can count that directly.
+Losses swing a lot from seed to seed (21 to 52 in 40 minutes on the same
+build), so these runs use 16 seeds (1, 3, 5, 7, 11, 23, 42, 99, 2, 4, 6, 8,
+13, 17, 31, 64), 40 minutes, autobuy on All. "Tar only" is this build with
+Dodge Jets locked.
+
+| cut                                   | core upgrades @ 40 min | dodge level @ 40 min | workers lost by 40 min | lost, minutes 20 to 40 | units mined |
+| ------------------------------------- | ---------------------- | -------------------- | ---------------------- | ---------------------- | ----------- |
+| tar only                              | 24.3                   | none                 | 33.0                   | 17.9                   | 9,793       |
+| window 30 +6, cooldown 360 -20 (ship) | 23.8                   | 5.2                  | 30.1                   | 15.2                   | 9,117       |
+
+- **First cut did nothing, and why.** With a 24 +4 tick window and a 420 -24
+  cooldown, 8 seeds showed 36 workers lost against 33 without the upgrade. Two
+  causes. A worker that dodged at its node stayed there: an undamaged worker
+  holds its node against one or two enemies, and a miss leaves no damage flag,
+  so the window ran out while it stood still. `stepWorkers` now treats a
+  dodging worker as off its node, so it bolts. And the window was short:
+  counted over four 40 minute runs, 9% to 17% of the hits on workers missed.
+  The shipped numbers give 3 missed hits per dodge at level 1 and about 6 at
+  level 8.
+- **Result.** About 9% fewer workers lost by minute 40, about 15% fewer in
+  minutes 20 to 40 once the upgrade is owned. The paired difference over the
+  16 seeds is 2.9 fewer with a standard error of 2.2, so read it as a modest
+  help, not a large one. Colony hp at minute 40 is level (86.7 to 85.6
+  average, worst seed 56 to 67).
+- **What it costs the run.** Autobuy has dodge at level 5 by minute 40, which
+  takes the ore bank at that point from about 6,200 down to about 850 and gems
+  from about 630 to about 230. Core upgrades are half a level behind (miner
+  14.4 to 14.1, arsenal 0.3 to 0.1) and units mined are 7% lower. Pace stays
+  inside the 22 to 24 band this log has used since 4.8.0.
+- **Cost.** 500 ore + 40 gems, growth 1.3, Tier 1, 8 levels. No gold, for the
+  same reason as tar. Like tar it is in `WORKER_DEFENSE_KEYS`, so it stays out
+  of the director score and counts 0.6 per level in `defenseScore`.
+
+**8.3 hour check** (seeds 1 / 7, autobuy All; dodge is at level 7 by hour 1 and level 8 by hour 2 on both):
+
+| metric                          | 4.12.0 (1 / 7)                           | 4.13.0 (1 / 7)                           |
+| ------------------------------- | ---------------------------------------- | ---------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h | 31 / 97 / 160 / 215, 44 / 93 / 159 / 216 | 32 / 97 / 165 / 215, 30 / 91 / 159 / 216 |
+| lowest colony hp, any step      | 80 / 68                                  | 90 / 79                                  |
+| first prestige                  | just before 5 h                          | just before 5 h                          |
+| prestige count @ 8 h            | 64 / 71                                  | 71 / 66                                  |
+| workers lost @ 8 h              | not counted                              | 64 / 77                                  |
+
+No stall: upgrades climb at every checkpoint and core upgrades at 8 hours are
+the same on both seeds. Seed 7 no longer runs ahead in the first hour (Tier 2
+at minute 60, where 4.12.0 had reached Tier 3). If dodge needs to be stronger
+later, lengthen `windowPerLevel`; if it drags the first hour, raise its cost.

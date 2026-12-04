@@ -18,6 +18,7 @@ import {
 import { addProjectile, emptyCargo } from "@/game/factories";
 import { damageEnemy } from "@/game/enemyUtils";
 import { computeDerived } from "@/game/selectors";
+import { tryDodge } from "@/game/subsystems/workerDefense";
 import type { Agent, GameState, Scout, Sentinel, Turret } from "@/game/types";
 import { clamp, dist, appendLog } from "@/game/utils";
 
@@ -167,6 +168,7 @@ export function damageWorker(agent: Agent, amount: number) {
  */
 export function killWorker(state: GameState, agent: Agent) {
   state.workerDeathFlash = { x: agent.x, y: agent.y, ticks: 25, maxTicks: 25 };
+  state.stats.workersLost += 1;
   // 4.11 — whatever it was carrying is gone.
   if (agent.cargoLoad > 0) {
     appendLog(state, `${agent.kind} worker went down with its cargo.`, "combat");
@@ -437,6 +439,8 @@ export function stepCombat(state: GameState) {
         // 3.1.0: route sapper explosion through damageWorker funnel so
         // clamp/flash/panic bookkeeping lives in one place and the
         // corrupted/reboot guard cannot be forgotten at the callsite.
+        // 4.13 - a worker that is off-field takes no blast, so it must not spend a dodge on one.
+        if (agent.active && !agent.corrupted && agent.rebootTicks <= 0 && tryDodge(state, agent)) continue;
         damageWorker(agent, ENEMY_SPECIAL.sapper.explosionDamage);
         // 3.1.3 audit follow-up: if the blast dropped the worker to 0 HP,
         // kick off reboot here. Previously this relied on the contact-damage
@@ -479,6 +483,8 @@ export function stepCombat(state: GameState) {
     );
 
     if (!attackers.length) return;
+    // 4.13 - Dodge Jets: the hit misses while the dodge window is open.
+    if (tryDodge(state, agent)) return;
 
     const rawIncoming = attackers.reduce((sum, enemy) => sum + ENEMY_CONTACT_DAMAGE[enemy.kind], 0);
     const mitigation = attackers.reduce((sum, enemy) => {
