@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ECONOMY, HAULING } from "@/game/balance";
+import { chooseWorkerTarget, haulNeed } from "@/game/ai/workerTargeting";
+import { ECONOMY, HAULING, WORKER_REGIONS } from "@/game/balance";
 import { cloneGameState, createInitialGameState, migrateGameState } from "@/game/factories";
-import { computeDerived } from "@/game/selectors";
+import { MINING_TICK, TICK_MS } from "@/game/constants";
+import { computeDerived, hauledTargetRates } from "@/game/selectors";
 import { killWorker } from "@/game/subsystems/combat";
 import { stepMining } from "@/game/subsystems/mining";
 import { stepWorkers } from "@/game/subsystems/movement";
@@ -37,6 +39,33 @@ describe("hauling", () => {
     expect(banked(state)).toBe(before);
     expect(miner.cargo[node.kind]).toBeGreaterThan(0);
     expect(miner.cargoLoad).toBe(1);
+  });
+
+  it("a mining tick loads a slice of the income rate, so drill damage does not inflate packs", () => {
+    const { state, miner, node } = minerOnNode();
+    const tickLoad = () => {
+      miner.cargo[node.kind] = 0;
+      node.hp = node.maxHp;
+      stepMining(state);
+      return miner.cargo[node.kind];
+    };
+    const expected = () =>
+      (hauledTargetRates(computeDerived(state).rates)[node.kind] * MINING_TICK * TICK_MS) /
+      1000 /
+      HAULING.loadShare[node.kind];
+
+    // One active worker, clean node, no foundry: exactly the hauled rate over its share of crew time.
+    node.corruption = 0;
+    expect(tickLoad()).toBeCloseTo(expected(), 6);
+
+    // More drill: the node breaks faster and the rate goes up, and the load follows the rate only.
+    state.upgrades.drill += 10;
+    expect(tickLoad()).toBeCloseTo(expected(), 6);
+
+    // Foundry still adds 5% per level on top.
+    const before = tickLoad();
+    state.upgrades.foundry = 2;
+    expect(tickLoad()).toBeCloseTo(before * 1.1, 6);
   });
 
   it("a full worker stops mining and walks home", () => {
@@ -130,5 +159,29 @@ describe("hauling", () => {
     expect(loaded.agents[0].cargo).toEqual({ gold: 0, ore: 0, gems: 0, energy: 0 });
     expect(loaded.agents[0].cargoLoad).toBe(0);
     expect(loaded.haulRate).toEqual({ gold: 0, ore: 0, gems: 0, energy: 0 });
+  });
+
+  it("workers lean toward the resource hauling is behind on", () => {
+    const { state, miner } = minerOnNode();
+    // The miner stands in the middle of its region with a gold node and an ore node the same distance away.
+    const region = WORKER_REGIONS.miner;
+    miner.x = region.cx;
+    miner.y = region.cy;
+    miner.target = null;
+    const [gold, ore] = state.nodes.slice(0, 2);
+    Object.assign(gold, { kind: "gold", x: region.cx - 150, y: region.cy, hp: gold.maxHp, corruption: 0 });
+    Object.assign(ore, { kind: "ore", x: region.cx + 150, y: region.cy, hp: ore.maxHp, corruption: 0 });
+    state.nodes = [gold, ore];
+    const rates = computeDerived(state).rates;
+
+    // Nothing hauled yet: everything is behind, so the miner keeps its usual taste for gold.
+    expect(haulNeed(state).gold).toBe(1);
+    expect(chooseWorkerTarget(state, miner)).toBe(gold.id);
+
+    // Gold far ahead of its share (some of it still in the pack), ore untouched: the miner takes the ore.
+    state.haulRate.gold = rates.gold * 2;
+    miner.cargo.gold = rates.gold * HAULING.rateWindowSeconds;
+    expect(haulNeed(state)).toMatchObject({ gold: -1, ore: 1 });
+    expect(chooseWorkerTarget(state, miner)).toBe(ore.id);
   });
 });

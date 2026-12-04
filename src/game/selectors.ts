@@ -13,7 +13,7 @@ import {
 } from "@/game/balance";
 import { TICK_MS } from "@/game/constants";
 import { computeProgressionDirector } from "@/game/progression";
-import type { DerivedState, GameState } from "@/game/types";
+import type { DerivedState, GameState, VisibleResourceKey } from "@/game/types";
 
 // TODO(3.2.0): `computeDerived` runs ~15 times per tick because subsystems call
 // it independently. A naive memoization keyed on `state` identity is unsafe —
@@ -22,6 +22,17 @@ import type { DerivedState, GameState } from "@/game/types";
 // top of `advanceGame`, thread it through subsystem signatures, and recompute
 // (or patch) after phases that mutate tracked fields. Deferred from 3.1.0
 // because the subsystem-signature churn is too large for release polish.
+/** 4.11 — the income per second that hauling is meant to bring in: the part of the nominal rate that is not passive. */
+export function hauledTargetRates(rates: DerivedState["rates"]): Record<VisibleResourceKey, number> {
+  const hauledShare = (1 - ECONOMY.passiveShare) / ECONOMY.passiveShare;
+  return {
+    gold: rates.gold * hauledShare,
+    ore: rates.ore * hauledShare,
+    gems: rates.gems * hauledShare,
+    energy: rates.energy * hauledShare,
+  };
+}
+
 export function computeDerived(state: GameState): DerivedState {
   const activeCorruptionNodes = state.nodes.filter(
     (node) => node.kind !== "gold" && node.corruption > CORRUPTION.nodeActiveThreshold

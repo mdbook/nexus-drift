@@ -2715,19 +2715,21 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                   return (
                     <g pointerEvents="none">
                       <rect
-                        x={agent.x - 7}
-                        y={agent.y + 13}
-                        width="14"
-                        height="2.5"
-                        rx="1.25"
-                        fill="rgba(8,12,24,0.75)"
+                        x={agent.x - 10}
+                        y={agent.y + 15}
+                        width="20"
+                        height="4"
+                        rx="2"
+                        fill="rgba(8,12,24,0.9)"
+                        stroke="rgba(255,255,255,0.28)"
+                        strokeWidth="0.6"
                       />
                       <rect
-                        x={agent.x - 7}
-                        y={agent.y + 13}
-                        width={(14 * fill).toFixed(1)}
-                        height="2.5"
-                        rx="1.25"
+                        x={agent.x - 10}
+                        y={agent.y + 15}
+                        width={(20 * fill).toFixed(1)}
+                        height="4"
+                        rx="2"
                         fill={NODE_STYLE[main].core}
                       />
                     </g>
