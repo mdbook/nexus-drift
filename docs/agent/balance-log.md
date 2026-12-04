@@ -528,3 +528,19 @@ and the colony take fewer bad hits, and the pace of a run does not move.
   50, 61, 64, 68, 56 after). Units mined by minute 40 go from 9,181 to 9,790,
   about 7% more, because workers spend less time running and rebooting; that
   is where the extra core upgrade comes from.
+
+**8.3 hour check** (seeds 1 / 7, autobuy All; tar is at level 8 by hour 2 on both):
+
+| metric                      | 4.11.0 (1 / 7)                 | 4.12.0 (1 / 7)                 |
+| --------------------------- | ------------------------------ | ------------------------------ |
+| core upgrades @ 2 / 4 / 8 h | 91 / 161 / 213, 87 / 159 / 212 | 97 / 160 / 215, 93 / 159 / 216 |
+| Tier 5 checkpoint           | 90 min                         | 90 min                         |
+| lowest colony hp, any step  | 31 / 85                        | 80 / 68                        |
+| first prestige              | just before 5 h                | just before 5 h                |
+| prestige count @ 8 h        | 74 / 68                        | 64 / 71                        |
+
+No stall: upgrades climb at every checkpoint and gold never pins at 0. Hours 1
+to 2 run about 7% ahead on core upgrades (seed 7 reaches Tier 3 by minute 60,
+where 4.11.0 was still on Tier 2), and the two versions are level again by
+hour 4. If the first two hours need to come back, raise the tar cost or its
+`minTier`; do not touch `HAULING.loadShare`.
