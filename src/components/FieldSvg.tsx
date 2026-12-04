@@ -1,5 +1,6 @@
 import {
   memo,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -646,6 +647,451 @@ function renderHomeDistrict(
   );
 }
 
+function onSvgActivate(event: ReactKeyboardEvent<SVGElement>, handler?: () => void) {
+  if (!handler) return;
+  if (event.key !== "Enter" && event.key !== " ") return;
+
+  event.preventDefault();
+  handler();
+}
+
+type FieldStructuresProps = {
+  turrets: GameState["turrets"];
+  missileSilos: GameState["missileSilos"];
+  nodes: GameState["nodes"];
+  tick: number;
+  activeTurrets: number;
+  missileLauncherLevel: number;
+  lowFxMode: boolean;
+  coarsePointer: boolean;
+  prefersReducedMotion: boolean;
+  onNodeClick?: (nodeId: number) => void;
+  onPulse: (x: number, y: number, startTick: number) => void;
+};
+
+/**
+ * Turrets, silos and nodes. They only change on a sim tick, so the frames drawn
+ * between ticks (which move units alone) skip this whole group.
+ */
+const FieldStructures = memo(function FieldStructures({
+  turrets,
+  missileSilos,
+  nodes,
+  tick,
+  activeTurrets,
+  missileLauncherLevel,
+  lowFxMode,
+  coarsePointer,
+  prefersReducedMotion,
+  onNodeClick,
+  onPulse,
+}: FieldStructuresProps) {
+  const nodeInteractive = Boolean(onNodeClick);
+  return (
+    <>
+      {turrets.map((turret, index) => {
+        const live = index < activeTurrets;
+        if (!live) {
+          return (
+            <g key={turret.id}>
+              <circle cx={turret.x} cy={turret.y} r="16" fill="rgba(255,255,255,0.05)" />
+              <circle
+                cx={turret.x}
+                cy={turret.y}
+                r="6"
+                fill="rgba(255,255,255,0.08)"
+                stroke="rgba(255,255,255,0.15)"
+              />
+            </g>
+          );
+        }
+
+        const turretDisabled = turret.disabledTicks > 0;
+        const turretBroken = turret.brokenTicks > 0;
+        const disablePulse = 0.3 + Math.sin(tick / 5) * 0.2;
+        // 3.0.0: damageTicks drives a brief red flash after any structural
+        // hit; brokenTicks drives the longer cracked-sprite downtime.
+        const damageFlash =
+          !turretBroken && turret.damageTicks > 0 ? Math.min(0.85, turret.damageTicks / 12) : 0;
+        const hpPct = turret.maxHp > 0 ? clamp(turret.hp / turret.maxHp, 0, 1) : 1;
+        const showHpBar = !turretBroken && hpPct < 1 - 1e-3;
+        const groupFilter = turretBroken
+          ? "grayscale(1) brightness(0.55)"
+          : turretDisabled
+            ? "grayscale(1)"
+            : undefined;
+        return (
+          <g key={turret.id} style={groupFilter ? { filter: groupFilter } : undefined}>
+            {!turretBroken && (
+              <circle
+                cx={turret.x}
+                cy={turret.y}
+                r={turret.range}
+                fill="none"
+                stroke="rgba(80,200,255,0.07)"
+                strokeDasharray="7 9"
+              />
+            )}
+            {turretDisabled && !turretBroken && (
+              <circle
+                cx={turret.x}
+                cy={turret.y}
+                r="26"
+                fill="none"
+                stroke={`rgba(255,120,40,${disablePulse.toFixed(2)})`}
+                strokeWidth="2.5"
+              />
+            )}
+            {damageFlash > 0 && (
+              <circle cx={turret.x} cy={turret.y} r="24" fill={`rgba(255,80,80,${damageFlash.toFixed(2)})`} />
+            )}
+            <circle
+              cx={turret.x}
+              cy={turret.y}
+              r="22"
+              fill={turretBroken ? "rgba(90,40,40,0.28)" : "rgba(80,200,255,0.10)"}
+            />
+            <circle
+              cx={turret.x}
+              cy={turret.y}
+              r="14"
+              fill={turretBroken ? "rgba(60,40,50,0.72)" : "rgba(40,120,200,0.55)"}
+              stroke={turretBroken ? "rgba(220,90,90,0.7)" : "rgba(120,220,255,0.75)"}
+              strokeWidth="2"
+            />
+            <line
+              x1={turret.x}
+              y1={turret.y}
+              x2={turret.x + Math.cos(turret.angle) * 21}
+              y2={turret.y + Math.sin(turret.angle) * 21}
+              stroke={turretBroken ? "rgba(180,80,80,0.6)" : "rgba(160,235,255,0.95)"}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            {turretBroken && !lowFxMode && (
+              <>
+                <line
+                  x1={turret.x - 10}
+                  y1={turret.y - 8}
+                  x2={turret.x + 6}
+                  y2={turret.y + 4}
+                  stroke="rgba(255,160,160,0.75)"
+                  strokeWidth="1.3"
+                />
+                <line
+                  x1={turret.x - 3}
+                  y1={turret.y + 9}
+                  x2={turret.x + 11}
+                  y2={turret.y - 4}
+                  stroke="rgba(255,200,200,0.55)"
+                  strokeWidth="1.1"
+                />
+              </>
+            )}
+            {showHpBar && (
+              <>
+                <rect
+                  x={turret.x - 16}
+                  y={turret.y + 26}
+                  rx="2"
+                  ry="2"
+                  width="32"
+                  height="3"
+                  fill="rgba(0,0,0,0.45)"
+                />
+                <rect
+                  x={turret.x - 16}
+                  y={turret.y + 26}
+                  rx="2"
+                  ry="2"
+                  width={32 * hpPct}
+                  height="3"
+                  fill={hpPct < 0.3 ? "rgba(255,120,120,0.9)" : "rgba(160,235,255,0.85)"}
+                />
+              </>
+            )}
+          </g>
+        );
+      })}
+
+      {/* 3.0.0 Step 5 — missile silo pylons */}
+      {missileSilos.map((silo) => {
+        const siloAlpha = silo.active ? 1 : 0.22;
+        const cooldownRatio = silo.active
+          ? Math.max(0, 1 - silo.cooldown / MISSILE_SILO.fireIntervalTicks)
+          : 0;
+        // Charge-up pulse: ring brightens as the shot approaches ready.
+        const chargePulse = silo.active && silo.cooldown <= 60 ? 0.35 + (1 - silo.cooldown / 60) * 0.55 : 0;
+        // Brief flash after launch: cooldown resets to fireIntervalTicks,
+        // so a very high cooldown means a shot just left.
+        const launchFlash =
+          silo.active && silo.cooldown > MISSILE_SILO.fireIntervalTicks - 8
+            ? (MISSILE_SILO.fireIntervalTicks - (MISSILE_SILO.fireIntervalTicks - silo.cooldown)) / 8
+            : 0;
+        return (
+          <g key={silo.id} opacity={siloAlpha}>
+            {/* Range ring — only when active. 3.1.3: silo range now scales
+                  with missileLauncher upgrade level, so compute it inline rather
+                  than rendering the static base. */}
+            {silo.active && (
+              <circle
+                cx={silo.x}
+                cy={silo.y}
+                r={MISSILE_SILO.rangeBase + missileLauncherLevel * MISSILE_SILO.rangePerLevel}
+                fill="none"
+                stroke="rgba(255,100,0,0.04)"
+                strokeDasharray="12 16"
+              />
+            )}
+            {/* Launch flash overlay */}
+            {launchFlash > 0 && (
+              <circle cx={silo.x} cy={silo.y} r="20" fill={`rgba(255,140,30,${launchFlash.toFixed(2)})`} />
+            )}
+            {/* Charge ring */}
+            {chargePulse > 0 && !lowFxMode && (
+              <circle
+                cx={silo.x}
+                cy={silo.y}
+                r="18"
+                fill="none"
+                stroke={`rgba(255,120,20,${chargePulse.toFixed(2)})`}
+                strokeWidth="2"
+              />
+            )}
+            {/* Pylon body */}
+            <rect
+              x={silo.x - 6}
+              y={silo.y - 20}
+              width="12"
+              height="22"
+              rx="2"
+              ry="2"
+              fill={silo.active ? "rgba(200,80,20,0.75)" : "rgba(100,60,40,0.40)"}
+              stroke={silo.active ? "rgba(255,160,60,0.80)" : "rgba(160,100,60,0.40)"}
+              strokeWidth="1.5"
+            />
+            {/* Barrel pointing at angle */}
+            <line
+              x1={silo.x}
+              y1={silo.y - 12}
+              x2={silo.x + Math.cos(silo.angle) * 18}
+              y2={silo.y - 12 + Math.sin(silo.angle) * 18}
+              stroke={silo.active ? "rgba(255,180,80,0.95)" : "rgba(160,100,60,0.40)"}
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+            {/* Cooldown / charge bar below */}
+            {silo.active && (
+              <>
+                <rect
+                  x={silo.x - 8}
+                  y={silo.y + 4}
+                  rx="1"
+                  ry="1"
+                  width="16"
+                  height="2"
+                  fill="rgba(0,0,0,0.45)"
+                />
+                <rect
+                  x={silo.x - 8}
+                  y={silo.y + 4}
+                  rx="1"
+                  ry="1"
+                  width={16 * cooldownRatio}
+                  height="2"
+                  fill={cooldownRatio > 0.9 ? "rgba(255,200,60,0.95)" : "rgba(255,110,20,0.80)"}
+                />
+              </>
+            )}
+          </g>
+        );
+      })}
+
+      {nodes.map((node) => {
+        const style = NODE_STYLE[node.kind];
+        const hpPct = clamp((node.hp / node.maxHp) * 100, 0, 100);
+        const minedPct = clamp(1 - node.hp / node.maxHp, 0, 1);
+        const recentWorkAlpha = clamp(node.workTicks / 120, 0, 1);
+        const hpBarX = node.x - 22;
+        const hpBarY = node.y + node.size + 10;
+        const hpBarWidth = 44;
+        const hpWidth = (hpBarWidth * hpPct) / 100;
+        const minedWidth = hpBarWidth * minedPct;
+        const showRecentWork = minedWidth > 1.5 && recentWorkAlpha > 0.02;
+        const corruptionPct = clamp(node.corruption, 0, 100);
+        const toxicGlow = node.corruption > 0 ? 0.1 + node.corruption / 200 : 0;
+        const nodeAlpha =
+          node.temporary && node.despawnAt !== undefined
+            ? Math.min(spawnAlpha(tick, node.spawnTick), despawnAlpha(tick, node.spawnTick, node.despawnAt))
+            : spawnAlpha(tick, node.spawnTick);
+
+        const nodeClick = () => {
+          onNodeClick?.(node.id);
+          onPulse(node.x, node.y, tick);
+        };
+        const nodeProps = nodeInteractive
+          ? {
+              role: "button" as const,
+              tabIndex: 0,
+              "aria-label": `Suggest a worker mine the ${node.kind} node`,
+              onClick: nodeClick,
+              onKeyDown: (event: ReactKeyboardEvent<SVGElement>) => onSvgActivate(event, nodeClick),
+              style: { cursor: "pointer" as const },
+            }
+          : {};
+
+        return (
+          <g key={node.id} opacity={nodeAlpha} {...nodeProps}>
+            {nodeInteractive && (
+              <circle
+                cx={node.x}
+                cy={node.y}
+                r={coarsePointer ? node.size + 22 : node.size + 10}
+                fill="rgba(0,0,0,0.001)"
+              />
+            )}
+            {node.corruption > 0 && (
+              <>
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={node.size + 22}
+                  fill="rgba(160,50,255,0.22)"
+                  opacity={toxicGlow * 1.4}
+                />
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={node.size + 8}
+                  fill="none"
+                  stroke={`rgba(200,80,255,${(toxicGlow * 1.8).toFixed(2)})`}
+                  strokeWidth="1.5"
+                />
+              </>
+            )}
+            <circle
+              cx={node.x}
+              cy={node.y}
+              r={node.size + 16}
+              fill="url(#fieldGlow)"
+              opacity={prefersReducedMotion ? 0.26 : 0.18 + (Math.sin(node.pulse) + 1) * 0.08}
+            />
+            <circle
+              cx={node.x}
+              cy={node.y}
+              r={node.size}
+              fill={node.corrupted ? "rgba(175,90,255,0.2)" : style.fill}
+              stroke={node.corrupted ? "rgba(220,160,255,0.74)" : style.stroke}
+              strokeWidth="1.5"
+            />
+            <circle
+              cx={node.x - node.size * 0.25}
+              cy={node.y - node.size * 0.22}
+              r={node.size * 0.32}
+              fill={node.corrupted ? "rgba(220,150,255,0.32)" : style.core}
+            />
+            <rect
+              x={hpBarX}
+              y={hpBarY}
+              rx="4"
+              ry="4"
+              width={hpBarWidth}
+              height="5"
+              fill="rgba(255,255,255,0.12)"
+            />
+            {showRecentWork && (
+              <rect
+                x={hpBarX + hpWidth}
+                y={hpBarY}
+                rx="4"
+                ry="4"
+                width={minedWidth}
+                height="5"
+                fill={`rgba(255,255,255,${(recentWorkAlpha * 0.28).toFixed(2)})`}
+              />
+            )}
+            <rect
+              x={hpBarX}
+              y={hpBarY}
+              rx="4"
+              ry="4"
+              width={hpWidth}
+              height="5"
+              fill="rgba(255,255,255,0.7)"
+            />
+            {showRecentWork && !lowFxMode && (
+              <>
+                {Array.from({ length: 4 }, (_, i) => {
+                  const fraction = ((node.id * 37 + i * 23) % 100) / 100;
+                  const particleX = hpBarX + hpWidth + Math.max(2, minedWidth - 2) * fraction;
+                  const particleY = hpBarY + 2 + Math.sin(node.pulse + i * 1.7) * 3;
+                  const particleAlpha = recentWorkAlpha * (0.18 + i * 0.04);
+                  return (
+                    <circle
+                      key={`node-work-${node.id}-${i}`}
+                      cx={particleX}
+                      cy={particleY}
+                      r={0.9 + (i % 2) * 0.35}
+                      fill={`rgba(255,255,255,${particleAlpha.toFixed(2)})`}
+                    />
+                  );
+                })}
+              </>
+            )}
+            {node.corruption > 0 && (
+              <>
+                <rect
+                  x={node.x - 22}
+                  y={node.y + node.size + 18}
+                  rx="4"
+                  ry="4"
+                  width="44"
+                  height="4"
+                  fill="rgba(255,255,255,0.08)"
+                />
+                <rect
+                  x={node.x - 22}
+                  y={node.y + node.size + 18}
+                  rx="4"
+                  ry="4"
+                  width={(44 * corruptionPct) / 100}
+                  height="4"
+                  fill="rgba(195,120,255,0.92)"
+                />
+              </>
+            )}
+            {!lowFxMode && (
+              <text
+                x={node.x}
+                y={node.y + 4}
+                textAnchor="middle"
+                fontSize="10"
+                fill="rgba(0,0,0,1)"
+                fontWeight="bold"
+                style={{ letterSpacing: 1.5 }}
+                filter="url(#textBlur)"
+              >
+                {node.kind.toUpperCase()}
+              </text>
+            )}
+            <text
+              x={node.x}
+              y={node.y + 4}
+              textAnchor="middle"
+              fontSize="10"
+              fill={style.label}
+              fontWeight="bold"
+              style={{ letterSpacing: 1.5 }}
+            >
+              {node.kind.toUpperCase()}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
+});
+
 function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvgProps) {
   const lowFxMode = useLowFxMode();
   // Touch-target sizing: enlarge invisible field hit-halos to the ~44px touch
@@ -732,7 +1178,6 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
   const lostDroneInteractive = Boolean(interactions?.onLostDroneClick) && Boolean(game.lostDrone);
   const anomalyInteractive =
     Boolean(interactions?.onAnomalyClick) && game.activeEvents.length >= 3 && !game.achievements.event_streak;
-  const nodeInteractive = Boolean(interactions?.onNodeClick);
   const enemyInspectInteractive = Boolean(interactions?.onEnemyInspect);
   const workerInspectInteractive = Boolean(interactions?.onWorkerInspect);
   // Phase 3: clicking the city core opens the read-only inspect popover.
@@ -742,7 +1187,11 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
   // presentation-only and tick-driven (no timers), consistent with the rest of
   // the field FX; simplifies under useLowFxMode rather than disappearing.
   const [clickPulse, setClickPulse] = useState<{ x: number; y: number; startTick: number } | null>(null);
-  const pulseAt = (x: number, y: number) => setClickPulse({ x, y, startTick: game.timers.tick });
+  const setPulse = useCallback(
+    (x: number, y: number, startTick: number) => setClickPulse({ x, y, startTick }),
+    []
+  );
+  const pulseAt = (x: number, y: number) => setPulse(x, y, game.timers.tick);
 
   // Viewport anchor for inspect popovers: a mouse click carries clientX/Y; a
   // keyboard activation (Enter/Space) has none, so fall back to the target's
@@ -753,14 +1202,6 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     }
     return { x: event.clientX, y: event.clientY };
-  };
-
-  const onSvgActivate = (event: ReactKeyboardEvent<SVGElement>, handler?: () => void) => {
-    if (!handler) return;
-    if (event.key !== "Enter" && event.key !== " ") return;
-
-    event.preventDefault();
-    handler();
   };
 
   // 4.3.0 — press-and-hold drag-to-lead gesture. A press promotes to "lead mode"
@@ -1088,408 +1529,19 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         );
       })}
 
-      {game.turrets.map((turret, index) => {
-        const live = index < derived.activeTurrets;
-        if (!live) {
-          return (
-            <g key={turret.id}>
-              <circle cx={turret.x} cy={turret.y} r="16" fill="rgba(255,255,255,0.05)" />
-              <circle
-                cx={turret.x}
-                cy={turret.y}
-                r="6"
-                fill="rgba(255,255,255,0.08)"
-                stroke="rgba(255,255,255,0.15)"
-              />
-            </g>
-          );
-        }
-
-        const turretDisabled = turret.disabledTicks > 0;
-        const turretBroken = turret.brokenTicks > 0;
-        const disablePulse = 0.3 + Math.sin(game.timers.tick / 5) * 0.2;
-        // 3.0.0: damageTicks drives a brief red flash after any structural
-        // hit; brokenTicks drives the longer cracked-sprite downtime.
-        const damageFlash =
-          !turretBroken && turret.damageTicks > 0 ? Math.min(0.85, turret.damageTicks / 12) : 0;
-        const hpPct = turret.maxHp > 0 ? clamp(turret.hp / turret.maxHp, 0, 1) : 1;
-        const showHpBar = !turretBroken && hpPct < 1 - 1e-3;
-        const groupFilter = turretBroken
-          ? "grayscale(1) brightness(0.55)"
-          : turretDisabled
-            ? "grayscale(1)"
-            : undefined;
-        return (
-          <g key={turret.id} style={groupFilter ? { filter: groupFilter } : undefined}>
-            {!turretBroken && (
-              <circle
-                cx={turret.x}
-                cy={turret.y}
-                r={turret.range}
-                fill="none"
-                stroke="rgba(80,200,255,0.07)"
-                strokeDasharray="7 9"
-              />
-            )}
-            {turretDisabled && !turretBroken && (
-              <circle
-                cx={turret.x}
-                cy={turret.y}
-                r="26"
-                fill="none"
-                stroke={`rgba(255,120,40,${disablePulse.toFixed(2)})`}
-                strokeWidth="2.5"
-              />
-            )}
-            {damageFlash > 0 && (
-              <circle cx={turret.x} cy={turret.y} r="24" fill={`rgba(255,80,80,${damageFlash.toFixed(2)})`} />
-            )}
-            <circle
-              cx={turret.x}
-              cy={turret.y}
-              r="22"
-              fill={turretBroken ? "rgba(90,40,40,0.28)" : "rgba(80,200,255,0.10)"}
-            />
-            <circle
-              cx={turret.x}
-              cy={turret.y}
-              r="14"
-              fill={turretBroken ? "rgba(60,40,50,0.72)" : "rgba(40,120,200,0.55)"}
-              stroke={turretBroken ? "rgba(220,90,90,0.7)" : "rgba(120,220,255,0.75)"}
-              strokeWidth="2"
-            />
-            <line
-              x1={turret.x}
-              y1={turret.y}
-              x2={turret.x + Math.cos(turret.angle) * 21}
-              y2={turret.y + Math.sin(turret.angle) * 21}
-              stroke={turretBroken ? "rgba(180,80,80,0.6)" : "rgba(160,235,255,0.95)"}
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            {turretBroken && !lowFxMode && (
-              <>
-                <line
-                  x1={turret.x - 10}
-                  y1={turret.y - 8}
-                  x2={turret.x + 6}
-                  y2={turret.y + 4}
-                  stroke="rgba(255,160,160,0.75)"
-                  strokeWidth="1.3"
-                />
-                <line
-                  x1={turret.x - 3}
-                  y1={turret.y + 9}
-                  x2={turret.x + 11}
-                  y2={turret.y - 4}
-                  stroke="rgba(255,200,200,0.55)"
-                  strokeWidth="1.1"
-                />
-              </>
-            )}
-            {showHpBar && (
-              <>
-                <rect
-                  x={turret.x - 16}
-                  y={turret.y + 26}
-                  rx="2"
-                  ry="2"
-                  width="32"
-                  height="3"
-                  fill="rgba(0,0,0,0.45)"
-                />
-                <rect
-                  x={turret.x - 16}
-                  y={turret.y + 26}
-                  rx="2"
-                  ry="2"
-                  width={32 * hpPct}
-                  height="3"
-                  fill={hpPct < 0.3 ? "rgba(255,120,120,0.9)" : "rgba(160,235,255,0.85)"}
-                />
-              </>
-            )}
-          </g>
-        );
-      })}
-
-      {/* 3.0.0 Step 5 — missile silo pylons */}
-      {game.missileSilos.map((silo) => {
-        const siloAlpha = silo.active ? 1 : 0.22;
-        const cooldownRatio = silo.active
-          ? Math.max(0, 1 - silo.cooldown / MISSILE_SILO.fireIntervalTicks)
-          : 0;
-        // Charge-up pulse: ring brightens as the shot approaches ready.
-        const chargePulse = silo.active && silo.cooldown <= 60 ? 0.35 + (1 - silo.cooldown / 60) * 0.55 : 0;
-        // Brief flash after launch: cooldown resets to fireIntervalTicks,
-        // so a very high cooldown means a shot just left.
-        const launchFlash =
-          silo.active && silo.cooldown > MISSILE_SILO.fireIntervalTicks - 8
-            ? (MISSILE_SILO.fireIntervalTicks - (MISSILE_SILO.fireIntervalTicks - silo.cooldown)) / 8
-            : 0;
-        return (
-          <g key={silo.id} opacity={siloAlpha}>
-            {/* Range ring — only when active. 3.1.3: silo range now scales
-                with missileLauncher upgrade level, so compute it inline rather
-                than rendering the static base. */}
-            {silo.active && (
-              <circle
-                cx={silo.x}
-                cy={silo.y}
-                r={MISSILE_SILO.rangeBase + game.upgrades.missileLauncher * MISSILE_SILO.rangePerLevel}
-                fill="none"
-                stroke="rgba(255,100,0,0.04)"
-                strokeDasharray="12 16"
-              />
-            )}
-            {/* Launch flash overlay */}
-            {launchFlash > 0 && (
-              <circle cx={silo.x} cy={silo.y} r="20" fill={`rgba(255,140,30,${launchFlash.toFixed(2)})`} />
-            )}
-            {/* Charge ring */}
-            {chargePulse > 0 && !lowFxMode && (
-              <circle
-                cx={silo.x}
-                cy={silo.y}
-                r="18"
-                fill="none"
-                stroke={`rgba(255,120,20,${chargePulse.toFixed(2)})`}
-                strokeWidth="2"
-              />
-            )}
-            {/* Pylon body */}
-            <rect
-              x={silo.x - 6}
-              y={silo.y - 20}
-              width="12"
-              height="22"
-              rx="2"
-              ry="2"
-              fill={silo.active ? "rgba(200,80,20,0.75)" : "rgba(100,60,40,0.40)"}
-              stroke={silo.active ? "rgba(255,160,60,0.80)" : "rgba(160,100,60,0.40)"}
-              strokeWidth="1.5"
-            />
-            {/* Barrel pointing at angle */}
-            <line
-              x1={silo.x}
-              y1={silo.y - 12}
-              x2={silo.x + Math.cos(silo.angle) * 18}
-              y2={silo.y - 12 + Math.sin(silo.angle) * 18}
-              stroke={silo.active ? "rgba(255,180,80,0.95)" : "rgba(160,100,60,0.40)"}
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            {/* Cooldown / charge bar below */}
-            {silo.active && (
-              <>
-                <rect
-                  x={silo.x - 8}
-                  y={silo.y + 4}
-                  rx="1"
-                  ry="1"
-                  width="16"
-                  height="2"
-                  fill="rgba(0,0,0,0.45)"
-                />
-                <rect
-                  x={silo.x - 8}
-                  y={silo.y + 4}
-                  rx="1"
-                  ry="1"
-                  width={16 * cooldownRatio}
-                  height="2"
-                  fill={cooldownRatio > 0.9 ? "rgba(255,200,60,0.95)" : "rgba(255,110,20,0.80)"}
-                />
-              </>
-            )}
-          </g>
-        );
-      })}
-
-      {game.nodes.map((node) => {
-        const style = NODE_STYLE[node.kind];
-        const hpPct = clamp((node.hp / node.maxHp) * 100, 0, 100);
-        const minedPct = clamp(1 - node.hp / node.maxHp, 0, 1);
-        const recentWorkAlpha = clamp(node.workTicks / 120, 0, 1);
-        const hpBarX = node.x - 22;
-        const hpBarY = node.y + node.size + 10;
-        const hpBarWidth = 44;
-        const hpWidth = (hpBarWidth * hpPct) / 100;
-        const minedWidth = hpBarWidth * minedPct;
-        const showRecentWork = minedWidth > 1.5 && recentWorkAlpha > 0.02;
-        const corruptionPct = clamp(node.corruption, 0, 100);
-        const toxicGlow = node.corruption > 0 ? 0.1 + node.corruption / 200 : 0;
-        const nodeAlpha =
-          node.temporary && node.despawnAt !== undefined
-            ? Math.min(
-                spawnAlpha(game.timers.tick, node.spawnTick),
-                despawnAlpha(game.timers.tick, node.spawnTick, node.despawnAt)
-              )
-            : spawnAlpha(game.timers.tick, node.spawnTick);
-
-        const nodeClick = () => {
-          interactions?.onNodeClick?.(node.id);
-          pulseAt(node.x, node.y);
-        };
-        const nodeProps = nodeInteractive
-          ? {
-              role: "button" as const,
-              tabIndex: 0,
-              "aria-label": `Suggest a worker mine the ${node.kind} node`,
-              onClick: nodeClick,
-              onKeyDown: (event: ReactKeyboardEvent<SVGElement>) => onSvgActivate(event, nodeClick),
-              style: { cursor: "pointer" as const },
-            }
-          : {};
-
-        return (
-          <g key={node.id} opacity={nodeAlpha} {...nodeProps}>
-            {nodeInteractive && (
-              <circle
-                cx={node.x}
-                cy={node.y}
-                r={coarsePointer ? node.size + 22 : node.size + 10}
-                fill="rgba(0,0,0,0.001)"
-              />
-            )}
-            {node.corruption > 0 && (
-              <>
-                <circle
-                  cx={node.x}
-                  cy={node.y}
-                  r={node.size + 22}
-                  fill="rgba(160,50,255,0.22)"
-                  opacity={toxicGlow * 1.4}
-                />
-                <circle
-                  cx={node.x}
-                  cy={node.y}
-                  r={node.size + 8}
-                  fill="none"
-                  stroke={`rgba(200,80,255,${(toxicGlow * 1.8).toFixed(2)})`}
-                  strokeWidth="1.5"
-                />
-              </>
-            )}
-            <circle
-              cx={node.x}
-              cy={node.y}
-              r={node.size + 16}
-              fill="url(#fieldGlow)"
-              opacity={prefersReducedMotion ? 0.26 : 0.18 + (Math.sin(node.pulse) + 1) * 0.08}
-            />
-            <circle
-              cx={node.x}
-              cy={node.y}
-              r={node.size}
-              fill={node.corrupted ? "rgba(175,90,255,0.2)" : style.fill}
-              stroke={node.corrupted ? "rgba(220,160,255,0.74)" : style.stroke}
-              strokeWidth="1.5"
-            />
-            <circle
-              cx={node.x - node.size * 0.25}
-              cy={node.y - node.size * 0.22}
-              r={node.size * 0.32}
-              fill={node.corrupted ? "rgba(220,150,255,0.32)" : style.core}
-            />
-            <rect
-              x={hpBarX}
-              y={hpBarY}
-              rx="4"
-              ry="4"
-              width={hpBarWidth}
-              height="5"
-              fill="rgba(255,255,255,0.12)"
-            />
-            {showRecentWork && (
-              <rect
-                x={hpBarX + hpWidth}
-                y={hpBarY}
-                rx="4"
-                ry="4"
-                width={minedWidth}
-                height="5"
-                fill={`rgba(255,255,255,${(recentWorkAlpha * 0.28).toFixed(2)})`}
-              />
-            )}
-            <rect
-              x={hpBarX}
-              y={hpBarY}
-              rx="4"
-              ry="4"
-              width={hpWidth}
-              height="5"
-              fill="rgba(255,255,255,0.7)"
-            />
-            {showRecentWork && !lowFxMode && (
-              <>
-                {Array.from({ length: 4 }, (_, i) => {
-                  const fraction = ((node.id * 37 + i * 23) % 100) / 100;
-                  const particleX = hpBarX + hpWidth + Math.max(2, minedWidth - 2) * fraction;
-                  const particleY = hpBarY + 2 + Math.sin(node.pulse + i * 1.7) * 3;
-                  const particleAlpha = recentWorkAlpha * (0.18 + i * 0.04);
-                  return (
-                    <circle
-                      key={`node-work-${node.id}-${i}`}
-                      cx={particleX}
-                      cy={particleY}
-                      r={0.9 + (i % 2) * 0.35}
-                      fill={`rgba(255,255,255,${particleAlpha.toFixed(2)})`}
-                    />
-                  );
-                })}
-              </>
-            )}
-            {node.corruption > 0 && (
-              <>
-                <rect
-                  x={node.x - 22}
-                  y={node.y + node.size + 18}
-                  rx="4"
-                  ry="4"
-                  width="44"
-                  height="4"
-                  fill="rgba(255,255,255,0.08)"
-                />
-                <rect
-                  x={node.x - 22}
-                  y={node.y + node.size + 18}
-                  rx="4"
-                  ry="4"
-                  width={(44 * corruptionPct) / 100}
-                  height="4"
-                  fill="rgba(195,120,255,0.92)"
-                />
-              </>
-            )}
-            {!lowFxMode && (
-              <text
-                x={node.x}
-                y={node.y + 4}
-                textAnchor="middle"
-                fontSize="10"
-                fill="rgba(0,0,0,1)"
-                fontWeight="bold"
-                style={{ letterSpacing: 1.5 }}
-                filter="url(#textBlur)"
-              >
-                {node.kind.toUpperCase()}
-              </text>
-            )}
-            <text
-              x={node.x}
-              y={node.y + 4}
-              textAnchor="middle"
-              fontSize="10"
-              fill={style.label}
-              fontWeight="bold"
-              style={{ letterSpacing: 1.5 }}
-            >
-              {node.kind.toUpperCase()}
-            </text>
-          </g>
-        );
-      })}
+      <FieldStructures
+        turrets={game.turrets}
+        missileSilos={game.missileSilos}
+        nodes={game.nodes}
+        tick={game.timers.tick}
+        activeTurrets={derived.activeTurrets}
+        missileLauncherLevel={game.upgrades.missileLauncher}
+        lowFxMode={lowFxMode}
+        coarsePointer={coarsePointer}
+        prefersReducedMotion={Boolean(prefersReducedMotion)}
+        onNodeClick={interactions?.onNodeClick}
+        onPulse={setPulse}
+      />
 
       {game.projectiles.map((projectile) => {
         if (projectile.tag === "turret-missile") {
