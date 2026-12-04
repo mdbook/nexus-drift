@@ -11,11 +11,20 @@ import {
 } from "react";
 import { useReducedMotion } from "framer-motion";
 import { WORLD_H, WORLD_W } from "@/game/constants";
-import { LEAD_GESTURE, MISSILE_SILO, SCOUT_HP, SENTINEL, SENTINEL_HP, WORKER_LEAD } from "@/game/balance";
+import {
+  HAULING,
+  LEAD_GESTURE,
+  MISSILE_SILO,
+  SCOUT_HP,
+  SENTINEL,
+  SENTINEL_HP,
+  WORKER_LEAD,
+} from "@/game/balance";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
 import { useValueStore, type ValueStore } from "@/lib/valueStore";
 import { AGENT_STYLE, ENEMY_STYLE, NODE_STYLE } from "@/game/data";
 import type { DerivedState, GameState } from "@/game/types";
+import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
 import { isPriorityMarked, isSuggestionHonored } from "@/game/interactions";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
@@ -2695,6 +2704,35 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                 stroke="rgba(255,255,255,0.09)"
                 strokeDasharray="4 5"
               />
+              {/* 4.11 — pack fill: a small bar under the worker in the colour of what it mostly carries. */}
+              {agent.cargoLoad > 0 &&
+                !isRebooting &&
+                (() => {
+                  const fill = clamp(agent.cargoLoad / HAULING.capacity[agent.kind], 0, 1);
+                  const main = CARGO_KEYS.reduce((best, key) =>
+                    agent.cargo[key] > agent.cargo[best] ? key : best
+                  );
+                  return (
+                    <g pointerEvents="none">
+                      <rect
+                        x={agent.x - 7}
+                        y={agent.y + 13}
+                        width="14"
+                        height="2.5"
+                        rx="1.25"
+                        fill="rgba(8,12,24,0.75)"
+                      />
+                      <rect
+                        x={agent.x - 7}
+                        y={agent.y + 13}
+                        width={(14 * fill).toFixed(1)}
+                        height="2.5"
+                        rx="1.25"
+                        fill={NODE_STYLE[main].core}
+                      />
+                    </g>
+                  );
+                })()}
               {agent.veteranRank > 0 &&
                 Array.from({ length: agent.veteranRank }, (_, index) => (
                   <path

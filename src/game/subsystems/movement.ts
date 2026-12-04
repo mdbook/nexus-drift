@@ -13,6 +13,7 @@ import {
   ENEMY_MOVEMENT,
   ENEMY_SEPARATION,
   ENEMY_SPECIAL,
+  HAULING,
   WORKER,
   WORKER_ABILITIES,
   WORKER_BLOCKING,
@@ -21,6 +22,7 @@ import {
   ZAPPER,
 } from "@/game/balance";
 import { chooseFleeDirectionTarget, chooseWorkerTarget } from "@/game/ai/workerTargeting";
+import { CARGO_KEYS, emptyCargo } from "@/game/factories";
 import { computeDerived } from "@/game/selectors";
 import type { SimTraceCtx } from "@/game/trace";
 import { pickEnemyTargetMulti } from "@/game/targeting";
@@ -158,6 +160,16 @@ function shouldScanFleeTarget(tick: number, agentId: number): boolean {
   return positiveModulo(tick, interval) === phase;
 }
 
+/** 4.11 — pay a worker's cargo into the bank and note it in the hauled-income readout. */
+function bankCargo(state: GameState, agent: Agent) {
+  for (const key of CARGO_KEYS) {
+    state.resources[key] += agent.cargo[key];
+    state.haulRate[key] += agent.cargo[key] / HAULING.rateWindowSeconds;
+    agent.cargo[key] = 0;
+  }
+  agent.cargoLoad = 0;
+}
+
 // ponytail: `ctx` is the opt-in decision-trace sink, forwarded to the worker-target
 // picks below. Undefined on the production path → no instrumentation, no behavior change.
 export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
@@ -201,6 +213,11 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       agent.ty = agent.homeY;
       agent.target = null;
       agent.task = "Rebooting";
+      // 4.11 — a worker that went down (combat or cleanse) comes back empty.
+      if (agent.cargoLoad > 0) {
+        agent.cargo = emptyCargo();
+        agent.cargoLoad = 0;
+      }
       agent.hp = Math.min(agent.maxHp, agent.hp + agent.maxHp / WORKER.respawn.rebootDuration);
       if (agent.rebootTicks === 0) {
         agent.hp = agent.maxHp;
@@ -291,6 +308,16 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
         vy += (rdy / rmag) * WORKER_AI.regroupWeight;
       }
 
+      // 4.11 — a worker with a well-filled pack runs for home, so the cargo gets banked
+      // instead of dragged around the field. The threat terms above still steer it off the enemy.
+      if (agent.cargoLoad >= HAULING.capacity[agent.kind] * HAULING.fleeHomeFill) {
+        const hdx = agent.homeX - agent.x;
+        const hdy = agent.homeY - agent.y;
+        const hmag = Math.max(1, Math.hypot(hdx, hdy));
+        vx += (hdx / hmag) * HAULING.fleeHomeWeight;
+        vy += (hdy / hmag) * HAULING.fleeHomeWeight;
+      }
+
       const direction = resolveAntiCornerEvasion(
         normalize(vx, vy, agent.evadeDx, agent.evadeDy),
         agent,
@@ -365,6 +392,10 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       agent.ty = clamp(agent.y + agent.evadeDy * 84, 50, WORLD_H - 32);
       agent.swing = 0;
       agent.task = "Evading";
+      // 4.11 — a fleeing worker that crosses its pad still drops off what it carries.
+      if (agent.cargoLoad > 0 && dist(agent.x, agent.y, agent.homeX, agent.homeY) <= HAULING.depositRadius) {
+        bankCargo(state, agent);
+      }
       agent.panic = clamp(
         agent.panic +
           (evadeThreats.length > 0 ? WORKER.panicDelta.evadingWithThreat : WORKER.panicDelta.evadingPassive),
@@ -444,8 +475,11 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     // sim/trace path. `chooseWorkerTarget` ignores "home" and still scores a
     // fall-through node target; this override just replaces the destination.
     const homeCommanded = agent.suggestedTarget?.kind === "home";
-    const destination =
-      recovering || homeCommanded ? { x: agent.homeX, y: agent.homeY, size: 18, corrupted: false } : node;
+    // 4.11 — a full worker walks its cargo home. Like Send-home this sits after the
+    // evade branch, so a threatened hauler still flees first.
+    const haulingHome = agent.cargoLoad >= HAULING.capacity[agent.kind];
+    const headingHome = recovering || homeCommanded || haulingHome;
+    const destination = headingHome ? { x: agent.homeX, y: agent.homeY, size: 18, corrupted: false } : node;
 
     const dx = destination.x - agent.x;
     const dy = destination.y - agent.y;
@@ -454,7 +488,24 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       ? 22
       : homeCommanded
         ? WORKER_AI.suggestionArrivalRadius
-        : clamp(destination.size * 0.45, 16, 24);
+        : haulingHome
+          ? HAULING.depositRadius
+          : clamp(destination.size * 0.45, 16, 24);
+
+    // 4.11 — any worker that reaches its pad banks whatever it carries (a full hauler,
+    // a hurt worker limping in, a Send-home order). A hauler then picks its next node from home.
+    if (headingHome && d <= workRadius && agent.cargoLoad > 0) {
+      bankCargo(state, agent);
+      if (haulingHome && !recovering) {
+        agent.target = chooseWorkerTarget(state, agent, ctx);
+        agent.tx = agent.homeX;
+        agent.ty = agent.homeY;
+        agent.swing = 0;
+        agent.task = "Hauling";
+        agent.damageTicks = Math.max(0, agent.damageTicks - 1);
+        return;
+      }
+    }
 
     // Clear the forced-home marker once the worker reaches home; normal AI resumes.
     if (homeCommanded && d <= workRadius) {
@@ -536,7 +587,13 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     agent.tx = destination.x;
     agent.ty = destination.y;
     agent.swing = 0;
-    agent.task = recovering ? "Recovering" : homeCommanded ? "Returning" : "Traversing";
+    agent.task = recovering
+      ? "Recovering"
+      : haulingHome
+        ? "Hauling"
+        : homeCommanded
+          ? "Returning"
+          : "Traversing";
     agent.panic = clamp(
       agent.panic - (recovering ? WORKER.panicDelta.traversingRecovering : WORKER.panicDelta.traversing),
       0,

@@ -44,7 +44,15 @@ export const Sidebar = memo(function Sidebar({
   mobileTab,
 }: SidebarProps) {
   const spawnCadenceSeconds = (derived.progression.spawnIntervalTicks * TICK_MS) / 1000;
-  const rates = { ...derived.rates, flux: derived.fluxRate };
+  // Buy waits count what the haulers bring in as well as the automatic trickle.
+  const rates = {
+    ...derived.rates,
+    gold: derived.rates.gold + derived.haulRates.gold,
+    ore: derived.rates.ore + derived.haulRates.ore,
+    gems: derived.rates.gems + derived.haulRates.gems,
+    energy: derived.rates.energy + derived.haulRates.energy,
+    flux: derived.fluxRate,
+  };
   const visibleUpgrades = visibleUpgradeDefs(game, derived);
 
   return (

@@ -15,7 +15,7 @@ import {
   WORKER_ABILITIES,
   ZAPPER,
 } from "@/game/balance";
-import { addProjectile } from "@/game/factories";
+import { addProjectile, emptyCargo } from "@/game/factories";
 import { damageEnemy } from "@/game/enemyUtils";
 import { computeDerived } from "@/game/selectors";
 import type { Agent, GameState, Scout, Sentinel, Turret } from "@/game/types";
@@ -167,6 +167,12 @@ export function damageWorker(agent: Agent, amount: number) {
  */
 export function killWorker(state: GameState, agent: Agent) {
   state.workerDeathFlash = { x: agent.x, y: agent.y, ticks: 25, maxTicks: 25 };
+  // 4.11 — whatever it was carrying is gone.
+  if (agent.cargoLoad > 0) {
+    appendLog(state, `${agent.kind} worker went down with its cargo.`, "combat");
+    agent.cargo = emptyCargo();
+    agent.cargoLoad = 0;
+  }
   agent.hp = 0;
   agent.rebootTicks = WORKER.respawn.rebootDuration;
   agent.panic = 0;

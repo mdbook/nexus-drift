@@ -1,5 +1,6 @@
 import { TICK_MS, TICK_WRAP } from "@/game/constants";
-import { CITY_HP, ECONOMY, FLUX, xpForLevel } from "@/game/balance";
+import { CITY_HP, ECONOMY, FLUX, HAULING, xpForLevel } from "@/game/balance";
+import { CARGO_KEYS } from "@/game/factories";
 import { computeDerived } from "@/game/selectors";
 import type { GameState } from "@/game/types";
 import { clamp, dist, appendLog } from "@/game/utils";
@@ -13,6 +14,12 @@ export function stepEconomy(state: GameState) {
   (Object.keys(state.resources) as Array<keyof GameState["resources"]>).forEach((key) => {
     state.resources[key] += derived.rates[key] * (TICK_MS / 1000);
   });
+
+  // 4.11 — the hauled-income readout fades over its window; deposits top it back up.
+  const haulDecay = 1 - TICK_MS / 1000 / HAULING.rateWindowSeconds;
+  for (const key of CARGO_KEYS) {
+    state.haulRate[key] *= haulDecay;
+  }
 
   let xpGain =
     (ECONOMY.xpRate.base +

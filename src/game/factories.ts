@@ -211,7 +211,16 @@ export function makeWorker(kind: Agent["kind"], id: number, currentTick = 0, slo
     spottedTicks: 0,
     rebootTicks: 0,
     spookedTicks: 0,
+    cargo: emptyCargo(),
+    cargoLoad: 0,
   };
+}
+
+/** The resources a worker can carry (and the hauled-income readout tracks). */
+export const CARGO_KEYS: readonly VisibleResourceKey[] = ["gold", "ore", "gems", "energy"];
+
+export function emptyCargo(): Agent["cargo"] {
+  return { gold: 0, ore: 0, gems: 0, energy: 0 };
 }
 
 /** Initial turret HP — baseline from balance.TURRET_HP.hpBase. */
@@ -540,6 +549,7 @@ export function createInitialGameState(seed?: number): GameState {
     lostDrone: null,
     lostWorkerFound: false,
     activeEvents: [],
+    haulRate: emptyCargo(),
     eventModifiers: {
       yieldMultiplier: 1,
       energyRate: 1,
@@ -596,10 +606,11 @@ export function cloneGameState(prev: GameState): GameState {
     workerDeathFlash: prev.workerDeathFlash ? { ...prev.workerDeathFlash } : null,
     leadPoint: prev.leadPoint ? { ...prev.leadPoint } : undefined,
     activeEvents: prev.activeEvents.map((event) => ({ ...event })),
+    haulRate: { ...prev.haulRate },
     eventModifiers: { ...prev.eventModifiers },
     log: prev.log.map((entry) => ({ ...entry })),
     nodes: prev.nodes.map((node) => ({ ...node })),
-    agents: prev.agents.map((agent) => ({ ...agent })),
+    agents: prev.agents.map((agent) => ({ ...agent, cargo: { ...agent.cargo } })),
     turrets: prev.turrets.map((turret) => ({ ...turret })),
     scouts: prev.scouts.map((scout) => ({ ...scout })),
     sentinels: prev.sentinels.map((sentinel) => ({ ...sentinel })),
@@ -715,6 +726,7 @@ export function migrateGameState(raw: SerializedGameState): GameState {
           revertOnExpire: event.revertOnExpire ?? true,
         }))
       : base.activeEvents,
+    haulRate: { ...base.haulRate, ...raw.haulRate },
     eventModifiers: { ...base.eventModifiers, ...raw.eventModifiers },
     log: Array.isArray(raw.log)
       ? raw.log.map((entry) =>
@@ -762,6 +774,9 @@ export function migrateGameState(raw: SerializedGameState): GameState {
             spottedTicks: agent.spottedTicks ?? 0,
             rebootTicks: agent.rebootTicks ?? 0,
             spookedTicks: agent.spookedTicks ?? 0,
+            // 4.11 — pre-hauling saves have no cargo: workers start empty.
+            cargo: { ...emptyCargo(), ...(agent.cargo ?? {}) },
+            cargoLoad: agent.cargoLoad ?? 0,
           };
         })
       : base.agents,

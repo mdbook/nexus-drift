@@ -631,6 +631,12 @@ export const COMBAT = {
 export const ECONOMY = {
   prestigeMultiplier: 0.12,
   threatPenaltyFloor: 0.6,
+  /**
+   * 4.11 — share of the gold/ore/gems/energy rates that still arrives on its own.
+   * The rest has to be mined and hauled home (`MINING.yield` is sized to replace it).
+   * Score, city growth and autobuy keep reading the full nominal rates.
+   */
+  passiveShare: 0.5,
   threatPenaltyPerEnemy: 0.025,
   threatPenaltyPerShield: 0.015,
   rates: {
@@ -701,7 +707,9 @@ export const MINING = {
   critChanceBase: 0.18,
   critChancePerBot: 0.01,
   // 3.0.0: per-haul yields cut ~3× to keep the stretched upgrade curve honest.
-  yield: { gold: 4.5, ore: 3.4, gems: 1.2, energy: 1.8 } as Record<VisibleResourceKey, number>,
+  // 4.11: hauling moved half of income onto mined cargo, so a node is worth far more than the
+  // old bonus-sized payout (gold 4.5, ore 3.4, gems 1.2, energy 1.8). Sized in balance-log.md.
+  yield: { gold: 150, ore: 150, gems: 15, energy: 11 } as Record<VisibleResourceKey, number>,
   contactRadiusMin: 24,
   contactRadiusRatio: 0.52,
 } as const;
@@ -1233,6 +1241,25 @@ export const SCOUT_AI = {
   pairUpScoutCount: 2, // minimum active scouts needed before pair-up activates (lowered 3→2 in 3.0.0)
   pairUpCorruptionThreshold: 70, // node corruption% required before a second scout stacks
   cornerWallBuffer: 60,
+} as const;
+
+/**
+ * 4.11 — hauling. A broken node no longer pays the bank: the payout rides on the
+ * workers that mine it until they walk it to their home pad. `capacity` is in mining
+ * ticks (21 sim ticks, about 0.7 s each): a pack takes the same time to fill at any
+ * upgrade level, and what it holds grows with the miner and drill.
+ * A worker heads home once `cargoLoad >= capacity`; a worker that goes down loses its cargo.
+ * `rateWindowSeconds` is the averaging window of the hauled-income readout (`state.haulRate`).
+ */
+export const HAULING = {
+  rateWindowSeconds: 60,
+  capacity: { miner: 24, runner: 32, drone: 24 } as Record<WorkerKind, number>,
+  /** How close to the home pad counts as delivered. */
+  depositRadius: 22,
+  /** A fleeing worker with at least this much of its pack filled bends its escape toward home. */
+  fleeHomeFill: 0.5,
+  /** Pull of that bend, on the scale of `WORKER_AI.regroupWeight`. */
+  fleeHomeWeight: 0.02,
 } as const;
 
 export const WORKERS_AT_HOME: Record<WorkerKind, { x: number; y: number; speed: number; task: TaskState }> = {

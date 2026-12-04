@@ -1,5 +1,5 @@
 import { MINING_TICK } from "@/game/constants";
-import { CORRUPTION, MINING, WORKER_ABILITIES } from "@/game/balance";
+import { CORRUPTION, HAULING, MINING, WORKER_ABILITIES } from "@/game/balance";
 import { respawnNode } from "@/game/factories";
 import type { GameState } from "@/game/types";
 import { dist, appendLog } from "@/game/utils";
@@ -19,7 +19,9 @@ export function stepMining(state: GameState) {
         dist(agent.x, agent.y, node.x, node.y) <
           Math.max(MINING.contactRadiusMin, node.size * MINING.contactRadiusRatio) &&
         agent.hp > MINING.workerActiveHpThreshold &&
-        agent.evadeTicks <= 0
+        agent.evadeTicks <= 0 &&
+        // 4.11 — a full worker is on its way home, not mining.
+        agent.cargoLoad < HAULING.capacity[agent.kind]
     );
     const workers = workingAgents.length;
 
@@ -34,14 +36,33 @@ export function stepMining(state: GameState) {
     // overpowering the bonus.
     node.workTicks = Math.min(120, node.workTicks + workers * MINING_TICK);
 
-    const damage =
-      workers *
+    const perWorker =
       (MINING.damageBase +
         state.upgrades.miner * MINING.damagePerMiner +
         state.upgrades.drill * MINING.damagePerDrill) *
       (node.corrupted ? MINING.corruptedDamagePenalty : 1);
+    const dealt = Math.min(node.hp, workers * perWorker);
 
-    node.hp -= damage;
+    // 3.0.0: foundry per-level yield multiplier cut from +12% to +5% so
+    // late-game foundry stacking doesn't outrun the new slower curve.
+    const foundryBonus = 1 + state.upgrades.foundry * 0.05;
+    const nodeAmount =
+      MINING.yield[node.kind] *
+      foundryBonus *
+      state.eventModifiers.yieldMultiplier *
+      Math.max(CORRUPTION.yieldFloor, 1 - node.corruption / CORRUPTION.yieldDivisor);
+
+    // 4.11 — hauling. The node pays out as it is worked, not when it breaks, and the
+    // payout rides on the workers: each one loads its share of this tick's progress.
+    // `cargoLoad` counts mining ticks, so a pack takes the same time to fill at any
+    // upgrade level while what it holds grows with the miner and drill.
+    const mined = nodeAmount * (dealt / node.maxHp);
+    for (const worker of workingAgents) {
+      worker.cargo[node.kind] += (mined * state.combo) / workers;
+      worker.cargoLoad += 1;
+    }
+    state.stats.mined += mined;
+    node.hp -= dealt;
 
     if (node.hp <= 0) {
       // Miner overclock: any miner that has been continuously at this node
@@ -54,19 +75,11 @@ export function stepMining(state: GameState) {
           state.upgrades.bot * MINING.critChancePerBot +
           (overclockActive ? WORKER_ABILITIES.overclockCritBonus : 0)
       );
-      const baseAmount = MINING.yield[node.kind];
-      // 3.0.0: foundry per-level yield multiplier cut from +12% to +5% so
-      // late-game foundry stacking doesn't outrun the new slower curve.
-      const foundryBonus = 1 + state.upgrades.foundry * 0.05;
-      const amount =
-        baseAmount *
-        foundryBonus *
-        state.eventModifiers.yieldMultiplier *
-        Math.max(CORRUPTION.yieldFloor, 1 - node.corruption / CORRUPTION.yieldDivisor);
-
-      state.resources[node.kind] += amount * state.combo * (crit ? 2 : 1);
-      state.stats.mined += amount;
       if (crit) {
+        // A critical haul doubles the node: the workers who broke it load a second payout.
+        for (const worker of workingAgents) {
+          worker.cargo[node.kind] += (nodeAmount * state.combo) / workers;
+        }
         state.stats.crits += 1;
         appendLog(state, `Critical haul on ${node.kind} node.`, "mining");
       }

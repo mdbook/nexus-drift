@@ -79,7 +79,7 @@ export function computeDerived(state: GameState): DerivedState {
   const cityIntegrityValue = state.city.maxHp > 0 ? state.city.hp / state.city.maxHp : 1;
   const energyCityScale = CITY_HP.energyMinRatio + (1 - CITY_HP.energyMinRatio) * cityIntegrityValue;
 
-  const rates = {
+  const nominalRates = {
     gold:
       (ECONOMY.rates.goldBase +
         state.upgrades.miner * ECONOMY.rates.goldPerMiner +
@@ -116,7 +116,17 @@ export function computeDerived(state: GameState): DerivedState {
       ? -((state.resources.flux - FLUX.softCap) * 0.002 * 1000) / TICK_MS
       : 0;
 
-  const totalIncome = rates.gold + rates.ore * 2 + rates.gems * 18 + rates.energy * 12;
+  // 4.11 — only `passiveShare` of the nominal rates is paid automatically; the rest is hauled.
+  // `totalIncome` stays nominal so score, city growth and autobuy do not swing with the haulers.
+  const rates = {
+    ...nominalRates,
+    gold: nominalRates.gold * ECONOMY.passiveShare,
+    ore: nominalRates.ore * ECONOMY.passiveShare,
+    gems: nominalRates.gems * ECONOMY.passiveShare,
+    energy: nominalRates.energy * ECONOMY.passiveShare,
+  };
+  const totalIncome =
+    nominalRates.gold + nominalRates.ore * 2 + nominalRates.gems * 18 + nominalRates.energy * 12;
   const targetXp = xpForLevel(state.level);
   const defenseScore =
     state.upgrades.turret * DEFENSE.score.turret +
@@ -229,6 +239,7 @@ export function computeDerived(state: GameState): DerivedState {
   return {
     resources,
     rates,
+    haulRates: { ...state.haulRate },
     fluxRate,
     totalIncome,
     targetXp,
