@@ -419,9 +419,12 @@ function AchievementCount({
 const ResourceBar = memo(function ResourceBar({
   game,
   derived,
+  floating = false,
 }: {
   game: ReturnType<typeof useGameLoop>["uiGame"];
   derived: ReturnType<typeof useGameLoop>["uiDerived"];
+  /** Full screen field: the bar leaves the hidden page and floats along the top of the screen. */
+  floating?: boolean;
 }) {
   const showFlux = game.upgrades.scout >= 1;
   const showCores = derived.progression.tier >= 4;
@@ -431,10 +434,14 @@ const ResourceBar = memo(function ResourceBar({
     <div
       data-tour="resources"
       data-tour-fit=""
-      className={cn(
-        "order-4 mb-2 grid grid-cols-2 gap-2 md:order-1 md:grid-cols-3 lg:order-3 lg:grid-cols-6 phone:order-1 phone:mb-1.5 phone:gap-1.5",
-        phoneColumns ?? "phone:grid-cols-3"
-      )}
+      className={
+        floating
+          ? "pointer-events-none visible fixed left-[max(0.5rem,env(safe-area-inset-left))] right-[calc(max(0.5rem,env(safe-area-inset-right))+2.75rem)] top-[max(0.5rem,env(safe-area-inset-top))] z-[31] flex flex-wrap items-center gap-1.5"
+          : cn(
+              "order-4 mb-2 grid grid-cols-2 gap-2 md:order-1 md:grid-cols-3 lg:order-3 lg:grid-cols-6 phone:order-1 phone:mb-1.5 phone:gap-1.5",
+              phoneColumns ?? "phone:grid-cols-3"
+            )
+      }
     >
       {resourceDefs.map((resource) => {
         const Icon = resourceIcons[resource.key];
@@ -446,6 +453,7 @@ const ResourceBar = memo(function ResourceBar({
             rate={derived.rates[resource.key]}
             icon={Icon}
             tint={resource.tint}
+            compact={floating}
           />
         );
       })}
@@ -456,6 +464,7 @@ const ResourceBar = memo(function ResourceBar({
           rate={derived.fluxRate}
           icon={Hexagon}
           tint="rgba(216, 180, 255, 0.95)"
+          compact={floating}
         />
       )}
       {showCores && (
@@ -465,6 +474,7 @@ const ResourceBar = memo(function ResourceBar({
           rate={0}
           icon={Diamond}
           tint="rgba(251, 191, 36, 0.95)"
+          compact={floating}
         />
       )}
     </div>
@@ -1061,7 +1071,7 @@ export default function App() {
           </Card>
         </div>
 
-        <ResourceBar game={uiGame} derived={uiDerived} />
+        <ResourceBar game={uiGame} derived={uiDerived} floating={fieldFull.full} />
 
         {/* Phones: one panel at a time over the tab bar; sideways it is field | panel | tab bar. */}
         <div className="order-2 grid min-h-0 flex-1 grid-cols-1 gap-3 lg:order-4 lg:grid-cols-[1.45fr_0.85fr] lg:overflow-hidden phone:order-3 phone:grid-rows-[minmax(0,1fr)_auto] phone:gap-1.5 land:grid-cols-[minmax(0,1fr)_17rem_auto] land:grid-rows-[minmax(0,1fr)]">
@@ -1137,7 +1147,7 @@ export default function App() {
             >
               {/* The world is wide: upright, full screen can only add sky, so say how to fill it. */}
               {fieldFull.full && (
-                <p className="pointer-events-none absolute inset-x-0 top-1/4 hidden text-center text-xs uppercase tracking-[0.24em] text-white/35 portrait:block">
+                <p className="pointer-events-none absolute inset-x-0 top-1/3 hidden text-center text-xs uppercase tracking-[0.24em] text-white/35 portrait:block">
                   Turn the screen sideways to fill it
                 </p>
               )}
@@ -1162,9 +1172,10 @@ export default function App() {
               <div
                 className={cn(
                   "absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100",
-                  // Full screen: toasts own the top right, so on a phone the chip moves out of their way.
+                  // Full screen: resources run along the top and toasts sit under them on the right, so the chip drops a row
+                  // and on a phone moves out of the toasts' way.
                   fieldFull.full
-                    ? "top-3 land:left-[max(0.75rem,env(safe-area-inset-left))] land:translate-x-0 phone:portrait:bottom-[max(0.75rem,env(safe-area-inset-bottom))] phone:portrait:top-auto"
+                    ? "top-14 land:left-[max(0.75rem,env(safe-area-inset-left))] land:translate-x-0 phone:portrait:bottom-[max(0.75rem,env(safe-area-inset-bottom))] phone:portrait:top-auto"
                     : "top-24 land:top-3"
                 )}
                 role="status"

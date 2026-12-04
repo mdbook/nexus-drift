@@ -28,13 +28,34 @@ export function ResourcePill({
   rate,
   icon: Icon,
   tint,
+  compact = false,
 }: {
   label: string;
   value: number;
   rate: number;
   icon: ComponentType<{ className?: string; style?: CSSProperties }>;
   tint: string;
+  /** Full screen field: a small pill that floats over the sky. Phones drop the rate to fit one row sideways. */
+  compact?: boolean;
 }) {
+  const rateText = `${rate >= 0 ? "+" : ""}${rate.toFixed(2)}/s`;
+  if (compact) {
+    return (
+      <div
+        aria-label={label}
+        title={label}
+        className="flex items-center gap-1.5 rounded-2xl border border-white/10 bg-slate-950/85 py-1 pl-1 pr-2.5"
+      >
+        <div className="rounded-xl bg-white/[0.08] p-1">
+          <Icon className="h-3.5 w-3.5" style={{ color: tint }} />
+        </div>
+        <span className="text-sm font-semibold leading-5 text-white">{fmt(value)}</span>
+        <span className="text-[11px] font-medium phone:hidden" style={{ color: tint }}>
+          {rateText}
+        </span>
+      </div>
+    );
+  }
   return (
     // Phones: the icon stands in for the label and the rate sits under the amount (beside it when sideways).
     <Card
@@ -53,8 +74,7 @@ export function ResourcePill({
       <div className="text-right phone:text-left land:text-right">
         <div className="text-[10px] uppercase tracking-[0.2em] text-white/35 phone:hidden">rate</div>
         <div className="text-sm font-medium phone:text-[10px] phone:leading-3" style={{ color: tint }}>
-          {rate >= 0 ? "+" : ""}
-          {rate.toFixed(2)}/s
+          {rateText}
         </div>
       </div>
     </Card>

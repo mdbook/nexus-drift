@@ -115,7 +115,7 @@ type Props = {
   notifications: readonly Notification[];
   onDismiss: (id: string) => void;
   onAction: (action: NotificationAction) => void;
-  /** Full screen field: stack down from the top right, beside the leave button. */
+  /** Full screen field: stack down from the top right, under the resource pills and the leave button. */
   topRight?: boolean;
 };
 
@@ -134,7 +134,7 @@ export const NotificationStack = memo(function NotificationStack({
       // sit on the sidebar's buy buttons. Phone keeps the bottom-right corner.
       className={
         topRight
-          ? "pointer-events-none fixed right-[calc(max(0.5rem,env(safe-area-inset-right))+2.75rem)] top-[max(0.5rem,env(safe-area-inset-top))] z-30 flex w-[min(340px,calc(100vw-4rem))] flex-col gap-2 land:w-[min(300px,45vw)]"
+          ? "pointer-events-none fixed right-[max(0.5rem,env(safe-area-inset-right))] top-[calc(max(0.5rem,env(safe-area-inset-top))+2.75rem)] z-30 flex w-[min(340px,calc(100vw-1rem))] flex-col gap-2 land:w-[min(300px,45vw)] phone:portrait:top-[calc(max(0.5rem,env(safe-area-inset-top))+5rem)]"
           : "pointer-events-none fixed bottom-4 right-3 z-30 flex w-[min(340px,calc(100vw-1.5rem))] flex-col-reverse gap-2 lg:bottom-28 lg:left-[max(2.5rem,calc(50vw-920px))] lg:right-auto phone:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] land:bottom-2 land:left-[max(0.5rem,env(safe-area-inset-left))] land:right-auto land:w-[min(300px,45vw)]"
       }
       role="region"
