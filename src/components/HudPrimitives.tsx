@@ -1,8 +1,8 @@
-import type { ComponentType, CSSProperties, ReactNode } from "react";
+import { memo, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import type { PurchaseFailReason } from "@/game/purchases";
-import type { ResourceKey, StatusTone, UpgradeDef } from "@/game/types";
-import { fmt, formatUpgradeCost } from "@/game/utils";
+import type { StatusTone, UpgradeDef, UpgradeKey } from "@/game/types";
+import { fmt } from "@/game/utils";
 import { cn } from "@/lib/cn";
 
 export function StatusBadge({ tone, children }: { tone: StatusTone; children: ReactNode }) {
@@ -92,10 +92,11 @@ function buyState(reason: PurchaseFailReason | undefined, minTier?: number, wait
   }
 }
 
-export function UpgradeTile({
+/** Memoized: every prop is a primitive or a stable reference, so a tile redraws only when its own readout changes. */
+export const UpgradeTile = memo(function UpgradeTile({
   def,
   level,
-  cost,
+  costText,
   reason,
   wait,
   autoOn,
@@ -105,15 +106,16 @@ export function UpgradeTile({
 }: {
   def: UpgradeDef;
   level: number;
-  cost: Partial<Record<ResourceKey, number>>;
+  /** Next level's price, already formatted ("22 G"). */
+  costText: string;
   /** Why this tile can't be bought right now; `undefined` means purchasable. */
   reason: PurchaseFailReason | undefined;
   /** Short "time until affordable" label ("45 sec", "3 min"); empty when unknown. */
   wait?: string;
   /** Current per-upgrade autobuy opt-in (`upgradeAutoFlags[key] ?? false`). */
   autoOn: boolean;
-  onBuy: () => void;
-  onToggleAuto: () => void;
+  onBuy: (key: UpgradeKey) => void;
+  onToggleAuto: (key: UpgradeKey) => void;
   icon: ComponentType<{ className?: string }>;
 }) {
   const purchasable = reason === undefined;
@@ -133,7 +135,7 @@ export function UpgradeTile({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={onToggleAuto}
+            onClick={() => onToggleAuto(def.key)}
             aria-pressed={autoOn}
             aria-label={`Toggle autobuy for ${def.label}`}
             title={autoOn ? "Autobuy on (when master is Custom)" : "Autobuy off"}
@@ -154,12 +156,10 @@ export function UpgradeTile({
       <div className="mt-2 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.18em]">
         <button
           type="button"
-          onClick={onBuy}
+          onClick={() => onBuy(def.key)}
           disabled={!purchasable}
           title={buy.title}
-          aria-label={
-            purchasable ? `Buy ${def.label} for ${formatUpgradeCost(cost)}` : `${def.label}: ${buy.title}`
-          }
+          aria-label={purchasable ? `Buy ${def.label} for ${costText}` : `${def.label}: ${buy.title}`}
           className={cn(
             "inline-flex min-h-[40px] items-center justify-center rounded-full border px-4 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[32px]",
             purchasable
@@ -169,8 +169,8 @@ export function UpgradeTile({
         >
           {buy.label}
         </button>
-        {reason !== "maxed" && <span className="text-right text-white/55">{formatUpgradeCost(cost)}</span>}
+        {reason !== "maxed" && <span className="text-right text-white/55">{costText}</span>}
       </div>
     </div>
   );
-}
+});

@@ -10,7 +10,7 @@ import { TICK_MS } from "@/game/constants";
 import { upgradeDefs } from "@/game/data";
 import { formatWait, purchaseFailReason, secondsUntilAffordable } from "@/game/purchases";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
-import { nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
+import { formatUpgradeCost, nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
 import { PANEL_CLASS } from "@/theme";
 
 type AutoMaster = GameState["upgradeAutoMaster"];
@@ -161,12 +161,12 @@ export const Sidebar = memo(function Sidebar({
                 key={def.key}
                 def={def}
                 level={game.upgrades[def.key]}
-                cost={cost}
+                costText={formatUpgradeCost(cost)}
                 reason={purchaseFailReason(game, def.key, { derived })}
                 wait={formatWait(secondsUntilAffordable(cost, game.resources, rates))}
                 autoOn={game.upgradeAutoFlags[def.key] ?? false}
-                onBuy={() => onPurchase(def.key)}
-                onToggleAuto={() => onToggleAuto(def.key)}
+                onBuy={onPurchase}
+                onToggleAuto={onToggleAuto}
                 icon={Icon}
               />
             );
