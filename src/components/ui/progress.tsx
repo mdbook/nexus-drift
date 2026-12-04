@@ -19,7 +19,7 @@ export function Progress({ className, value, label }: ProgressProps) {
       className={cn("overflow-hidden rounded-full bg-white/10", className)}
     >
       <div
-        className="h-full rounded-full bg-gradient-to-r from-cyan-200 via-white to-fuchsia-200 transition-[width] duration-300"
+        className="h-full rounded-full bg-cyan-200 transition-[width] duration-300"
         style={{ width: `${safeValue}%` }}
       />
     </div>

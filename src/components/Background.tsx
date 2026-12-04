@@ -37,7 +37,7 @@ export const Background = memo(function Background() {
         </div>
         <div className="absolute -left-24 top-16 h-72 w-72 rounded-full bg-cyan-200/10 blur-3xl" />
         <div className="absolute bottom-0 right-0 h-96 w-96 rounded-full bg-blue-200/10 blur-3xl" />
-        <div className="absolute bottom-10 left-1/3 h-64 w-64 rounded-full bg-fuchsia-300/10 blur-3xl" />
+        <div className="absolute bottom-10 left-1/3 h-64 w-64 rounded-full bg-sky-300/10 blur-3xl" />
       </div>
     );
   }
@@ -88,7 +88,7 @@ export const Background = memo(function Background() {
         transition={motionEnabled ? { duration: 31, repeat: Infinity, ease: "easeInOut" } : undefined}
       />
       <motion.div
-        className="absolute bottom-10 left-1/3 h-64 w-64 rounded-full bg-fuchsia-300/10 blur-3xl"
+        className="absolute bottom-10 left-1/3 h-64 w-64 rounded-full bg-sky-300/10 blur-3xl"
         animate={motionEnabled ? { x: [0, 40, 0], y: [0, -30, 0] } : undefined}
         transition={motionEnabled ? { duration: 24, repeat: Infinity, ease: "easeInOut" } : undefined}
       />
