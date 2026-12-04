@@ -129,7 +129,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
           CSS overflow interaction rule clips overflow-y and swallows upward
           absolute tooltips. The outer div carries shrink-0 so the card's flex
           column never squeezes this strip against the SVG flex-1 above it. */}
-      <div className="flex items-center gap-1 overflow-x-auto px-3 pb-2 pt-1.5 md:gap-1.5 md:px-4">
+      <div className="flex items-center gap-1 overflow-x-auto px-3 pb-2 pt-1.5 md:gap-1.5 md:px-4 land:flex-wrap land:px-3">
         <Indicator
           label="Crews"
           value={activeCrews}

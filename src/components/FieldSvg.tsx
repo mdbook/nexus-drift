@@ -1371,7 +1371,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
   return (
     <svg
       viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}
-      className="aspect-[1000/620] w-full touch-manipulation select-none lg:aspect-auto lg:h-full"
+      className="aspect-[1000/620] w-full touch-manipulation select-none lg:aspect-auto lg:h-full phone:aspect-auto phone:h-full"
       onPointerDown={onFieldPointerDown}
       onPointerMove={onFieldPointerMove}
       onPointerUp={onFieldPointerUp}

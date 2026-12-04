@@ -36,17 +36,23 @@ export function ResourcePill({
   tint: string;
 }) {
   return (
-    <Card className="flex items-center gap-2.5 rounded-3xl border-white/10 bg-white/5 px-3 py-1.5">
-      <div className="rounded-2xl bg-white/[0.08] p-1.5">
+    // Phones: the icon stands in for the label and the rate sits under the amount (beside it when sideways).
+    <Card
+      aria-label={label}
+      className="flex items-center gap-2.5 rounded-3xl border-white/10 bg-white/5 px-3 py-1.5 phone:grid phone:grid-cols-[auto_minmax(0,1fr)] phone:gap-x-1.5 phone:gap-y-0 phone:rounded-2xl phone:px-2 phone:py-1 land:grid-cols-[auto_auto_minmax(0,1fr)]"
+    >
+      <div className="rounded-2xl bg-white/[0.08] p-1.5 phone:row-span-2 phone:rounded-xl phone:p-1 land:row-span-1">
         <Icon className="h-4 w-4" style={{ color: tint }} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] uppercase tracking-[0.22em] text-white/45">{label}</div>
-        <div className="text-lg font-semibold leading-6 text-white">{fmt(value)}</div>
+        <div className="text-[10px] uppercase tracking-[0.22em] text-white/45 phone:hidden">{label}</div>
+        <div className="text-lg font-semibold leading-6 text-white phone:text-sm phone:leading-4">
+          {fmt(value)}
+        </div>
       </div>
-      <div className="text-right">
-        <div className="text-[10px] uppercase tracking-[0.2em] text-white/35">rate</div>
-        <div className="text-sm font-medium" style={{ color: tint }}>
+      <div className="text-right phone:text-left land:text-right">
+        <div className="text-[10px] uppercase tracking-[0.2em] text-white/35 phone:hidden">rate</div>
+        <div className="text-sm font-medium phone:text-[10px] phone:leading-3" style={{ color: tint }}>
           {rate >= 0 ? "+" : ""}
           {rate.toFixed(2)}/s
         </div>

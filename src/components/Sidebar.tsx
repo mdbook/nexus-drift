@@ -1,14 +1,14 @@
 import { memo, type ComponentType } from "react";
 import { AlertTriangle, Bot, TrendingUp } from "lucide-react";
 import { ActivityLog } from "@/components/ActivityLog";
+import { onTabs, type MobileTab } from "@/lib/mobileTabs";
 import { StatTile, UpgradeTile } from "@/components/HudPrimitives";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
 import { idleModeButtonClass, idleModeDotClass, isIdleModeActive } from "@/components/idleModeButton";
 import { TICK_MS } from "@/game/constants";
-import { upgradeDefs } from "@/game/data";
-import { formatWait, purchaseFailReason, secondsUntilAffordable } from "@/game/purchases";
+import { formatWait, purchaseFailReason, secondsUntilAffordable, visibleUpgradeDefs } from "@/game/purchases";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
 import { formatUpgradeCost, nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
 import { PANEL_CLASS } from "@/theme";
@@ -29,6 +29,8 @@ type SidebarProps = {
   onPurchase: (key: UpgradeKey) => void;
   onToggleAuto: (key: UpgradeKey) => void;
   onSetAutoMaster: (master: AutoMaster) => void;
+  /** Which panel shows on phones, where the sidebar is split across tabs. */
+  mobileTab: MobileTab;
 };
 
 export const Sidebar = memo(function Sidebar({
@@ -39,22 +41,20 @@ export const Sidebar = memo(function Sidebar({
   onPurchase,
   onToggleAuto,
   onSetAutoMaster,
+  mobileTab,
 }: SidebarProps) {
   const spawnCadenceSeconds = (derived.progression.spawnIntervalTicks * TICK_MS) / 1000;
   const rates = { ...derived.rates, flux: derived.fluxRate };
-  const visibleUpgrades = upgradeDefs.filter((def) => {
-    // Always show upgrades the player has already invested in, even if their
-    // tier later drops below the gate (or an admin preset jumped them past it).
-    const alreadyPurchased = (game.upgrades[def.key] ?? 0) > 0;
-    if (!alreadyPurchased && def.minTier !== undefined && derived.progression.tier < def.minTier)
-      return false;
-    if (def.key === "sentinel" && !alreadyPurchased && game.stats.brutesKilled === 0) return false;
-    return true;
-  });
+  const visibleUpgrades = visibleUpgradeDefs(game, derived);
 
   return (
-    <div className="flex min-w-0 flex-col gap-2 lg:h-full lg:overflow-y-auto">
-      <Card className={`${PANEL_CLASS} shrink-0 p-3`}>
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-2 lg:h-full lg:overflow-y-auto phone:h-full phone:gap-1.5 phone:overflow-y-auto phone:overscroll-contain",
+        onTabs(mobileTab, "upgrades", "colony", "log")
+      )}
+    >
+      <Card className={cn(PANEL_CLASS, "shrink-0 p-3", onTabs(mobileTab, "colony"))}>
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Economy</div>
@@ -87,7 +87,7 @@ export const Sidebar = memo(function Sidebar({
         </div>
       </Card>
 
-      <Card data-tour="upgrades" className={`${PANEL_CLASS} shrink-0 p-3`}>
+      <Card data-tour="upgrades" className={cn(PANEL_CLASS, "shrink-0 p-3", onTabs(mobileTab, "upgrades"))}>
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Automation</div>
@@ -146,13 +146,13 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 phone:grid-cols-3 phone:gap-1.5">
           <StatTile label="Active Turrets" value={derived.activeTurrets} tint="rgba(255,255,255,0.95)" />
           <StatTile label="Active Scouts" value={derived.activeScouts} tint="rgba(220,180,255,0.95)" />
           <StatTile label="Sentinels" value={derived.activeSentinels} tint="rgba(251,191,36,0.95)" />
         </div>
 
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 land:grid-cols-1">
           {visibleUpgrades.map((def) => {
             const Icon = upgradeIcons[def.key];
             const cost = nextUpgradeCost(def, game.upgrades[def.key]);
@@ -174,8 +174,16 @@ export const Sidebar = memo(function Sidebar({
         </div>
       </Card>
 
-      <Card className={`${PANEL_CLASS} shrink-0 p-3`}>
-        <div className="flex items-center justify-between">
+      <Card
+        className={cn(
+          PANEL_CLASS,
+          "shrink-0 p-3",
+          onTabs(mobileTab, "colony", "log"),
+          // The log tab is this card with only the log in it, filling the screen.
+          mobileTab === "log" && "phone:flex phone:min-h-0 phone:flex-1 phone:flex-col"
+        )}
+      >
+        <div className={cn("flex items-center justify-between", onTabs(mobileTab, "colony"))}>
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Threat / Activity</div>
             <div className="mt-0.5 text-base font-semibold text-white">Perimeter pressure and logs</div>
@@ -185,7 +193,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className={cn("mt-2 grid grid-cols-2 gap-2", onTabs(mobileTab, "colony"))}>
           <StatTile label="Combat Contacts" value={derived.combatThreats} tint="rgba(255,170,170,0.95)" />
           <StatTile label="Corruptors" value={derived.corruptorCount} tint="rgba(220,170,255,0.95)" />
           <StatTile label="Corrupted Nodes" value={derived.corruptedNodes} tint="rgba(220,170,255,0.95)" />
@@ -198,7 +206,7 @@ export const Sidebar = memo(function Sidebar({
           <StatTile label="Purges" value={game.stats.purges} tint="rgba(220,190,255,0.95)" />
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className={cn("mt-2 grid grid-cols-2 gap-2", onTabs(mobileTab, "colony"))}>
           <StatTile
             label="Threat Tier"
             value={`T${derived.progression.rawTier} ${derived.progression.label}`}
@@ -218,12 +226,17 @@ export const Sidebar = memo(function Sidebar({
         </div>
 
         {derived.progression.recoveryMode && (
-          <div className="mt-3 rounded-2xl border border-rose-300/15 bg-rose-300/10 px-3 py-2 text-xs text-rose-100/85">
+          <div
+            className={cn(
+              "mt-3 rounded-2xl border border-rose-300/15 bg-rose-300/10 px-3 py-2 text-xs text-rose-100/85",
+              onTabs(mobileTab, "colony")
+            )}
+          >
             Threat director is slowing wave pacing while the colony absorbs pressure.
           </div>
         )}
 
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        <div className={cn("mt-2 grid grid-cols-3 gap-2", onTabs(mobileTab, "colony"))}>
           <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
             <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">Ore Rot</div>
             <div className="mt-1 text-sm font-medium text-white/80">{derived.corruptedByType.ore}</div>
@@ -238,7 +251,9 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <ActivityLog log={game.log} archiveLog={game.archiveLog} currentTick={game.timers.tick} />
+        <div className={cn("phone:flex phone:min-h-0 phone:flex-1 phone:flex-col", onTabs(mobileTab, "log"))}>
+          <ActivityLog log={game.log} archiveLog={game.archiveLog} currentTick={game.timers.tick} />
+        </div>
       </Card>
     </div>
   );

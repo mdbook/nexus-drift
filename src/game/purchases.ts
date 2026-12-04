@@ -1,4 +1,4 @@
-import { getUpgradeDef } from "@/game/data";
+import { getUpgradeDef, upgradeDefs } from "@/game/data";
 import { computeDerived } from "@/game/selectors";
 import type { DerivedState, GameState, ResourceKey, ResourceMap, UpgradeKey } from "@/game/types";
 import {
@@ -141,4 +141,17 @@ export function setUpgradeAutoFlag(state: GameState, key: UpgradeKey, enabled: b
 /** Set the master autobuy switch (All / None / Custom). */
 export function setUpgradeAutoMaster(state: GameState, master: GameState["upgradeAutoMaster"]): void {
   state.upgradeAutoMaster = master;
+}
+
+/** The upgrades the player can see right now: tier-gated ones stay hidden until earned or already owned. */
+export function visibleUpgradeDefs(game: GameState, derived: DerivedState) {
+  return upgradeDefs.filter((def) => {
+    // Always show upgrades the player has already invested in, even if their
+    // tier later drops below the gate (or an admin preset jumped them past it).
+    const alreadyPurchased = (game.upgrades[def.key] ?? 0) > 0;
+    if (!alreadyPurchased && def.minTier !== undefined && derived.progression.tier < def.minTier)
+      return false;
+    if (def.key === "sentinel" && !alreadyPurchased && game.stats.brutesKilled === 0) return false;
+    return true;
+  });
 }

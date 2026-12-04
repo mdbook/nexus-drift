@@ -109,7 +109,7 @@ export const ActivityLog = memo(function ActivityLog({ log, archiveLog, currentT
     activeFilter === "all" ? log : sourceLog.filter((entry) => entry.category === activeFilter);
 
   return (
-    <div className="mt-3 flex flex-col rounded-3xl border border-white/10 bg-white/5 p-3">
+    <div className="mt-3 flex flex-col rounded-3xl border border-white/10 bg-white/5 p-3 phone:mt-0 phone:min-h-0 phone:flex-1">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Activity Log</div>
@@ -156,7 +156,7 @@ export const ActivityLog = memo(function ActivityLog({ log, archiveLog, currentT
       </div>
 
       {/* Log entries */}
-      <div className="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto pr-0.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
+      <div className="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto pr-0.5 phone:max-h-none phone:min-h-0 phone:flex-1 phone:overscroll-contain [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
         {filtered.length === 0 && (
           <div className="py-4 text-center text-[11px] text-white/25">No entries in this category yet.</div>
         )}

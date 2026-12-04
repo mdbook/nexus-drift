@@ -30,6 +30,9 @@ import { FpsOverlay } from "@/components/FpsOverlay";
 import { AdminPanel } from "@/components/AdminPanel";
 import { ResourcePill, StatusBadge } from "@/components/HudPrimitives";
 import { Sidebar } from "@/components/Sidebar";
+import { MobileTabBar } from "@/components/MobileTabs";
+import { onTabs, type MobileTab } from "@/lib/mobileTabs";
+import { useLandscapePhone } from "@/hooks/useLandscapePhone";
 import { UpgradeIndicatorRail } from "@/components/UpgradeIndicatorRail";
 import { AchievementsModal } from "@/components/AchievementsModal";
 import { NotificationStack, type NotificationAction } from "@/components/NotificationStack";
@@ -71,7 +74,13 @@ import { FieldPopover, type PopoverTarget } from "@/components/FieldPopover";
 import { V4OnboardingCard } from "@/components/V4OnboardingCard";
 import { applyAwayProgress } from "@/game/awayProgress";
 import { clearSavedState, loadSavedAt, loadSavedState } from "@/game/persistence";
-import { purchaseUpgrade, setUpgradeAutoFlag, setUpgradeAutoMaster } from "@/game/purchases";
+import {
+  purchaseFailReason,
+  purchaseUpgrade,
+  setUpgradeAutoFlag,
+  setUpgradeAutoMaster,
+  visibleUpgradeDefs,
+} from "@/game/purchases";
 import type { GameState, UpgradeKey, VisibleResourceKey } from "@/game/types";
 import { clamp, dayFactor, fmt, appendLog } from "@/game/utils";
 import { cn } from "@/lib/cn";
@@ -219,8 +228,8 @@ function HeaderControls({
   onTour: () => void;
 }) {
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-3">
-      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1">
+    <div className="mt-2 flex flex-wrap items-center gap-3 phone:order-3 phone:mt-0">
+      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1 phone:px-1 phone:py-0.5">
         {speedOptions.map((value) => (
           <SpeedButton key={value} value={value} active={speed === value} onClick={() => setSpeed(value)} />
         ))}
@@ -241,14 +250,26 @@ const SectorStatusCard = memo(function SectorStatusCard({
   game,
   derived,
   xpPct,
+  inPanel = false,
+  className,
 }: {
   game: ReturnType<typeof useGameLoop>["uiGame"];
   derived: ReturnType<typeof useGameLoop>["uiDerived"];
   xpPct: number;
+  /** Rendered inside the side panel (phone held sideways) instead of on the page. */
+  inPanel?: boolean;
+  className?: string;
 }) {
   return (
     <Card
-      className={`order-1 mb-3 ${PANEL_CLASS} p-3 lg:absolute lg:top-4 lg:right-4 lg:order-none lg:mb-0 lg:min-w-[380px]`}
+      className={cn(
+        PANEL_CLASS,
+        "p-3",
+        inPanel
+          ? "shrink-0"
+          : "order-1 mb-3 lg:absolute lg:top-4 lg:right-4 lg:order-none lg:mb-0 lg:min-w-[380px] phone:order-2 phone:mb-1.5 phone:px-3 phone:py-1.5",
+        className
+      )}
     >
       <div className="hidden lg:flex lg:items-center lg:justify-between lg:gap-4">
         <div className="flex items-baseline gap-2">
@@ -265,7 +286,22 @@ const SectorStatusCard = memo(function SectorStatusCard({
           </StatusBadge>
         </div>
       </div>
-      <div className="lg:hidden">
+      {/* Upright phone: one slim row. The field toolbar right under it already carries the two status badges. */}
+      {!inPanel && (
+        <div className="hidden items-center gap-3 phone:flex">
+          <div className="flex shrink-0 items-baseline gap-2">
+            <span className="text-lg font-semibold text-white">x{game.combo.toFixed(1)}</span>
+            <span className="text-[10px] uppercase tracking-[0.2em] text-white/45">
+              combo · lv {game.level}
+            </span>
+          </div>
+          <Progress value={xpPct} className="h-1.5 min-w-0 flex-1 bg-white/10" />
+          <span className="shrink-0 text-[10px] text-white/40">
+            XP {fmt(game.xp)} / {fmt(derived.targetXp)}
+          </span>
+        </div>
+      )}
+      <div className={cn("lg:hidden", !inPanel && "phone:hidden")}>
         <div className="flex items-baseline justify-between gap-3">
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-semibold text-white">x{game.combo.toFixed(1)}</span>
@@ -291,6 +327,70 @@ const SectorStatusCard = memo(function SectorStatusCard({
   );
 });
 
+const PHONE_RESOURCE_COLUMNS: Record<number, string> = {
+  4: "phone:grid-cols-4",
+  5: "phone:grid-cols-3 land:grid-cols-5",
+  6: "phone:grid-cols-3 land:grid-cols-6",
+};
+
+/** Which phone tab holds each tour target, so a step can bring its element on screen. */
+const TOUR_TAB: Record<string, MobileTab | undefined> = {
+  field: "field",
+  upgrades: "upgrades",
+  autobuy: "upgrades",
+};
+
+const RARITY_BADGE: Record<AchievementRarity, string> = {
+  common: "border-white/15 bg-white/8 text-white/60",
+  uncommon: "border-cyan-400/25 bg-cyan-900/30 text-cyan-200/90",
+  rare: "border-violet-400/30 bg-violet-900/30 text-violet-200/90",
+  legendary: "border-amber-400/35 bg-amber-900/30 text-amber-200/90",
+};
+
+/** The row of unlocked achievement badges, newest first. Each badge jumps to its entry in the achievements list. */
+function AchievementRibbon({
+  ids,
+  onOpen,
+  className,
+}: {
+  ids: readonly AchievementId[];
+  onOpen: (id?: AchievementId) => void;
+  className?: string;
+}) {
+  if (ids.length === 0) return null;
+  return (
+    <div className={cn("flex shrink-0 items-center gap-2 border-b border-white/5 px-4 py-1.5", className)}>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        {ids.map((id) => {
+          const def = ACHIEVEMENT_DEFS.find((entry) => entry.id === id);
+          const rarity: AchievementRarity = def?.rarity ?? "common";
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] transition hover:bg-white/12 hover:text-white ${RARITY_BADGE[rarity]}`}
+              onClick={() => onOpen(id)}
+              title={`Jump to ${def?.label ?? id} in achievements`}
+              aria-label={`Open achievements and focus ${def?.label ?? id}`}
+            >
+              {def?.label ?? id}
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/35 transition hover:bg-white/10 hover:text-white/70"
+        onClick={() => onOpen()}
+        title="View achievements"
+        aria-label={`Open achievements (${ids.length} of ${ACHIEVEMENT_DEFS.length} unlocked)`}
+      >
+        {ids.length}/{ACHIEVEMENT_DEFS.length}
+      </button>
+    </div>
+  );
+}
+
 const ResourceBar = memo(function ResourceBar({
   game,
   derived,
@@ -298,11 +398,18 @@ const ResourceBar = memo(function ResourceBar({
   game: ReturnType<typeof useGameLoop>["uiGame"];
   derived: ReturnType<typeof useGameLoop>["uiDerived"];
 }) {
+  const showFlux = game.upgrades.scout >= 1;
+  const showCores = derived.progression.tier >= 4;
+  // Phones: one row while there are four resources, two rows of three after that; one row when sideways.
+  const phoneColumns = PHONE_RESOURCE_COLUMNS[resourceDefs.length + Number(showFlux) + Number(showCores)];
   return (
     <div
       data-tour="resources"
       data-tour-fit=""
-      className="order-4 mb-2 grid grid-cols-2 gap-2 md:grid-cols-3 lg:order-3 lg:grid-cols-6"
+      className={cn(
+        "order-4 mb-2 grid grid-cols-2 gap-2 md:grid-cols-3 lg:order-3 lg:grid-cols-6 phone:order-1 phone:mb-1.5 phone:gap-1.5",
+        phoneColumns ?? "phone:grid-cols-3"
+      )}
     >
       {resourceDefs.map((resource) => {
         const Icon = resourceIcons[resource.key];
@@ -317,7 +424,7 @@ const ResourceBar = memo(function ResourceBar({
           />
         );
       })}
-      {game.upgrades.scout >= 1 && (
+      {showFlux && (
         <ResourcePill
           label="Flux"
           value={derived.resources.flux}
@@ -326,7 +433,7 @@ const ResourceBar = memo(function ResourceBar({
           tint="rgba(216, 180, 255, 0.95)"
         />
       )}
-      {derived.progression.tier >= 4 && (
+      {showCores && (
         <ResourcePill
           label="Cores"
           value={derived.resources.cores}
@@ -368,6 +475,17 @@ export default function App() {
   const [pickedWorkerId, setPickedWorkerId] = useState<number | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
   const closeTour = useCallback(() => setTourOpen(false), []);
+  // Phones split the page into tabs; a phone held sideways also moves the field's readouts into the side panel.
+  const [mobileTab, setMobileTab] = useState<MobileTab>("field");
+  const landscapePhone = useLandscapePhone();
+  const openTour = useCallback(() => {
+    setMobileTab("field");
+    setTourOpen(true);
+  }, []);
+  const onTourTarget = useCallback((target: string) => {
+    const tab = TOUR_TAB[target];
+    if (tab) setMobileTab(tab);
+  }, []);
   const pickedWorkerRef = useRef<number | null>(null);
   const pickWorker = useCallback((id: number | null) => {
     pickedWorkerRef.current = id;
@@ -412,7 +530,15 @@ export default function App() {
   const activeEventBackdropKey = derived.activeEvents.map((event) => event.id).join("|");
   const hasActiveEvents = derived.activeEvents.length > 0;
   const unlockedAchievementIds = (Object.keys(game.achievements) as AchievementId[]).reverse();
-  const fieldFooterInsetClass = "mb-[124px] lg:mb-[83px]";
+  // Sideways on a phone the footer readouts live in the side panel, so the field keeps its full height.
+  const fieldFooterInsetClass = landscapePhone ? "" : "mb-[124px] lg:mb-[83px]";
+  const readyUpgrades = useMemo(
+    () =>
+      visibleUpgradeDefs(uiGame, uiDerived).filter(
+        (def) => purchaseFailReason(uiGame, def.key, { derived: uiDerived }) === undefined
+      ).length,
+    [uiGame, uiDerived]
+  );
   // The field has no sky of its own: its panel is the sky. Night is the plain panel tone, noon a touch lighter.
   const daylight = Math.round(dayFactor(uiGame.stats.runtimeMs) * 16);
   const fieldPanelTone = `rgba(${2 + daylight}, ${6 + daylight}, ${23 + Math.round(daylight * 0.45)}, 0.6)`;
@@ -713,20 +839,53 @@ export default function App() {
     });
   };
 
+  // Events, status pills and the upgrade rail: the field footer, or the side panel on a phone held sideways.
+  const fieldHud = (
+    <>
+      <div className="border-b border-white/5">
+        <div className="flex flex-wrap gap-2 px-4 py-2 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none]">
+          {hasActiveEvents ? (
+            derived.activeEvents.map((event) => (
+              <EventChip
+                key={event.id}
+                event={event}
+                def={getEventDef(event.id)}
+                inspected={game.stats.eventTagsInspected.includes(event.id)}
+                onInspect={(eventId) => {
+                  mutateGame((next) => {
+                    inspectEventTag(next, eventId);
+                  });
+                }}
+              />
+            ))
+          ) : (
+            <span className="text-xs text-white/25">No ongoing events</span>
+          )}
+        </div>
+      </div>
+      {/* Status readouts follow the 8/s UI snapshot like the sidebar: redrawing them on every sim tick costs more than the field between ticks. */}
+      <FieldStatsStrip game={uiGame} derived={uiDerived} />
+      <div className="lg:hidden">
+        <UpgradeIndicatorRail game={uiGame} derived={uiDerived} upgradeIcons={upgradeIcons} />
+      </div>
+    </>
+  );
+
   return (
     <div
-      className={`relative min-h-[100dvh] bg-[#050814] text-white lg:h-[100dvh] lg:overflow-hidden ${
+      className={`relative min-h-[100dvh] bg-[#050814] text-white lg:h-[100dvh] lg:overflow-hidden phone:h-[100dvh] phone:overflow-hidden ${
         synthwave ? "synthwave" : ""
       }`}
     >
       <Background />
       <EventBackdrop activeEventKey={activeEventBackdropKey} />
 
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1600px] flex-col p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4 md:pb-[max(1rem,env(safe-area-inset-bottom))] lg:h-[100dvh] lg:max-w-[1920px] lg:px-4 lg:pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1600px] flex-col p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4 md:pb-[max(1rem,env(safe-area-inset-bottom))] lg:h-[100dvh] lg:max-w-[1920px] lg:px-4 lg:pb-[max(1rem,env(safe-area-inset-bottom))] phone:h-[100dvh] phone:p-2 phone:pb-[max(0.5rem,env(safe-area-inset-bottom))] land:pl-[max(0.5rem,env(safe-area-inset-left))] land:pr-[max(0.5rem,env(safe-area-inset-right))]">
         {/* header chrome — sector card is a separate flex item below on mobile, absolute top-right on lg */}
-        <div className="mb-2">
-          <div className="mb-2 flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.35em] text-white/40">
-            <span>Autonomous Colony Sim</span>
+        {/* Phones: wordmark, version and controls share one or two tight rows (the eyebrow row dissolves into them). */}
+        <div className="mb-2 phone:mb-1.5 phone:flex phone:flex-wrap phone:items-center phone:gap-x-2 phone:gap-y-1">
+          <div className="mb-2 flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.35em] text-white/40 phone:contents">
+            <span className="phone:hidden">Autonomous Colony Sim</span>
             <button
               type="button"
               onClick={() => {
@@ -742,7 +901,7 @@ export default function App() {
                 }
                 openChangelog();
               }}
-              className="rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1 text-[10px] font-medium tracking-[0.28em] text-cyan-100/85 transition hover:border-cyan-200/45 hover:bg-cyan-200/15 hover:text-cyan-50"
+              className="rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1 text-[10px] font-medium tracking-[0.28em] text-cyan-100/85 transition hover:border-cyan-200/45 hover:bg-cyan-200/15 hover:text-cyan-50 phone:order-2 phone:ml-auto phone:px-2 phone:tracking-[0.18em]"
               aria-expanded={changelogOpen}
               aria-haspopup="dialog"
               aria-label={`Open changelog for version ${CURRENT_VERSION}`}
@@ -751,7 +910,7 @@ export default function App() {
             </button>
             {isBetaBuild() && (
               <span
-                className="rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-1 text-[9px] font-bold tracking-[0.3em] text-amber-100"
+                className="rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-1 text-[9px] font-bold tracking-[0.3em] text-amber-100 phone:order-2 phone:tracking-[0.18em]"
                 aria-label="Development build"
               >
                 BETA
@@ -761,21 +920,21 @@ export default function App() {
               href={SOURCE_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-medium tracking-[0.24em] text-white/55 transition hover:border-white/20 hover:bg-white/10 hover:text-white/85"
+              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-medium tracking-[0.24em] text-white/55 transition hover:border-white/20 hover:bg-white/10 hover:text-white/85 phone:order-4 phone:ml-auto"
               aria-label="Open Nexus Drift source on GitLab"
             >
               <span>Source</span>
               <ExternalLink className="h-2.5 w-2.5" />
             </a>
           </div>
-          <h1 className="flex flex-wrap items-end gap-x-2 text-3xl font-semibold tracking-tight md:text-5xl lg:max-w-[calc(100%-420px)]">
+          <h1 className="flex flex-wrap items-end gap-x-2 text-3xl font-semibold tracking-tight md:text-5xl lg:max-w-[calc(100%-420px)] phone:order-1 phone:items-center phone:text-xl">
             <span>NEXUS DRIFT</span>
             <span className="font-thin text-white/40"> //</span>
             <span className="ml-1 inline-flex flex-col items-start leading-none">
               <button
                 type="button"
                 onClick={() => setWikiOpen(true)}
-                className="mb-1 inline-flex items-center gap-1 rounded-md border border-cyan-300/25 bg-cyan-300/5 px-1.5 py-0.5 text-[9px] font-medium tracking-[0.28em] text-cyan-200/75 uppercase transition hover:border-cyan-200/50 hover:bg-cyan-300/10 hover:text-cyan-100"
+                className="mb-1 inline-flex items-center gap-1 rounded-md border border-cyan-300/25 bg-cyan-300/5 px-1.5 py-0.5 text-[9px] font-medium tracking-[0.28em] text-cyan-200/75 uppercase transition hover:border-cyan-200/50 hover:bg-cyan-300/10 hover:text-cyan-100 phone:mb-0"
                 aria-label="Open field archive"
                 aria-haspopup="dialog"
                 aria-expanded={wikiOpen}
@@ -783,12 +942,12 @@ export default function App() {
                 <BookOpen className="h-3 w-3" />
                 <span>archive</span>
               </button>
-              <span className="text-sm font-medium tracking-widest text-white/60 uppercase md:text-base">
+              <span className="text-sm font-medium tracking-widest text-white/60 uppercase md:text-base phone:hidden">
                 purge wing online
               </span>
             </span>
           </h1>
-          <p className="mt-3 max-w-3xl text-sm text-white/55 md:text-base lg:hidden">
+          <p className="mt-3 max-w-3xl text-sm text-white/55 md:text-base lg:hidden phone:hidden">
             Autonomous extraction in a contested sector. Miners work the nodes, corruptors rot the grid,
             raiders push the perimeter. The colony runs itself - your job is to keep it that way.
           </p>
@@ -800,7 +959,7 @@ export default function App() {
               clearSavedState();
               window.location.reload();
             }}
-            onTour={() => setTourOpen(true)}
+            onTour={openTour}
           />
         </div>
 
@@ -843,7 +1002,14 @@ export default function App() {
         )}
 
         {/* sector card — order-1 on mobile (directly under header), absolute top-right on lg+ */}
-        <SectorStatusCard game={uiGame} derived={uiDerived} xpPct={uiXpPct} />
+        {!landscapePhone && (
+          <SectorStatusCard
+            game={uiGame}
+            derived={uiDerived}
+            xpPct={uiXpPct}
+            className={onTabs(mobileTab, "field")}
+          />
+        )}
 
         <div className="hidden lg:absolute lg:right-4 lg:top-[80px] lg:z-20 lg:block lg:w-full lg:max-w-[420px]">
           <Card className={`${PANEL_CLASS} overflow-hidden p-0`}>
@@ -858,13 +1024,18 @@ export default function App() {
 
         <ResourceBar game={uiGame} derived={uiDerived} />
 
-        <div className="order-2 grid min-h-0 flex-1 grid-cols-1 gap-3 lg:order-4 lg:overflow-hidden lg:grid-cols-[1.45fr_0.85fr]">
+        {/* Phones: one panel at a time over the tab bar; sideways it is field | panel | tab bar. */}
+        <div className="order-2 grid min-h-0 flex-1 grid-cols-1 gap-3 lg:order-4 lg:grid-cols-[1.45fr_0.85fr] lg:overflow-hidden phone:order-3 phone:grid-rows-[minmax(0,1fr)_auto] phone:gap-1.5 land:grid-cols-[minmax(0,1fr)_17rem_auto] land:grid-rows-[minmax(0,1fr)]">
           <Card
             data-tour="field"
-            className={`${PANEL_CLASS} relative flex min-w-0 flex-col overflow-hidden p-0 lg:h-full`}
+            className={cn(
+              PANEL_CLASS,
+              "relative flex min-w-0 flex-col overflow-hidden p-0 lg:h-full land:flex",
+              onTabs(mobileTab, "field")
+            )}
             style={{ backgroundColor: fieldPanelTone }}
           >
-            <div className="flex shrink-0 items-center justify-center gap-2 px-3 pb-2 pt-3 md:justify-start">
+            <div className="flex shrink-0 items-center justify-center gap-2 px-3 pb-2 pt-3 md:justify-start phone:pb-1.5 phone:pt-2 land:hidden">
               <div className="relative flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-2 md:hidden">
                 <Shield className="h-4 w-4 text-white/55" />
                 <Zap
@@ -894,43 +1065,7 @@ export default function App() {
               </div>
             </div>
 
-            {unlockedAchievementIds.length > 0 && (
-              <div className="flex shrink-0 items-center gap-2 border-b border-white/5 px-4 py-1.5">
-                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
-                  {unlockedAchievementIds.map((id) => {
-                    const def = ACHIEVEMENT_DEFS.find((entry) => entry.id === id);
-                    const rarity: AchievementRarity = def?.rarity ?? "common";
-                    const RARITY_BADGE: Record<AchievementRarity, string> = {
-                      common: "border-white/15 bg-white/8 text-white/60",
-                      uncommon: "border-cyan-400/25 bg-cyan-900/30 text-cyan-200/90",
-                      rare: "border-violet-400/30 bg-violet-900/30 text-violet-200/90",
-                      legendary: "border-amber-400/35 bg-amber-900/30 text-amber-200/90",
-                    };
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] transition hover:bg-white/12 hover:text-white ${RARITY_BADGE[rarity]}`}
-                        onClick={() => openAchievements(id)}
-                        title={`Jump to ${def?.label ?? id} in achievements`}
-                        aria-label={`Open achievements and focus ${def?.label ?? id}`}
-                      >
-                        {def?.label ?? id}
-                      </button>
-                    );
-                  })}
-                </div>
-                <button
-                  type="button"
-                  className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/35 transition hover:bg-white/10 hover:text-white/70"
-                  onClick={() => openAchievements()}
-                  title="View achievements"
-                  aria-label={`Open achievements (${unlockedAchievementIds.length} of ${ACHIEVEMENT_DEFS.length} unlocked)`}
-                >
-                  {unlockedAchievementIds.length}/{ACHIEVEMENT_DEFS.length}
-                </button>
-              </div>
-            )}
+            {!landscapePhone && <AchievementRibbon ids={unlockedAchievementIds} onOpen={openAchievements} />}
 
             <div className={`min-h-0 flex-1 overflow-hidden ${fieldFooterInsetClass}`}>
               <FieldSvg
@@ -942,7 +1077,7 @@ export default function App() {
             </div>
             {pickedWorker && (
               <div
-                className="absolute left-1/2 top-24 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100"
+                className="absolute left-1/2 top-24 z-20 flex -translate-x-1/2 land:top-3 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100"
                 role="status"
               >
                 <span>
@@ -958,44 +1093,49 @@ export default function App() {
               </div>
             )}
 
-            <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5">
-              <div className="border-b border-white/5">
-                <div className="flex flex-wrap gap-2 px-4 py-2 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none]">
-                  {hasActiveEvents ? (
-                    derived.activeEvents.map((event) => (
-                      <EventChip
-                        key={event.id}
-                        event={event}
-                        def={getEventDef(event.id)}
-                        inspected={game.stats.eventTagsInspected.includes(event.id)}
-                        onInspect={(eventId) => {
-                          mutateGame((next) => {
-                            inspectEventTag(next, eventId);
-                          });
-                        }}
-                      />
-                    ))
-                  ) : (
-                    <span className="text-xs text-white/25">No ongoing events</span>
-                  )}
-                </div>
+            {!landscapePhone && (
+              <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5">
+                {fieldHud}
               </div>
-              {/* Status readouts follow the 8/s UI snapshot like the sidebar: redrawing them on every sim tick costs more than the field between ticks. */}
-              <FieldStatsStrip game={uiGame} derived={uiDerived} />
-              <div className="lg:hidden">
-                <UpgradeIndicatorRail game={uiGame} derived={uiDerived} upgradeIcons={upgradeIcons} />
-              </div>
-            </div>
+            )}
           </Card>
 
-          <Sidebar
-            game={uiGame}
-            derived={uiDerived}
-            upgradeIcons={upgradeIcons}
-            stabilityPct={uiStabilityPct}
-            onPurchase={onPurchase}
-            onToggleAuto={onToggleAuto}
-            onSetAutoMaster={onSetAutoMaster}
+          <div
+            className={cn(
+              "min-h-0 min-w-0 lg:h-full phone:h-full",
+              mobileTab === "field" && "phone:hidden land:block"
+            )}
+          >
+            {landscapePhone && mobileTab === "field" && (
+              <div className="flex h-full flex-col gap-1.5 overflow-y-auto overscroll-contain">
+                <SectorStatusCard game={uiGame} derived={uiDerived} xpPct={uiXpPct} inPanel />
+                <Card className={`${PANEL_CLASS} shrink-0 overflow-hidden p-0`}>
+                  <AchievementRibbon
+                    ids={unlockedAchievementIds}
+                    onOpen={openAchievements}
+                    className="px-3"
+                  />
+                  {fieldHud}
+                </Card>
+              </div>
+            )}
+            <Sidebar
+              game={uiGame}
+              derived={uiDerived}
+              upgradeIcons={upgradeIcons}
+              stabilityPct={uiStabilityPct}
+              onPurchase={onPurchase}
+              onToggleAuto={onToggleAuto}
+              onSetAutoMaster={onSetAutoMaster}
+              mobileTab={mobileTab}
+            />
+          </div>
+
+          <MobileTabBar
+            tab={mobileTab}
+            onChange={setMobileTab}
+            readyUpgrades={readyUpgrades}
+            landscape={landscapePhone}
           />
         </div>
       </div>
@@ -1146,11 +1286,11 @@ export default function App() {
           onDismiss={dismissOnboarding}
           onTour={() => {
             dismissOnboarding();
-            setTourOpen(true);
+            openTour();
           }}
         />
       )}
-      {tourOpen && <Tour onClose={closeTour} />}
+      {tourOpen && <Tour onClose={closeTour} onTarget={onTourTarget} />}
     </div>
   );
 }
