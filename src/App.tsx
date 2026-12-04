@@ -217,7 +217,7 @@ function HeaderControls({
 }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3">
-      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1 backdrop-blur-sm">
+      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1">
         {speedOptions.map((value) => (
           <SpeedButton key={value} value={value} active={speed === value} onClick={() => setSpeed(value)} />
         ))}
@@ -300,7 +300,6 @@ const ResourceBar = memo(function ResourceBar({
             rate={derived.rates[resource.key]}
             icon={Icon}
             tint={resource.tint}
-            glow={resource.glow}
           />
         );
       })}
@@ -311,7 +310,6 @@ const ResourceBar = memo(function ResourceBar({
           rate={derived.fluxRate}
           icon={Hexagon}
           tint="rgba(216, 180, 255, 0.95)"
-          glow="rgba(168, 85, 247, 0.24)"
         />
       )}
       {derived.progression.tier >= 4 && (
@@ -321,7 +319,6 @@ const ResourceBar = memo(function ResourceBar({
           rate={0}
           icon={Diamond}
           tint="rgba(251, 191, 36, 0.95)"
-          glow="rgba(245, 158, 11, 0.24)"
         />
       )}
     </div>
@@ -760,7 +757,7 @@ export default function App() {
         </div>
 
         {updateAvailable && liveVersion && (
-          <Card className="mb-3 border-emerald-300/20 bg-emerald-300/10 px-4 py-3 shadow-[0_0_40px_rgba(16,185,129,0.12)]">
+          <Card className="mb-3 border-emerald-300/20 bg-emerald-300/10 px-4 py-3">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-[0.24em] text-emerald-100/60">
@@ -816,7 +813,7 @@ export default function App() {
         <div className="order-2 grid min-h-0 flex-1 grid-cols-1 gap-3 lg:order-4 lg:overflow-hidden lg:grid-cols-[1.45fr_0.85fr]">
           <Card className={`${PANEL_CLASS} relative flex min-w-0 flex-col overflow-hidden p-0 lg:h-full`}>
             <div className="flex shrink-0 items-center justify-center gap-2 px-4 pb-2 pt-4 md:justify-start">
-              <div className="relative flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-2 backdrop-blur-md md:hidden">
+              <div className="relative flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-2 md:hidden">
                 <Shield className="h-4 w-4 text-white/55" />
                 <Zap
                   className="absolute h-2 w-2 translate-y-px text-white/90"
@@ -824,7 +821,7 @@ export default function App() {
                   strokeWidth={0}
                 />
               </div>
-              <div className="hidden flex-1 items-center justify-between rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-xs uppercase tracking-[0.24em] text-white/55 backdrop-blur-md md:flex">
+              <div className="hidden flex-1 items-center justify-between rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-xs uppercase tracking-[0.24em] text-white/55 md:flex">
                 <span>active field // perimeter defense + purge wing</span>
                 <div className="relative ml-3 shrink-0">
                   <Shield className="h-4 w-4 text-white/55" />
@@ -887,7 +884,7 @@ export default function App() {
               <FieldSvg game={fieldGame} derived={derived} interactions={fieldInteractions} />
             </div>
 
-            <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5 bg-slate-950/80 backdrop-blur-sm">
+            <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5 bg-slate-950/90">
               <div className="border-b border-white/5">
                 <div className="flex flex-wrap gap-2 px-4 py-2 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none]">
                   {hasActiveEvents ? (

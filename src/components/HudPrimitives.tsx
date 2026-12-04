@@ -28,24 +28,16 @@ export function ResourcePill({
   rate,
   icon: Icon,
   tint,
-  glow,
 }: {
   label: string;
   value: number;
   rate: number;
   icon: ComponentType<{ className?: string; style?: CSSProperties }>;
   tint: string;
-  glow: string;
 }) {
   return (
-    <Card className="flex items-center gap-3 rounded-3xl border-white/10 bg-white/5 px-4 py-3 shadow-lg backdrop-blur-md">
-      <div
-        className="rounded-2xl p-2.5"
-        style={{
-          backgroundColor: "rgba(255, 255, 255, 0.08)",
-          boxShadow: `0 0 24px ${glow}`,
-        }}
-      >
+    <Card className="flex items-center gap-3 rounded-3xl border-white/10 bg-white/5 px-4 py-3">
+      <div className="rounded-2xl bg-white/[0.08] p-2.5">
         <Icon className="h-4 w-4" style={{ color: tint }} />
       </div>
       <div className="min-w-0 flex-1">

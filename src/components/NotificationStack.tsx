@@ -39,7 +39,6 @@ export type NotificationAction = { kind: "open-wiki"; entryId: string };
 type Tone = {
   border: string;
   bg: string;
-  glow: string;
   accent: string;
   badge: string;
   dot: string;
@@ -48,56 +47,49 @@ type Tone = {
 const TONE: Record<NotificationTone, Tone> = {
   common: {
     border: "border-white/20",
-    bg: "bg-slate-900/85",
-    glow: "shadow-[0_0_24px_-4px_rgba(255,255,255,0.18)]",
+    bg: "bg-slate-900/95",
     accent: "text-white/90",
     badge: "bg-white/10 text-white/55",
     dot: "bg-white/55",
   },
   uncommon: {
     border: "border-cyan-300/40",
-    bg: "bg-cyan-950/85",
-    glow: "shadow-[0_0_28px_-4px_rgba(34,211,238,0.4)]",
+    bg: "bg-cyan-950/95",
     accent: "text-cyan-100",
     badge: "bg-cyan-900/55 text-cyan-200",
     dot: "bg-cyan-300",
   },
   rare: {
     border: "border-violet-300/45",
-    bg: "bg-violet-950/85",
-    glow: "shadow-[0_0_32px_-4px_rgba(167,139,250,0.5)]",
+    bg: "bg-violet-950/95",
     accent: "text-violet-100",
     badge: "bg-violet-900/55 text-violet-200",
     dot: "bg-violet-300",
   },
   legendary: {
     border: "border-amber-300/60",
-    bg: "bg-amber-950/85",
-    glow: "shadow-[0_0_44px_-2px_rgba(251,191,36,0.7)]",
+    bg: "bg-amber-950/95",
     accent: "text-amber-100",
     badge: "bg-amber-900/65 text-amber-200",
     dot: "bg-amber-300",
   },
   combat: {
     border: "border-rose-300/40",
-    bg: "bg-rose-950/85",
-    glow: "shadow-[0_0_28px_-4px_rgba(251,113,133,0.45)]",
+    bg: "bg-rose-950/95",
     accent: "text-rose-100",
     badge: "bg-rose-900/55 text-rose-200",
     dot: "bg-rose-300",
   },
   void: {
     border: "border-fuchsia-300/45",
-    bg: "bg-fuchsia-950/85",
-    glow: "shadow-[0_0_28px_-4px_rgba(232,121,249,0.5)]",
+    bg: "bg-fuchsia-950/95",
     accent: "text-fuchsia-100",
     badge: "bg-fuchsia-900/55 text-fuchsia-200",
     dot: "bg-fuchsia-300",
   },
   info: {
     border: "border-sky-300/35",
-    bg: "bg-sky-950/85",
-    glow: "shadow-[0_0_24px_-4px_rgba(56,189,248,0.4)]",
+    bg: "bg-sky-950/95",
     accent: "text-sky-100",
     badge: "bg-sky-900/55 text-sky-200",
     dot: "bg-sky-300",
@@ -191,7 +183,7 @@ function NotificationFrame({
 }) {
   return (
     <div
-      className={`flex h-[5.5rem] w-full items-start gap-3 rounded-2xl border ${tone.border} ${tone.bg} ${tone.glow} px-3 py-2.5 backdrop-blur`}
+      className={`flex h-[5.5rem] w-full items-start gap-3 rounded-2xl border ${tone.border} ${tone.bg} px-3 py-2.5`}
       role="status"
       aria-live="polite"
       aria-label={ariaLabel}
