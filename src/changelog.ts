@@ -32,7 +32,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         title: "Smoother motion",
         items: [
           "Workers, raiders, scouts and sentinels used to move in 30 steps a second, whatever your screen could do. The field now redraws every frame and glides them between steps, so a 120 Hz display shows 120 Hz motion.",
-          "Admin mode (tap the version badge five times, or press space five times) now shows a small FPS and frame-time readout in the bottom-left corner.",
+          "Admin mode (tap the version badge five times, or press space five times) now shows a small FPS and frame-time readout in the top-left corner.",
         ],
       },
     ],

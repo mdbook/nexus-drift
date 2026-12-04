@@ -46,7 +46,7 @@ What the game does, grouped by area. For how to play, see the [Player Guide](../
 
 ## Controls & Persistence
 
-- The field redraws every display frame with unit positions smoothed between sim ticks, so motion follows the screen's refresh rate (60, 120 or higher) instead of stepping 30 times a second. Admin mode shows a live FPS and frame-time readout in the bottom-left corner
+- The field redraws every display frame with unit positions smoothed between sim ticks, so motion follows the screen's refresh rate (60, 120 or higher) instead of stepping 30 times a second. Admin mode shows a live FPS and frame-time readout in the top-left corner
 - Away progress: time with the tab hidden or closed pays out passive income when you come back (1 minute minimum, 8 hours maximum), with a short "while you were away" summary. Nothing can attack the colony while you are gone
 - Speed presets: `1x`, `2x`, `4x` stay in the top chrome on every breakpoint; hidden admin mode behind `Space` × 5 extends that same selector with `10x`, `20x`, and `100x`
 - The hidden admin console now includes live diagnostics, scenario/preset buttons, shell toggles, a dedicated event-trigger section, and a command terminal (`status`, `grant`, `upgrade`, `spawn`, `event`, `heal`, `clear`, `preset`, and more) for QA and balance setup; it can collapse into a tiny quick-send command panel when you need the field visible

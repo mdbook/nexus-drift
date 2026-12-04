@@ -112,7 +112,7 @@ The 4.3.0 **press-and-hold lead marker** follows the same budget: while `game.le
 
 The sim ticks every 33 ms, so a field that only redraws on a tick moves in 30 steps a second no matter how fast the display is. `useGameLoop(initial, speed, smoothField)` now also publishes `fieldGame` on every animation frame: `interpolateField(prevTick, currentTick, alpha)` from `src/lib/interpolateField.ts` blends the positions of agents, enemies, scouts, sentinels, the tourist and the lost drone, and passes everything else through as the current tick. `FieldSvg` draws `fieldGame`; every other consumer keeps reading `game`, which is always the real tick. A jump of more than 40 world units in one tick (respawn, blink) snaps. The blend is render-only and never reaches the sim, the save or the trace.
 
-`App.tsx` passes `smoothField = !lowFxMode`, so coarse-pointer desktop layouts keep the tick-rate field and their existing render budget. The admin-mode FPS readout (`FpsOverlay`, bottom-left while the admin panel is open) is the instrument for checking the result on a given machine.
+`App.tsx` passes `smoothField = !lowFxMode`, so coarse-pointer desktop layouts keep the tick-rate field and their existing render budget. The admin-mode FPS readout (`FpsOverlay`, top-left while the admin panel is open) is the instrument for checking the result on a given machine.
 
 ### `prefers-reduced-motion`
 
