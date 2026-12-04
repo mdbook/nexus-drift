@@ -40,7 +40,7 @@ Sample thresholds: L0 30, L1 46, L2 64, L5 127, L10 250, L21 600. The first leve
 
 ## Starting Economy
 
-Starting `gold` = 60, starting `ore` = 20 in `createInitialGameState`. Miner upgrade `baseCost` = 22, drill upgrade `baseCost` = 170. Growth factors (1.24, 1.27) are untouched, so by level 8+ the costs are within ~5% of historical curve — only the cheap early rungs are cheaper.
+Starting `gold` = 60, starting `ore` = 20 in `createInitialGameState`. Miner upgrade `baseCost` = 22. Drill upgrade base cost = 110 gold + 120 ore (4.8.0; was 170 gold; the ore share is `ORE_UPGRADE_COST.drill` and scales by the drill's growth like the gold share). Growth factors (1.24, 1.27) are untouched. `ECONOMY.rates.goldBase` = 0.45 (4.8.0; was 0.18), a flat add that mostly matters in the opening. See [balance-log.md](balance-log.md) for the 4.8.0 measurements.
 
 The first miner upgrade is affordable on tick 1 by design, so a fresh run has a clickable decision immediately.
 

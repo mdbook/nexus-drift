@@ -310,9 +310,12 @@ describe("advanceGame simulation invariants", () => {
     // resources only drop from minTier>=1 enemies), which froze miner/drill at
     // L2 and defined the Tier-0 economy deadlock. See balance.ts.
     expect(nextUpgradeCost(getUpgradeDef("miner"), 1)).toEqual({ gold: 27 });
-    expect(nextUpgradeCost(getUpgradeDef("miner"), 2)).toEqual({ gold: 114, ore: 150 });
-    expect(nextUpgradeCost(getUpgradeDef("drill"), 5)).toEqual({ gold: 1062, ore: 900 });
-    expect(nextUpgradeCost(getUpgradeDef("bot"), 5)).toEqual({ gold: 4908, ore: 900 });
+    // 4.8.0: the gold share of the surcharge dropped (80 → 40, 500 → 120) and
+    // the drill's own base cost is now part ore (110 G + 120 O at level 0).
+    expect(nextUpgradeCost(getUpgradeDef("miner"), 2)).toEqual({ gold: 74, ore: 150 });
+    expect(nextUpgradeCost(getUpgradeDef("drill"), 0)).toEqual({ gold: 110, ore: 120 });
+    expect(nextUpgradeCost(getUpgradeDef("drill"), 5)).toEqual({ gold: 483, ore: 1296 });
+    expect(nextUpgradeCost(getUpgradeDef("bot"), 5)).toEqual({ gold: 4528, ore: 900 });
   });
 
   it("never produces NaN resources over a long run", () => {

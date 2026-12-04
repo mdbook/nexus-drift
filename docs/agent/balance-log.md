@@ -300,3 +300,96 @@ UI-only `state.leadPoint`), never on the headless/replay tick, so this is a stri
 no-op there — no rng, no trace change. `trace.test.ts` and `runHeadless` stay
 byte-identical. Tests: removed the 4.4.0 energy-cost/refusal tests, added
 free-action + anti-flicker tests (see [operations.md](operations.md) for counts).
+
+---
+
+## 4.8.0: Faster opening (first 20 minutes)
+
+**Finding (play test on 4.5.1, then the harness):** 17 minutes into a fresh run
+the colony was still Tier 0 with no defenses, earning about 1 gold/s, while
+1.8K ore sat unused. Autobuy made 4 purchases in the first 5 minutes and then
+one every 4 to 5 minutes. The next miner level (L6, the second slot-unlock step)
+cost 564 gold + 900 ore, so the miner parked at L5 for over half an hour while
+the cheaper drill levels drained the gold.
+
+### Changes
+
+All in `balance.ts` unless noted. Chosen so the lift is front-loaded: a flat
+income add and cheaper early steps, no change to growth factors, tier
+thresholds, enemy tuning or autobuy logic.
+
+| constant                                        | before | after                 |
+| ----------------------------------------------- | ------ | --------------------- |
+| `ECONOMY.rates.goldBase`                        | 0.18   | 0.45                  |
+| `WORKER_SLOT_UNLOCK_RESOURCE_COSTS[3].gold`     | 80     | 40 (ore 150 kept)     |
+| `WORKER_SLOT_UNLOCK_RESOURCE_COSTS[6].gold`     | 500    | 120 (ore 900 kept)    |
+| `UPGRADES.drill.baseCost` (gold)                | 170    | 110                   |
+| `ORE_UPGRADE_COST.drill` (new; `data.ts` drill) | no ore | 120 ore, drill growth |
+
+- **goldBase** is a flat add (+0.27 gold/s before multipliers): +150% of the
+  base rate on tick 1, about +7% of the passive gold rate at miner 19 / drill 8.
+- **Slot-unlock gold** was the wall that parked the miner at L5. The ore share is
+  unchanged, so the step is still a real spend, in the resource that was idle.
+- **Drill ore share** gives ore a recurring sink (the 4.1 entry above flagged ore
+  as vestigial). Ore now runs short around minute 10 instead of never.
+
+Also fixed in `data.ts`: the miner / drill / bot `effectText` still said extra
+workers unlock at sector 22 / 42 and cost flux + cores. Real gates are sector
+10 / 22 (`WORKER_SLOTS_BY_LEVEL`) and gold + ore (4.1).
+
+### BEFORE / AFTER, first 40 minutes
+
+`npm run sim -- --seed N --ticks 72728 --every 9091 --state`, autobuy = all.
+Seeds 1, 7 and 3 gave the same upgrade counts and tier at every checkpoint
+(after the change seed 3 was one upgrade ahead at three checkpoints), so one column each.
+
+| minute | upgrades before | upgrades after | tier before | tier after | gold/s before | gold/s after |
+| ------ | --------------- | -------------- | ----------- | ---------- | ------------- | ------------ |
+| 5      | 4               | 5              | 0           | 0          | 0.75          | 1.1          |
+| 10     | 6               | 8              | 0           | 0          | 1.0           | 1.5          |
+| 15     | 7               | 12             | 0           | 0          | 1.0           | 2.0          |
+| 20     | 8               | 15             | 0           | 1          | 1.1           | 2.3          |
+| 30     | 10              | 20             | 0           | 1          | 1.25          | 2.4          |
+| 40     | 12              | 24             | 1           | 2          | 1.3           | 2.4          |
+
+Score at 15 min: 17.6 before, 26.5 after (Tier 1 is 28), so Tier 1 lands at
+about minute 16 instead of about minute 37. Unused ore at 15 min: ~1.7K before,
+~1.45K after, and it dips under 160 at minute 10. Miner level at 15 min: 5
+before, 10 after.
+
+### Late-game check, 133 minutes
+
+`--ticks 240000 --every 27273`, seeds 1 / 7 / 3.
+
+| metric                  | before (1 / 7 / 3) | after (1 / 7 / 3) |
+| ----------------------- | ------------------ | ----------------- |
+| tier @ 45 min           | 1 / 1 / 1          | 2 / 2 / 2         |
+| tier @ 75 min           | 2 / 2 / 2          | 4 / 4 / 4         |
+| first checkpoint Tier 5 | 120 min            | 90 min            |
+| upgrades @ 120 min      | 68 / 65 / 71       | 93 / 91 / 93      |
+| score @ 120 min         | 161 / 154 / 168    | 216 / 210 / 215   |
+| turrets @ 120 min       | 3 / 3 / 3          | 4 / 4 / 4         |
+| colony hp @ 120 min     | 100 / 71 / 100     | 96 / 100 / 92     |
+
+The whole curve moves about 30 minutes earlier, which is the dead Tier-0 stretch
+that was removed. Tier 2 to Tier 5 takes about 45 minutes both before and after,
+so the later tiers keep their pace. Colony hp stays between 75 and 100 from
+minute 30 on.
+
+### Stall check, 8.3 hours
+
+`--ticks 900000 --every 109092`, seeds 1 and 7. The 4.1 entry rejected a faster
+tier curve because one seed stalled from about minute 166, so this is the run
+that matters.
+
+| metric                 | seed 1            | seed 7            |
+| ---------------------- | ----------------- | ----------------- |
+| upgrades @ 2 / 4 / 8 h | 93 / 149 / 200    | 91 / 156 / 201    |
+| gold/s @ 2 / 4 / 8 h   | 3.7 / 4.0 / 41    | 3.3 / 3.9 / 38    |
+| colony hp, hourly      | 88 to 100         | 84 to 100         |
+| first prestige         | between 5 and 6 h | between 5 and 6 h |
+| prestige count @ 8 h   | 49                | 51                |
+
+No stall: upgrades climb at every hourly checkpoint and gold never pins at 0.
+First prestige stays in the same 5 to 6 hour window the 4.1 entry measured
+(about 333 and 350 min), so the earlier start does not pull the prestige loop in.

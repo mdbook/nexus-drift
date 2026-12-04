@@ -98,7 +98,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div data-tour="autobuy" className="mt-3 flex items-center justify-between gap-2">
+        <div data-tour="autobuy" className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Autobuy</span>
           <div className="flex items-center gap-2.5">
             {/* 4.0 — Idle Mode quick-toggle: one tap flips master to All (the old

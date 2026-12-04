@@ -16,6 +16,36 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.8.0",
+    badge: "Quick Start",
+    summary:
+      "The first twenty minutes move about twice as fast. Gold comes in quicker, ore finally has something to buy, and Tier 1 arrives in about a quarter of an hour instead of close to forty minutes.",
+    sections: [
+      {
+        title: "A faster opening",
+        items: [
+          "A new colony used to buy about seven upgrades in its first fifteen minutes and then crawl. It now buys about twelve, and keeps buying.",
+          "Base gold income is up from 0.18 to 0.45 per second. It is a flat amount, so it matters a lot at the start and very little once your miners are doing the work.",
+          "The two worker-slot steps on Auto Miner, Deep Drill and Ops Bot cost much less gold (40 instead of 80, and 120 instead of 500). The ore part of those steps is unchanged.",
+          "Tier 1 (raiders, corrupters and the Assault Scout) now shows up around minute 16 with Idle Mode on. Later tiers follow at about the same pace as before, just from that earlier start.",
+        ],
+      },
+      {
+        title: "Ore matters now",
+        items: [
+          "Deep Drill costs 110 gold and 120 ore at level 0, instead of 170 gold. Both parts grow with each level, so the pile of ore that used to sit unused through the first hour now pays for drills.",
+        ],
+      },
+      {
+        title: "Fixes",
+        items: [
+          "The Auto Miner, Deep Drill and Ops Bot descriptions said extra workers unlock at sector 22 and 42 and cost flux and cores. They unlock at sector 10 and 22 and cost gold and ore, and the text now says so.",
+          "On phones the All / None / Custom autobuy switch ran past the edge of its card. The row now wraps onto its own line.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.7.0",
     badge: "Tidy Up",
     summary:
