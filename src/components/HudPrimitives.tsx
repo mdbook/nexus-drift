@@ -36,8 +36,8 @@ export function ResourcePill({
   tint: string;
 }) {
   return (
-    <Card className="flex items-center gap-3 rounded-3xl border-white/10 bg-white/5 px-4 py-3">
-      <div className="rounded-2xl bg-white/[0.08] p-2.5">
+    <Card className="flex items-center gap-3 rounded-3xl border-white/10 bg-white/5 px-3 py-2">
+      <div className="rounded-2xl bg-white/[0.08] p-2">
         <Icon className="h-4 w-4" style={{ color: tint }} />
       </div>
       <div className="min-w-0 flex-1">
@@ -57,9 +57,9 @@ export function ResourcePill({
 
 export function StatTile({ label, value, tint }: { label: string; value: string | number; tint?: string }) {
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 px-4 py-3">
+    <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
       <div className="text-[10px] uppercase tracking-[0.22em] text-white/40">{label}</div>
-      <div className="mt-1 text-xl font-semibold" style={{ color: tint ?? "rgba(255,255,255,0.95)" }}>
+      <div className="mt-0.5 text-lg font-semibold" style={{ color: tint ?? "rgba(255,255,255,0.95)" }}>
         {value}
       </div>
     </div>
@@ -122,7 +122,7 @@ export function UpgradeTile({
   return (
     <div
       className={cn(
-        "rounded-3xl border px-3 py-3 transition-colors",
+        "rounded-3xl border px-3 py-2.5 transition-colors",
         purchasable ? "border-emerald-300/25 bg-emerald-300/[0.06]" : "border-white/10 bg-white/5"
       )}
     >
@@ -138,7 +138,7 @@ export function UpgradeTile({
             aria-label={`Toggle autobuy for ${def.label}`}
             title={autoOn ? "Autobuy on (when master is Custom)" : "Autobuy off"}
             className={cn(
-              "inline-flex min-h-[36px] items-center justify-center rounded-full border px-3 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors",
+              "inline-flex min-h-[36px] items-center justify-center rounded-full border px-3 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[28px]",
               autoOn
                 ? "border-emerald-300/30 bg-emerald-300/15 text-emerald-100"
                 : "border-white/10 bg-white/5 text-white/40 hover:text-white/70"
@@ -149,9 +149,9 @@ export function UpgradeTile({
           <div className="text-[10px] uppercase tracking-[0.22em] text-white/40">v{level}</div>
         </div>
       </div>
-      <div className="mt-3 text-sm font-medium text-white">{def.label}</div>
-      <div className="mt-1 text-[11px] leading-relaxed text-white/45">{def.effectText}</div>
-      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.18em]">
+      <div className="mt-2 text-sm font-medium text-white">{def.label}</div>
+      <div className="mt-0.5 text-[11px] leading-snug text-white/45">{def.effectText}</div>
+      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.18em]">
         <button
           type="button"
           onClick={onBuy}
@@ -161,7 +161,7 @@ export function UpgradeTile({
             purchasable ? `Buy ${def.label} for ${formatUpgradeCost(cost)}` : `${def.label}: ${buy.title}`
           }
           className={cn(
-            "inline-flex min-h-[40px] items-center justify-center rounded-full border px-4 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors",
+            "inline-flex min-h-[40px] items-center justify-center rounded-full border px-4 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[32px]",
             purchasable
               ? "border-emerald-300/30 bg-emerald-300/15 text-emerald-100 hover:bg-emerald-300/25"
               : cn("cursor-not-allowed border-white/10 bg-white/5", buy.tone)

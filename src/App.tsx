@@ -937,7 +937,7 @@ export default function App() {
             </div>
             {pickedWorker && (
               <div
-                className="absolute left-1/2 top-16 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100"
+                className="absolute left-1/2 top-24 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100"
                 role="status"
               >
                 <span>

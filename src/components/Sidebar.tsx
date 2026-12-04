@@ -58,21 +58,17 @@ export const Sidebar = memo(function Sidebar({
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Economy</div>
-            <div className="mt-1 text-lg font-semibold text-white">Autonomous throughput</div>
+            <div className="mt-0.5 text-base font-semibold text-white">Autonomous throughput</div>
           </div>
           <div className="rounded-2xl bg-white/10 p-2">
             <TrendingUp className="h-4 w-4 text-white/80" />
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <StatTile label="Income" value={`${fmt(derived.totalIncome)}/s`} tint="rgba(130,255,210,0.95)" />
           <StatTile
-            label="Total Income"
-            value={`${fmt(derived.totalIncome)}/s`}
-            tint="rgba(130,255,210,0.95)"
-          />
-          <StatTile
-            label="Colony Health"
+            label="Health"
             value={`${Math.round(derived.colonyHealth)}%`}
             tint={derived.colonyHealth < 72 ? "rgba(255,170,170,0.95)" : "rgba(180,230,255,0.95)"}
           />
@@ -95,7 +91,7 @@ export const Sidebar = memo(function Sidebar({
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Automation</div>
-            <div className="mt-1 text-lg font-semibold text-white">Colony brain upgrade queue</div>
+            <div className="mt-0.5 text-base font-semibold text-white">Colony brain upgrade queue</div>
           </div>
           <div className="rounded-2xl bg-white/10 p-2">
             <Bot className="h-4 w-4 text-white/80" />
@@ -182,7 +178,7 @@ export const Sidebar = memo(function Sidebar({
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Threat / Activity</div>
-            <div className="mt-1 text-lg font-semibold text-white">Perimeter pressure and logs</div>
+            <div className="mt-0.5 text-base font-semibold text-white">Perimeter pressure and logs</div>
           </div>
           <div className="rounded-2xl bg-white/10 p-2">
             <AlertTriangle className="h-4 w-4 text-white/80" />

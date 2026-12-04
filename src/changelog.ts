@@ -46,6 +46,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           "Decorative glow and glass blur are gone from the resource pills, notifications and field chrome. Glow that tells you something stays: nodes, enemies, owned upgrades and the lit Idle Mode button.",
           "Purple is now only used where it means something (corruption, rare unlocks and their events). The progress bars, background haze and text selection are blue.",
+          "Tighter spacing in the sidebar: the Economy numbers sit on one row and the upgrade tiles are shorter, so more upgrades fit on screen without scrolling.",
           "The Economy panel no longer repeats the four resource rates already shown in the resource row.",
         ],
       },
