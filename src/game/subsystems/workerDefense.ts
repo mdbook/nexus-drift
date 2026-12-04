@@ -1,8 +1,9 @@
-import { HAULING, WORKER_DEFENSE } from "@/game/balance";
+import { COMBAT, HAULING, WORKER_DEFENSE } from "@/game/balance";
 import type { Agent, GameState } from "@/game/types";
 
 const TAR = WORKER_DEFENSE.tar;
 const DODGE = WORKER_DEFENSE.dodge;
+const PACK_SHIELD = WORKER_DEFENSE.packShield;
 
 /** Enemy speed multiplier inside a patch dropped at this Tar Sprayer level. */
 export function tarSlowAtLevel(level: number): number {
@@ -68,4 +69,45 @@ export function tryDodge(state: GameState, agent: Agent): boolean {
   agent.dodgeTicks = dodgeWindowAtLevel(level);
   agent.dodgeCooldown = Math.round(dodgeCooldownAtLevel(level) * (loaded ? DODGE.loadedCooldownScale : 1));
   return true;
+}
+
+/** Hits the bubble soaks per trip at this Pack Shield level. */
+export function shieldChargesAtLevel(level: number): number {
+  return Math.max(0, Math.min(level, PACK_SHIELD.maxLevel)) * PACK_SHIELD.chargesPerLevel;
+}
+
+/** Refill the bubble: called when a worker unloads at its pad or redeploys. */
+export function rechargeShield(state: GameState, agent: Agent) {
+  agent.shieldCharges = shieldChargesAtLevel(state.upgrades.packShield);
+}
+
+/** Called when a hit is about to land (after the dodge check). True means the bubble soaked it and popped. */
+export function trySoakHit(state: GameState, agent: Agent): boolean {
+  if (agent.shieldCharges <= 0) return false;
+  agent.shieldCharges -= 1;
+  agent.shieldHitTicks = PACK_SHIELD.hitTicks;
+  // The shove below can put the enemy outside the range that starts a flee; the worker runs anyway.
+  agent.evadeTicks = Math.max(agent.evadeTicks, PACK_SHIELD.hitTicks);
+  // The pop shoves everything that was in reach out to arm's length. Without the shove a touching
+  // enemy keeps the worker slower than itself, so soaking the hit only delayed the next one.
+  for (const enemy of state.enemies) {
+    if (enemy.hp <= 0 || enemy.role === "corruptor") continue;
+    const dx = enemy.x - agent.x;
+    const dy = enemy.y - agent.y;
+    const d = Math.hypot(dx, dy);
+    if (d >= COMBAT.detectionRadius) continue;
+    const ux = d > 0.001 ? dx / d : 1;
+    const uy = d > 0.001 ? dy / d : 0;
+    enemy.x = agent.x + ux * PACK_SHIELD.knockback;
+    enemy.y = agent.y + uy * PACK_SHIELD.knockback;
+  }
+  return true;
+}
+
+/**
+ * The one question the damage paths ask: does this hit miss the worker?
+ * Dodge first (it costs nothing but its cooldown), then the bubble.
+ */
+export function avoidsHit(state: GameState, agent: Agent): boolean {
+  return tryDodge(state, agent) || trySoakHit(state, agent);
 }

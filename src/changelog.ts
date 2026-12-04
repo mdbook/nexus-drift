@@ -16,6 +16,35 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.14.0",
+    badge: "Bubble Wrap",
+    summary: "Workers carry a bubble that takes a hit for them and shoves the attackers back.",
+    sections: [
+      {
+        title: "Pack Shield",
+        items: [
+          "New upgrade, open from threat tier 1. Each worker carries a bubble that soaks one whole hit per level, up to 6.",
+          "When the bubble takes a hit it pops: everything that was on the worker is shoved back and the worker runs. A thin blue ring shows while the bubble is up, and a brighter ring bursts outward on a pop.",
+          "The bubble refills when the worker unloads at its pad, and when a knocked out worker redeploys. A level bought while a worker is out in the field kicks in on its next trip.",
+          "A ready dodge is used before the bubble, so the two upgrades stack.",
+          "It costs ore and flux. Flux had little to spend on until now.",
+        ],
+      },
+      {
+        title: "Workers",
+        items: [
+          "A worker that is mid-dodge or whose bubble just popped is no longer slowed by the enemies crowding it. Before, an enemy touching a worker kept it slower than the enemy, so dodging a hit rarely got it clear.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "In test runs about 1 in 9 fewer workers are knocked out in the first 40 minutes, and about 1 in 5 fewer once the shield is owned. The pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.13.0",
     badge: "Light on Their Feet",
     summary: "Workers can now slip out of an attack.",

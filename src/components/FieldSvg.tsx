@@ -2741,6 +2741,37 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                   pointerEvents="none"
                 />
               )}
+              {/* 4.14 - Pack Shield: a faint ring while the bubble has a charge. */}
+              {agent.shieldCharges > 0 && !isRebooting && (
+                <circle
+                  cx={agent.x}
+                  cy={agent.y}
+                  r="17"
+                  fill="none"
+                  stroke="rgb(125,211,252)"
+                  strokeWidth="1"
+                  opacity="0.4"
+                  pointerEvents="none"
+                />
+              )}
+              {/* The pop: a brighter ring that runs out toward where the attackers were shoved, fading as it goes. */}
+              {agent.shieldHitTicks > 0 && !isRebooting && (
+                <circle
+                  cx={agent.x}
+                  cy={agent.y}
+                  r={
+                    17 +
+                    (1 - agent.shieldHitTicks / WORKER_DEFENSE.packShield.hitTicks) *
+                      (WORKER_DEFENSE.packShield.knockback - 17) *
+                      0.6
+                  }
+                  fill="none"
+                  stroke="rgb(125,211,252)"
+                  strokeWidth="2"
+                  opacity={0.15 + (agent.shieldHitTicks / WORKER_DEFENSE.packShield.hitTicks) * 0.8}
+                  pointerEvents="none"
+                />
+              )}
               {/* 4.11 — pack fill: a small bar under the worker in the colour of what it mostly carries. */}
               {agent.cargoLoad > 0 &&
                 !isRebooting &&
