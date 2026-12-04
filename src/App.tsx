@@ -228,7 +228,7 @@ function HeaderControls({
   onTour: () => void;
 }) {
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-3 phone:order-3 phone:mt-0">
+    <div className="mt-2 flex flex-wrap items-center gap-3 phone:order-3 phone:mt-0 phone:gap-2">
       <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1 phone:px-1 phone:py-0.5">
         {speedOptions.map((value) => (
           <SpeedButton key={value} value={value} active={speed === value} onClick={() => setSpeed(value)} />
@@ -920,7 +920,7 @@ export default function App() {
               href={SOURCE_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-medium tracking-[0.24em] text-white/55 transition hover:border-white/20 hover:bg-white/10 hover:text-white/85 phone:order-4 phone:ml-auto"
+              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-medium tracking-[0.24em] text-white/55 transition hover:border-white/20 hover:bg-white/10 hover:text-white/85 phone:order-4 phone:ml-auto phone:px-2 phone:tracking-[0.16em]"
               aria-label="Open Nexus Drift source on GitLab"
             >
               <span>Source</span>
@@ -940,7 +940,8 @@ export default function App() {
                 aria-expanded={wikiOpen}
               >
                 <BookOpen className="h-3 w-3" />
-                <span>archive</span>
+                {/* The narrowest phones keep the book icon only, so the header stays on two rows. */}
+                <span className="[@media(max-width:379px)]:hidden">archive</span>
               </button>
               <span className="text-sm font-medium tracking-widest text-white/60 uppercase md:text-base phone:hidden">
                 purge wing online
@@ -1067,7 +1068,10 @@ export default function App() {
 
             {!landscapePhone && <AchievementRibbon ids={unlockedAchievementIds} onOpen={openAchievements} />}
 
-            <div className={`min-h-0 flex-1 overflow-hidden ${fieldFooterInsetClass}`}>
+            {/* Upright phones: the field sits on the bottom of its space, the spare height reads as sky. */}
+            <div
+              className={`min-h-0 flex-1 overflow-hidden phone:flex phone:flex-col phone:justify-end land:block ${fieldFooterInsetClass}`}
+            >
               <FieldSvg
                 fieldStore={fieldStore}
                 derived={derived}

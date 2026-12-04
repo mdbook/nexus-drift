@@ -69,7 +69,7 @@ function Indicator({ label, value, tone, icon: Icon, detail, pulse = false }: In
         {...triggerProps}
       >
         <Icon className={cn("h-3 w-3 md:h-3.5 md:w-3.5", style.text)} />
-        <span className="hidden text-[10px] uppercase tracking-[0.2em] text-white/45 md:inline">{label}</span>
+        <span className="hidden text-[10px] uppercase tracking-[0.2em] text-white/45 md:inline land:hidden">{label}</span>
         <span className={cn("font-semibold tabular-nums", style.text)}>{value}</span>
         <span
           aria-hidden

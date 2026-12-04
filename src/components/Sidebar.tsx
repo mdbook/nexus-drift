@@ -88,7 +88,7 @@ export const Sidebar = memo(function Sidebar({
       </Card>
 
       <Card data-tour="upgrades" className={cn(PANEL_CLASS, "shrink-0 p-3", onTabs(mobileTab, "upgrades"))}>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between land:hidden">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Automation</div>
             <div className="mt-0.5 text-base font-semibold text-white">Colony brain upgrade queue</div>
@@ -98,9 +98,9 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div data-tour="autobuy" className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div data-tour="autobuy" className="mt-2 flex flex-wrap items-center justify-between gap-2 land:mt-0 land:gap-1.5">
           <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Autobuy</span>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 land:contents">
             {/* 4.0 — Idle Mode quick-toggle: one tap flips master to All (the old
                 hands-off idle sim); tapping again while on returns to manual.
                 4.1.0 — when active it reads as a LIT status indicator (glowing
@@ -146,7 +146,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 phone:grid-cols-3 phone:gap-1.5">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 phone:grid-cols-3 phone:gap-1.5 land:hidden">
           <StatTile label="Active Turrets" value={derived.activeTurrets} tint="rgba(255,255,255,0.95)" />
           <StatTile label="Active Scouts" value={derived.activeScouts} tint="rgba(220,180,255,0.95)" />
           <StatTile label="Sentinels" value={derived.activeSentinels} tint="rgba(251,191,36,0.95)" />
