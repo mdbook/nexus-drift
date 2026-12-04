@@ -41,6 +41,7 @@ export function interpolateField(prev: GameState, next: GameState, alpha: number
       prev.touristWorker && next.touristWorker
         ? lerpPoint(prev.touristWorker, next.touristWorker, t)
         : next.touristWorker,
-    lostDrone: prev.lostDrone && next.lostDrone ? lerpPoint(prev.lostDrone, next.lostDrone, t) : next.lostDrone,
+    lostDrone:
+      prev.lostDrone && next.lostDrone ? lerpPoint(prev.lostDrone, next.lostDrone, t) : next.lostDrone,
   };
 }

@@ -319,7 +319,9 @@ function AwayBody({ notification, onDismiss }: { notification: AwayNotification;
           <span className={`h-1 w-1 rounded-full ${tone.dot}`} />
           While you were away
         </div>
-        <div className={`mt-0.5 truncate text-sm font-semibold ${tone.accent}`}>{duration} of passive income</div>
+        <div className={`mt-0.5 truncate text-sm font-semibold ${tone.accent}`}>
+          {duration} of passive income
+        </div>
         <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/55">
           {gains || "The colony held steady."}
         </div>
