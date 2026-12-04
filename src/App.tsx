@@ -274,9 +274,12 @@ const SectorStatusCard = memo(function SectorStatusCard({
       <div className="hidden lg:flex lg:items-center lg:justify-between lg:gap-4">
         <div className="flex items-baseline gap-2">
           <span className="text-2xl font-semibold text-white">x{game.combo.toFixed(1)}</span>
-          <span className="text-xs uppercase tracking-[0.2em] text-white/40">combo · lv {game.level}</span>
+          {/* Small laptops (lg up to xl): shorter, so the card clears the version, beta and source pills. */}
+          <span className="text-xs uppercase tracking-[0.2em] text-white/40">
+            <span className="hidden xl:inline">combo · </span>lv {game.level}
+          </span>
         </div>
-        <Progress value={xpPct} className="h-1.5 w-24 bg-white/10" />
+        <Progress value={xpPct} className="hidden h-1.5 w-24 bg-white/10 xl:block" />
         <div className="flex gap-2">
           <StatusBadge tone={derived.hostilePressure ? "danger" : "calm"}>
             {derived.hostilePressure ? "Perimeter Hot" : "Stable"}

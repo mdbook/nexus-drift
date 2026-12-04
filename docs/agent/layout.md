@@ -1,19 +1,32 @@
 # Layout & HUD
 
-**Source files:** `src/App.tsx`, `src/components/FieldSvg.tsx`, `src/components/FieldPopover.tsx`, `src/components/Sidebar.tsx`, `src/components/idleModeButton.ts`, `src/components/V4OnboardingCard.tsx`, `src/components/FieldStatsStrip.tsx`, `src/components/EventChip.tsx`, `src/components/UpgradeIndicatorRail.tsx`, `src/hooks/useLowFxMode.ts`, `src/hooks/useCoarsePointer.ts`, `src/hooks/useTooltip.ts`
-**Tests:** none (visual)
+**Source files:** `src/App.tsx`, `src/components/FieldSvg.tsx`, `src/components/FieldPopover.tsx`, `src/components/Sidebar.tsx`, `src/components/idleModeButton.ts`, `src/components/V4OnboardingCard.tsx`, `src/components/FieldStatsStrip.tsx`, `src/components/EventChip.tsx`, `src/components/UpgradeIndicatorRail.tsx`, `src/components/MobileTabs.tsx`, `src/lib/mobileTabs.ts`, `src/lib/landscapeQuery.ts`, `src/hooks/useLandscapePhone.ts`, `tailwind.config.ts`, `src/hooks/useLowFxMode.ts`, `src/hooks/useCoarsePointer.ts`, `src/hooks/useTooltip.ts`
+**Tests:** `src/lib/mobileTabs.test.ts`, `src/lib/tourPlacement.test.ts` (the rest is visual)
 **Key invariants:** `lg` breakpoint, not `xl`; grid/flex children carry `min-w-0`; HUD lives in the field card footer on mobile; fixed-position tooltips with viewport ref.
 
 ## Responsive Layout
 
 The UI uses Tailwind with a responsive flex layout.
 
-- **Mobile / small tablet (< 1024 px)**: title + top chrome → field card (full width) → resource pills → sidebar stacked below.
+- **Phone (`phone:`, under 768 px wide, or held sideways)**: one screen, no page scroll, tabs instead of a stack. See "Phone Layout" below.
+- **Tablet held upright (768 to 1023 px)**: title + top chrome → field card (full width) → resource pills → sidebar stacked below.
 - **Desktop / large tablet (`lg`, ≥ 1024 px)**: field + sidebar side by side; sector status card collapses to a compact single-row bar positioned `absolute` top-right; speed presets and New Game button integrate into the title row. New Game is a two-click confirm: the first click arms it ("Wipe save? Click again", rose text) for 4 seconds, the second wipes.
 
 The `lg` threshold was chosen so 11-inch iPads in landscape (1194 px CSS) get the full desktop layout. **All structural layout classes use `lg:` prefixes** — `xl` (1280 px) is available for fine-tuning within the desktop layout (wider max-width, larger typography) but must not unlock layout features that should appear on iPad.
 
 Max content width is 1920 px with wider gutters at `xl`.
+
+## Phone Layout (4.9.0)
+
+Phones get a fixed `100dvh` shell with four tabs (`MobileTabBar`): Field, Upgrades, Colony, Log. The open tab is `mobileTab` state in `App`; it changes nothing above the phone widths.
+
+- **Two Tailwind screens, both raw media queries** (`tailwind.config.ts`, queries in `src/lib/landscapeQuery.ts`): `phone:` is every phone layout (under 768 px wide, or a phone held sideways), `land:` is the sideways one (landscape, at most 540 px tall, under 1024 px wide). As `screens` entries they sort after `sm:` to `2xl:`, so they win at the same width and `land:` wins over `phone:`. Do not turn them into plugin variants: those sort before `md:` and lose. The cost is that Tailwind generates no `max-*:` variants in this project.
+- **A panel opts in to its tabs with `onTabs(mobileTab, ...tabs)`**, which returns `phone:hidden` when the open tab is not one of them. Panels stay mounted; nothing is rendered twice.
+- **Upright**: compact two-row header (the eyebrow row dissolves into it with `phone:contents`), resource pills on top on every tab, a one-row sector status bar, then the open tab, then the tab bar. On the Field tab the SVG keeps the world's shape and sits at the bottom of its space (`phone:justify-end` on its wrapper), so spare height reads as sky.
+- **Sideways (`land:`)**: field on the left, a side panel in the middle, the tab bar as a column on the right. The Field tab is called Status there and the side panel shows the sector status card (`inPanel`), the achievement ribbon and the field HUD (events, stats strip, upgrade rail), which leave the field footer. `useLandscapePhone` exists only for those pieces that move in the DOM; plain styling uses `land:`.
+- **Safe areas**: `index.html` sets `viewport-fit=cover`; the shell pads with `env(safe-area-inset-*)` on the bottom and, sideways, on both sides.
+- **Tour**: `TOUR_TAB` in `App` maps a tour target to its tab, and `Tour` calls `onTarget` so each step opens the tab that holds its element.
+- Check new HUD work at 390x844, 360x640 and 844x390. Tablets held upright keep the stacked page on purpose.
 
 ## Grid And Flex Children Must Have `min-w-0`
 
@@ -27,7 +40,7 @@ If you add a new column to the main grid or put a new scrollable strip inside th
 
 The field card (left column of the `lg` grid) must have `lg:h-full overflow-hidden`. Without `lg:h-full` the card can grow taller than its grid cell, pushing its `absolute bottom-0` footer off-screen where it is clipped by the grid's `overflow-hidden`. Without `overflow-hidden` on the card itself, content inside can visually escape its bounds. The sidebar already carries `lg:h-full`; keep both columns in sync.
 
-`FieldSvg` uses `aspect-[1000/620] w-full lg:aspect-auto lg:h-full`. Below `lg` the SVG takes the world's own shape, so the stacked layout has no empty bands above or below the field. On `lg` it fills its grid cell and has no minimum height, so it can shrink on short desktop viewports. Do not add a `min-h` floor on `lg`: a fixed-height SVG inside a shorter `lg:h-full overflow-hidden` card clips the bottom of the viewBox, where the city skyline renders.
+`FieldSvg` uses `aspect-[1000/620] w-full lg:aspect-auto lg:h-full` (plus `land:aspect-auto land:h-full` for a phone held sideways). Below `lg` the SVG takes the world's own shape, so the stacked layout has no empty bands above or below the field. On `lg` it fills its grid cell and has no minimum height, so it can shrink on short desktop viewports. Do not add a `min-h` floor on `lg`: a fixed-height SVG inside a shorter `lg:h-full overflow-hidden` card clips the bottom of the viewBox, where the city skyline renders.
 
 **The field has no sky of its own (4.8.6).** The SVG paints no background rect; the field card is the sky, and `App` sets the card's `backgroundColor` from `dayFactor(runtimeMs)` (night is the plain panel tone, noon slightly lighter). The ground path runs past the world box on both sides and fades out below it, and the horizon line fades at both ends, so a letterboxed field shows no edge. Keep full-world backdrop rects out of the SVG: any opaque or tinted `WORLD_W` x `WORLD_H` rect brings the hard box back.
 

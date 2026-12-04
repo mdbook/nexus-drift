@@ -16,6 +16,37 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.9.0",
+    badge: "Pocket Colony",
+    summary: "The phone gets its own layout: tabs instead of one long scroll, and a proper sideways mode.",
+    sections: [
+      {
+        title: "Phone",
+        items: [
+          "No more long page. Four tabs sit along the bottom: Field, Upgrades, Colony and Log. Each one fits the screen and scrolls on its own.",
+          "The header is two short rows, and the resource pills stay on top on every tab.",
+          "The Upgrades tab shows a count of what you can afford right now.",
+          "The field sits at the bottom of its space, so the spare height reads as sky.",
+          "Toasts land above the tab bar. The tour switches tabs on its own to show each step.",
+        ],
+      },
+      {
+        title: "Sideways",
+        items: [
+          "Turn the phone and the field takes the left side with a panel beside it. The tabs move to the right edge, and Field becomes Status: combo, events and the live counts.",
+          "The layout keeps clear of the notch and the home bar.",
+          "The tour card sits beside the field instead of on top of it.",
+        ],
+      },
+      {
+        title: "Fixes",
+        items: [
+          "On a small laptop window the status card in the top right no longer covers the version, beta and source pills.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.8.6",
     badge: "Open Field",
     summary: "The field stops being a dark box inside its panel, and the screen gets a little denser.",
