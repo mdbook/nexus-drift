@@ -11,6 +11,8 @@ import {
   Gem,
   Hammer,
   Hexagon,
+  Maximize2,
+  Minimize2,
   Pickaxe,
   Radar,
   Rocket,
@@ -35,6 +37,7 @@ import { onTabs, type MobileTab } from "@/lib/mobileTabs";
 import { useLandscapePhone } from "@/hooks/useLandscapePhone";
 import { UpgradeIndicatorRail } from "@/components/UpgradeIndicatorRail";
 import { AchievementsModal } from "@/components/AchievementsModal";
+import { useFieldFullscreen } from "@/hooks/useFieldFullscreen";
 import { NotificationStack, type NotificationAction } from "@/components/NotificationStack";
 import { Tour } from "@/components/Tour";
 import { dismissNotification } from "@/game/notifications";
@@ -499,10 +502,13 @@ export default function App() {
   // Phones split the page into tabs; a phone held sideways also moves the field's readouts into the side panel.
   const [mobileTab, setMobileTab] = useState<MobileTab>("field");
   const landscapePhone = useLandscapePhone();
+  const fieldFull = useFieldFullscreen();
+  const exitFieldFull = fieldFull.exit;
   const openTour = useCallback(() => {
+    exitFieldFull();
     setMobileTab("field");
     setTourOpen(true);
-  }, []);
+  }, [exitFieldFull]);
   const onTourTarget = useCallback((target: string) => {
     const tab = TOUR_TAB[target];
     if (tab) setMobileTab(tab);
@@ -552,7 +558,8 @@ export default function App() {
   const hasActiveEvents = derived.activeEvents.length > 0;
   const unlockedAchievementIds = (Object.keys(game.achievements) as AchievementId[]).reverse();
   // Sideways on a phone the footer readouts live in the side panel, so the field keeps its full height.
-  const fieldFooterInsetClass = landscapePhone ? "" : "mb-[124px] short:mb-[84px] lg:mb-[83px]";
+  const fieldFooterInsetClass =
+    landscapePhone || fieldFull.full ? "" : "mb-[124px] short:mb-[84px] lg:mb-[83px]";
   const readyUpgrades = useMemo(
     () =>
       visibleUpgradeDefs(uiGame, uiDerived).filter(
@@ -902,7 +909,13 @@ export default function App() {
       <Background />
       <EventBackdrop activeEventKey={activeEventBackdropKey} />
 
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1600px] flex-col p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4 md:pb-[max(1rem,env(safe-area-inset-bottom))] lg:h-[100dvh] lg:max-w-[1920px] lg:px-4 lg:pb-[max(1rem,env(safe-area-inset-bottom))] phone:h-[100dvh] phone:p-2 phone:pb-[max(0.5rem,env(safe-area-inset-bottom))] land:pl-[max(0.5rem,env(safe-area-inset-left))] land:pr-[max(0.5rem,env(safe-area-inset-right))]">
+      {/* Full screen field: the shell goes invisible and the field card alone opts back in. */}
+      <div
+        className={cn(
+          "relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1600px] flex-col p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4 md:pb-[max(1rem,env(safe-area-inset-bottom))] lg:h-[100dvh] lg:max-w-[1920px] lg:px-4 lg:pb-[max(1rem,env(safe-area-inset-bottom))] phone:h-[100dvh] phone:p-2 phone:pb-[max(0.5rem,env(safe-area-inset-bottom))] land:pl-[max(0.5rem,env(safe-area-inset-left))] land:pr-[max(0.5rem,env(safe-area-inset-right))]",
+          fieldFull.full && "invisible"
+        )}
+      >
         {/* header chrome — sector card is a separate flex item below on mobile, absolute top-right on lg */}
         {/* Phones: wordmark, version and controls share one or two tight rows (the eyebrow row dissolves into them). */}
         <div className="mb-2 phone:mb-1.5 phone:flex phone:flex-wrap phone:items-center phone:gap-x-2 phone:gap-y-1">
@@ -1054,11 +1067,18 @@ export default function App() {
             className={cn(
               PANEL_CLASS,
               "relative flex min-w-0 flex-col overflow-hidden p-0 lg:h-full land:flex",
-              onTabs(mobileTab, "field")
+              onTabs(mobileTab, "field"),
+              // Full screen: the card becomes the whole window and is the one visible piece of the shell.
+              fieldFull.full && "visible !fixed inset-0 z-30 !rounded-none !border-0"
             )}
             style={{ backgroundColor: fieldPanelTone }}
           >
-            <div className="flex shrink-0 items-center justify-center gap-2 px-3 pb-2 pt-3 md:justify-start phone:pb-1.5 phone:pt-2 land:hidden">
+            <div
+              className={cn(
+                "flex shrink-0 items-center justify-center gap-2 px-3 pb-2 pt-3 md:justify-start phone:pb-1.5 phone:pt-2 land:hidden",
+                fieldFull.full && "!hidden"
+              )}
+            >
               <div className="relative flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-2 md:hidden">
                 <Shield className="h-4 w-4 text-white/55" />
                 <Zap
@@ -1096,7 +1116,7 @@ export default function App() {
               )}
             </div>
 
-            {!landscapePhone && (
+            {!landscapePhone && !fieldFull.full && (
               <AchievementRibbon
                 ids={unlockedAchievementIds}
                 onOpen={openAchievements}
@@ -1106,18 +1126,41 @@ export default function App() {
 
             {/* Upright phones: the field sits on the bottom of its space, the spare height reads as sky. */}
             <div
-              className={`min-h-0 flex-1 overflow-hidden phone:flex phone:flex-col phone:justify-end land:block ${fieldFooterInsetClass}`}
+              className={cn(
+                "relative min-h-0 flex-1 overflow-hidden phone:flex phone:flex-col phone:justify-end land:block",
+                fieldFull.full && "flex flex-col justify-end",
+                fieldFooterInsetClass
+              )}
             >
+              {/* The world is wide: upright, full screen can only add sky, so say how to fill it. */}
+              {fieldFull.full && (
+                <p className="pointer-events-none absolute inset-x-0 top-1/4 hidden text-center text-xs uppercase tracking-[0.24em] text-white/35 portrait:block">
+                  Turn the screen sideways to fill it
+                </p>
+              )}
               <FieldSvg
                 fieldStore={fieldStore}
                 derived={derived}
                 interactions={fieldInteractions}
                 pickedWorkerId={pickedWorker ? pickedWorker.id : null}
               />
+              <button
+                type="button"
+                onClick={fieldFull.full ? fieldFull.exit : fieldFull.enter}
+                aria-pressed={fieldFull.full}
+                aria-label={fieldFull.full ? "Leave full screen" : "Full screen field"}
+                title={fieldFull.full ? "Leave full screen (Esc)" : "Full screen"}
+                className="absolute right-[max(0.5rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-20 flex h-9 w-9 items-center justify-center rounded-2xl border border-white/10 bg-black/30 text-white/55 transition hover:bg-black/50 hover:text-white"
+              >
+                {fieldFull.full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </button>
             </div>
             {pickedWorker && (
               <div
-                className="absolute left-1/2 top-24 z-20 flex -translate-x-1/2 land:top-3 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100"
+                className={cn(
+                  "absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100",
+                  fieldFull.full ? "top-3" : "top-24 land:top-3"
+                )}
                 role="status"
               >
                 <span>
@@ -1133,7 +1176,7 @@ export default function App() {
               </div>
             )}
 
-            {!landscapePhone && (
+            {!landscapePhone && !fieldFull.full && (
               <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5">
                 {fieldHud}
               </div>

@@ -30,6 +30,16 @@ Phones get a fixed `100dvh` shell with four tabs (`MobileTabBar`): Field, Upgrad
 - **Tour**: `TOUR_TAB` in `App` maps a tour target to its tab, and `Tour` calls `onTarget` so each step opens the tab that holds its element.
 - Check new HUD work at 390x844, 390x664 (browser toolbars showing), 360x640 and 844x390. Tablets held upright keep the stacked page on purpose.
 
+## Full Screen Field (4.10.0)
+
+The button in the field's top right corner toggles `useFieldFullscreen` (`src/hooks/useFieldFullscreen.ts`). It works on every layout.
+
+- **The layout does the filling**: the shell goes `invisible` and the field card alone opts back in with `visible !fixed inset-0`. The card's header row, the achievement ribbon and the footer HUD are not shown, and the footer inset is dropped. Nothing is unmounted, so leaving the mode restores the page as it was.
+- **Browser full screen is an extra**: `requestFullscreen` is called where it exists (not iPhone Safari). Leaving browser full screen (Esc, a system gesture) leaves the mode via `fullscreenchange`; Esc also works without it.
+- Overlays that render outside the shell (toasts, worker popover, tooltips, tour, dialogs) stay on top. Starting the tour leaves the mode first.
+- Upright screens only gain sky, so a `portrait:` hint asks the player to turn the screen.
+- Anything new inside the shell that must show in full screen has to live inside the field card.
+
 ## Grid And Flex Children Must Have `min-w-0`
 
 Grid and flex children default to `min-width: auto`, which means "as wide as intrinsic content". When a child contains horizontally-scrollable strips (`overflow-x-auto`), long unbreakable strings, or any element with a large intrinsic width, the parent grid/flex container is forced wider than its fractional allocation (`1.45fr`, `0.85fr`, etc.) and the sidebar gets pushed off-screen.
