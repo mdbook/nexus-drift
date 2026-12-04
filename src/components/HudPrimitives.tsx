@@ -169,7 +169,7 @@ export function UpgradeTile({
         >
           {buy.label}
         </button>
-        <span className="text-right text-white/55">{formatUpgradeCost(cost)}</span>
+        {reason !== "maxed" && <span className="text-right text-white/55">{formatUpgradeCost(cost)}</span>}
       </div>
     </div>
   );

@@ -38,7 +38,7 @@ export function V4OnboardingCard({ onDismiss, onTour }: { onDismiss: () => void;
               The colony is yours to run. Buy upgrades yourself from the sidebar, order a worker to a node by
               clicking it (click it again to cancel), and mark threats by clicking enemies. Prefer the old
               hands-off idle sim? Flip
-              <span className="font-medium text-white/85"> Auto</span> to
+              <span className="font-medium text-white/85"> Autobuy</span> to
               <span className="font-medium text-white/85"> All</span> (or hit
               <span className="font-medium text-white/85"> Idle Mode</span>) and let it play itself.
             </p>

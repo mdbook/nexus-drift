@@ -106,7 +106,7 @@ Categories and examples:
 
 ### Display-tier gotcha
 
-`derived.progression.tier` is a capped display tier (max 5 — `Settling` → `Cataclysm`). Any legacy late-game gate that talks about tier 8/9/10 must use `derived.progression.score / PROGRESSION.tiersPerScore`, not the capped `tier` field. Current examples: threat-rank achievements and the lost-drone event roll.
+`derived.progression.tier` is a capped display tier (max 5 — `Settling` → `Cataclysm`). Any legacy late-game gate that talks about tier 8/9/10 must use `derived.progression.score / PROGRESSION.tiersPerScore`, not the capped `tier` field. Current examples: threat-rank achievements and the lost-drone event roll. Since 4.8.5 the two tier readouts (stats strip pill, sidebar Threat Tier tile) print the uncapped `rawTier` number with the capped label (`T7 Cataclysm`), so the tier the player sees matches what those gates use. `all_upgrades_5` (Full Doctrine) treats the Sentinel track as done at its hard cap (`state.sentinels.length`), because that track cannot reach level 5.
 
 ### Input-driven helpers (authoritative)
 

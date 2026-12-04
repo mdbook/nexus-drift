@@ -93,7 +93,7 @@ export const upgradeDefs: UpgradeDef[] = [
     label: "Assault Scout",
     baseCost: UPGRADES.scout.baseCost,
     growth: UPGRADES.scout.growth,
-    effectText: "Intercepts corrupters",
+    effectText: "Intercepts corruptors",
     minTier: 1,
   },
   {

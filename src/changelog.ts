@@ -16,6 +16,33 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.8.5",
+    badge: "Straight Answers",
+    summary: "A read-through of everything the game tells you, fixing the places where it was wrong.",
+    sections: [
+      {
+        title: "Fixes",
+        items: [
+          "The Full Doctrine achievement can be earned now. It asked for level 5 in every upgrade track, but Sentinel Mech stops at one level per mech, so it was out of reach. Sentinel counts once it is at its cap.",
+          "The threat tier readout keeps counting past T5. Late events, enemies and the tier 8 and tier 10 achievements were already tied to the real tier; the display just stopped at 5.",
+          "A maxed upgrade no longer shows a price next to its Maxed button.",
+        ],
+      },
+      {
+        title: "Wording",
+        items: [
+          "Archive and tooltip corrections: the turret unlock tier, what prestige resets, what Null Surge does to turrets, what corrupted workers do in an outbreak, what flux pays for, which nodes Ops Bots and Scout Drones work, and how the combo multiplier grows.",
+          "Hunter Pack announces rushers, which is what it sends. Corruptors are spelled one way everywhere.",
+          'The send chip says "Pick a node", the welcome card points at Autobuy by its real name, and the field archive title fits on a phone.',
+        ],
+      },
+      {
+        title: "Look",
+        items: ["The achievements progress bar is a solid colour like the other bars."],
+      },
+    ],
+  },
+  {
     version: "4.8.4",
     badge: "Standing Still",
     summary:

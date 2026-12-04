@@ -4,7 +4,7 @@ Outstanding work, in rough priority order. Items here are not in flight; they're
 
 ## High Priority
 
-- Long-duration soak testing (30+ minutes at 1×) to confirm no memory leaks or FPS degradation at late game.
+- Late-game FPS check on a real high-refresh display, using the admin FPS readout. The memory half of the old soak item is done: 4.8.0 ran 40 minutes of late game at 4× with autobuy on, and heap, DOM and SVG element counts stayed flat.
 - Verify Docker image serving and GitLab registry flow end-to-end.
 
 ## Medium Priority
