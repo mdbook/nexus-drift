@@ -212,8 +212,9 @@ export const ENEMY_CONTACT_DAMAGE: Record<EnemyKind, number> = {
  * Most kinds keep workers (1.0) as the primary target with small secondary
  * weights on defence infrastructure. Specialists pivot harder:
  *  - brute: pushes for turrets (0.85) / city (0.4) on the charge
- *  - sapper: wants to detonate on turrets (1.2 — higher than workers) so we
- *    see it arc toward the line rather than always running past
+ *  - sapper: steers for turrets (1.2, higher than workers) so we see it arc
+ *    toward the line rather than always running past; its blast still only
+ *    triggers near workers and only hurts workers (subsystems/combat.ts)
  *  - rusher: chases scouts (0.9) since they're the softest roamers
  *  - raider / wisp: pick off scouts (0.7); city: 0 so early-game enemies don't camp city when no workers are nearby
  *  - phantom: assassinates sentinels (0.6), the only mobile tank line

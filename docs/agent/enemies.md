@@ -66,7 +66,7 @@ Eligibility rules — **only consider deployed/live targets**:
 Corruptor / blight / leech keep zeroed priorities and their existing flows. Most kinds still strongly prefer workers, but a few specialize:
 
 - **brute**: turret 0.85 / city 0.4 — pivots to the line when close.
-- **sapper**: turret 1.2 (higher than workers) so it arcs toward defences to detonate.
+- **sapper**: turret 1.2 (higher than workers) so it arcs toward defences. The blast itself only triggers near workers and only hurts workers.
 - **rusher**: scout 0.9 — chases the softer mobile unit.
 - **raider / wisp**: scout 0.7, city 0. (Mite, wisp, and raider have `city: 0` so early-game enemies idle instead of city-camping when no workers are nearby. Do not raise this back above 0 without intentional design.)
 - **phantom**: sentinel 0.6 — assassinates tanks.

@@ -149,6 +149,15 @@ The sim ticks every 33 ms, so a field that only redraws on a tick moves in 30 st
 - **`reduceFx = lowFxMode || prefersReducedMotion`** replaces `lowFxMode` at the continuous-motion FX gates already documented above (tasked-node ring pulse, click-acknowledge pulse) so reduced-motion users get the same static fallbacks. `reduceFx` is a superset of `lowFxMode`, so iPad (already low-FX) behaviour is unchanged — this only _adds_ the reduced-motion case.
 - **Un-budgeted continuous motions** that were not previously `lowFxMode`-gated (worker/scout bob, corruption shake, resource-node glow pulse) are zeroed/flattened on `prefersReducedMotion` **only** (not `reduceFx`), so their iPad look is preserved while reduced-motion users get a still field. Follow this split when adding new continuous field motion: gate documented FX-budget effects on `reduceFx`, and zero any always-on sine/bob/shake on `prefersReducedMotion`.
 
+## Next Goal Line (Sidebar)
+
+One row in the upgrade card, between the defender tiles and the upgrade tiles: `NEXT  Tier 2 Skirmish unlocks Shield Grid  41%` over a thin bar. It reuses the label + value + `Progress` pattern of the Threat / Defense Balance row, so it adds no new component. The text comes from `nextGoal(game, derived)` in `src/game/nextGoal.ts`, a pure function:
+
+- While any upgrade is still tier-gated, the goal is the lowest `minTier` above the current tier. It names the first two upgrades that tier opens (the hover text lists all of them) and the bar is the director score's progress from the current tier to that one.
+- Once every gate is open, the goal is prestige. The bar is the scarcer of gold / `PRESTIGE.goldGate` and gems / `PRESTIGE.gemsGate`, and the text names what is in the way: Autobuy off, the bank, too many hostiles, or corrupted nodes.
+
+A new kind of goal (a worker slot, an achievement) is a new branch in that function; the row needs no change. The middle text truncates on narrow screens, so keep titles short.
+
 ## Idle Mode Status Indicator (Sidebar)
 
 The sidebar "Idle Mode" control (`Sidebar.tsx`, the master autobuy all↔none quick-toggle) reads as a **lit/glowing status indicator** when idle mode is active (`game.upgradeAutoMaster === "all"`) and a normal muted button otherwise — it still toggles either way. The active treatment uses the existing `ready` (emerald) tone: a glowing emerald button (`shadow` + `ring`) with a leading status pip. No new colors. The styling and active-state logic are factored into pure, node-test-friendly helpers in `src/components/idleModeButton.ts` (`isIdleModeActive`, `idleModeButtonClass`, `idleModeDotClass`) so the tone-tracks-state contract is unit-tested without a DOM render.

@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
 import { idleModeButtonClass, idleModeDotClass, isIdleModeActive } from "@/components/idleModeButton";
 import { TICK_MS } from "@/game/constants";
+import { nextGoal } from "@/game/nextGoal";
 import { formatWait, purchaseFailReason, secondsUntilAffordable, visibleUpgradeDefs } from "@/game/purchases";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
 import { formatUpgradeCost, nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
@@ -54,6 +55,7 @@ export const Sidebar = memo(function Sidebar({
     flux: derived.fluxRate,
   };
   const visibleUpgrades = visibleUpgradeDefs(game, derived);
+  const goal = nextGoal(game, derived);
 
   return (
     <div
@@ -161,6 +163,21 @@ export const Sidebar = memo(function Sidebar({
           <StatTile label="Active Turrets" value={derived.activeTurrets} tint="rgba(255,255,255,0.95)" />
           <StatTile label="Active Scouts" value={derived.activeScouts} tint="rgba(220,180,255,0.95)" />
           <StatTile label="Sentinels" value={derived.activeSentinels} tint="rgba(251,191,36,0.95)" />
+        </div>
+
+        <div className="mt-2 land:mt-1.5" title={goal.full}>
+          <div className="flex items-baseline gap-2 text-[11px] uppercase tracking-[0.2em] text-white/40">
+            <span className="shrink-0">Next</span>
+            <span className="min-w-0 flex-1 truncate normal-case tracking-normal text-white/60">
+              <span className="font-semibold text-white/90">{goal.title}</span> {goal.detail}
+            </span>
+            <span className="shrink-0 tabular-nums">{Math.floor(goal.pct)}%</span>
+          </div>
+          <Progress
+            value={goal.pct}
+            label={`Progress to ${goal.title}`}
+            className="mt-1.5 h-1.5 bg-white/10"
+          />
         </div>
 
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 land:grid-cols-1">

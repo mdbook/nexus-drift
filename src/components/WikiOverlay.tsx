@@ -690,7 +690,7 @@ const CATEGORIES: WikiCategory[] = [
         preview: BRUTE_PREVIEW,
         lore: "A mountain of plating around a void-slab heart. Brutes move at a crawl and do not care — they eat turret fire like weather and put themselves face-first into the perimeter. When one finally comes apart, the Core fragment it leaves behind is worth the damage.",
         notes: [
-          "Drops Core fragments on death — non-resetting, precious.",
+          "Drops Core fragments on death: precious, and gone at the next prestige.",
           "Leans on turrets harder than most hostiles.",
           "Missile silos were built for this silhouette.",
         ],
@@ -703,9 +703,9 @@ const CATEGORIES: WikiCategory[] = [
         accent: "amber",
         tagline: "Suicide ambusher. Dashes. Ends loudly.",
         preview: SAPPER_PREVIEW,
-        lore: "Sappers aren't enemies so much as payloads with legs. They close range in a single committed dash and detonate against whatever structure they reach. If a perimeter turret disappears between frames, a sapper was there between frames.",
+        lore: "Sappers aren't enemies so much as payloads with legs. They angle in toward the turret line, then close range in a single committed dash. The charge is tuned to crews, not plating: it goes off the moment a worker is inside reach, and every worker in the blast pays for it.",
         notes: [
-          "Targets buildings, not workers.",
+          "Steers for the turret line, but the blast only triggers near workers and only hurts workers.",
           "Closes distance in one explosive commitment.",
           "Dies on impact — the death is the attack.",
         ],
@@ -855,7 +855,7 @@ const CATEGORIES: WikiCategory[] = [
         icon: Hexagon,
         accent: "violet",
         tagline: "Fragments from elite kills. Do not reset.",
-        lore: "Cores drop from brutes and other heavy voidspawn. They do not reset on prestige. They do not refund on teardown. A colony's true wealth isn't the gold in its vault — it's the core pile in the back room, hoarded through every reset.",
+        lore: "Cores drop from brutes and other heavy voidspawn. They do not refund on teardown, and they do not survive prestige: the fold takes every one back. A core in the back room is only wealth until the next reset, so the colonies that last are the ones that spend them.",
       },
       {
         id: "flux",
@@ -967,7 +967,7 @@ const CATEGORIES: WikiCategory[] = [
         lore: "Every colony eventually reaches the ceiling of what this sector will give it. Prestige is the decision to fold — to trade accumulated wealth for a permanent multiplier on the next run. Requires extreme resource reserves; the colony that prestiges is the colony that could have kept going.",
         notes: [
           "Wipes most stockpiles, keeps upgrades and sector level; stacks a permanent bonus.",
-          "Cores do not reset across prestige.",
+          "Cores are wiped by prestige. Spend them first.",
           "Gated behind exceptional wealth thresholds.",
         ],
       },
@@ -1264,7 +1264,7 @@ const CATEGORIES: WikiCategory[] = [
         tagline: "The heart of a heavy kill. The only wealth that survives a fold.",
         hidden: true,
         lockedHint: LORE_UNLOCKS["lore-cores"].hint,
-        lore: "Break a brute and it leaves a core — a dense, cold fragment that does not read as ore, gem, or flux, and does not reset when the colony folds. The crew hoarded them without fully knowing why. The reason is buried in the way they behave under a scanner: a core is a scrap of the Nexus, crystallized, torn out of a void-spawn that was carrying it.\n\nThat is why they persist through prestige. Cores have already been through the Drift and come out the far side intact — they are the one kind of matter the fold cannot un-happen, because they are already made of the thing the fold folds into. A colony's true measure is not its vault. It is the core pile in the back room, each one a piece of the Nexus the sector could not take back.",
+        lore: "Break a brute and it leaves a core — a dense, cold fragment that does not read as ore, gem, or flux. The crew hoarded them without fully knowing why. The reason is buried in the way they behave under a scanner: a core is a scrap of the Nexus, crystallized, torn out of a void-spawn that was carrying it.\n\nThat is why none of them survive prestige. Gold and ore come back thinned out. Cores do not come back at all: they are already made of the thing the fold folds into, and when the colony folds, the Nexus takes its pieces home. Whatever a core was going to buy, it has to buy before the reset. A colony's true measure is not the pile in the back room. It is what that pile was turned into while the sector still allowed it.",
         notes: [
           "Cores are crystallized Nexus, extracted from elite void-spawn.",
           "Immune to prestige because they are already made of what prestige resets into.",
