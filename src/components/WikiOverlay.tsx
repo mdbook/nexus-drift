@@ -1605,10 +1605,10 @@ export function WikiOverlay({
               <span className="absolute inset-0 rounded-xl border border-cyan-300/20 animate-pulse" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] font-medium uppercase tracking-[0.32em] text-cyan-300/75">
+              <div className="whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.16em] text-cyan-300/75 sm:tracking-[0.32em]">
                 Nexus Drift // PDA
               </div>
-              <div className="truncate text-base font-semibold tracking-[0.2em] text-white/90 sm:text-lg">
+              <div className="truncate text-sm font-semibold tracking-[0.1em] text-white/90 sm:text-lg sm:tracking-[0.2em]">
                 FIELD ARCHIVE
               </div>
             </div>
