@@ -497,6 +497,7 @@ export function createInitialGameState(seed?: number): GameState {
       dodge: 0,
       packShield: 0,
       smoke: 0,
+      shock: 0,
     },
     // 4.0 identity: fresh players buy manually. Autobuy is opt-in from here.
     upgradeAutoMaster: "none",

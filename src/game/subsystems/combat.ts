@@ -18,7 +18,7 @@ import {
 import { addProjectile, emptyCargo } from "@/game/factories";
 import { damageEnemy } from "@/game/enemyUtils";
 import { computeDerived } from "@/game/selectors";
-import { avoidsHit, inSmoke } from "@/game/subsystems/workerDefense";
+import { avoidsHit, inSmoke, shockAttackers } from "@/game/subsystems/workerDefense";
 import type { Agent, GameState, Scout, Sentinel, Turret } from "@/game/types";
 import { clamp, dist, appendLog } from "@/game/utils";
 
@@ -489,6 +489,8 @@ export function stepCombat(state: GameState) {
     );
 
     if (!attackers.length) return;
+    // 4.17 - the Shock Prod jolts everything in contact, whether or not the hit below lands.
+    shockAttackers(state, agent, attackers);
     // 4.13 / 4.14 / 4.16 - Dodge Jets, the Pack Shield or an Auto Smoke Bomb: the hit does nothing.
     if (avoidsHit(state, agent)) return;
 

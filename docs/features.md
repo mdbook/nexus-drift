@@ -23,6 +23,7 @@ What the game does, grouped by area. For how to play, see the [Player Guide](../
 - **Dodge Jets (4.13.0)**: a worker slips the first hits of an attack and bolts, then the jets recharge. Passive, 8 levels, paid in ore and gems
 - **Pack Shield (4.14.0)**: a bubble on each worker soaks one hit per level, shoves the attackers back when it pops, and refills when the worker unloads at its pad. Passive, 6 levels, paid in ore and flux
 - **Smoke Bomb (4.16.0)**: a button on the field drops a smoke cloud on the worker in the most trouble; enemies inside lose sight of workers. One shared cooldown with a countdown, and an Auto switch that throws it for you. Open from the start, 5 levels, paid in energy
+- **Shock Prod (4.17.0)**: workers jolt every enemy that touches them, and turrets shoot those enemies first. Passive, opens at Tier 1, 8 levels, paid in gems
 - **Room to run (4.15.0)**: a chased worker near the edge of the field turns and runs along it instead of pinning itself against it
 - Seeded random events (12 event types) temporarily bend yields, speed, corruption pressure, and surprise spawns
 

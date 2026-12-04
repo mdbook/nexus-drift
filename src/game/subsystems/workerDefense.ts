@@ -1,10 +1,13 @@
 import { COMBAT, HAULING, WORKER_DEFENSE } from "@/game/balance";
-import type { Agent, GameState } from "@/game/types";
+import { damageEnemy } from "@/game/enemyUtils";
+import type { Agent, Enemy, GameState } from "@/game/types";
+import { elapsedTicks } from "@/game/utils";
 
 const TAR = WORKER_DEFENSE.tar;
 const DODGE = WORKER_DEFENSE.dodge;
 const PACK_SHIELD = WORKER_DEFENSE.packShield;
 const SMOKE = WORKER_DEFENSE.smoke;
+const SHOCK = WORKER_DEFENSE.shock;
 
 /** Enemy speed multiplier inside a patch dropped at this Tar Sprayer level. */
 export function tarSlowAtLevel(level: number): number {
@@ -190,6 +193,34 @@ export function stepSmoke(state: GameState) {
   if (state.smokeClouds.length === 0) return;
   for (const cloud of state.smokeClouds) cloud.ticks -= 1;
   state.smokeClouds = state.smokeClouds.filter((cloud) => cloud.ticks > 0);
+}
+
+/** Damage one jolt does to each touching enemy at this Shock Prod level. */
+export function shockDamageAtLevel(level: number): number {
+  return SHOCK.damageBase + (Math.min(level, SHOCK.maxLevel) - 1) * SHOCK.damagePerLevel;
+}
+
+/** True while turrets should favour this enemy: a Shock Prod jolted it a moment ago. */
+export function isCalledOut(state: GameState, enemy: Enemy): boolean {
+  return (
+    enemy.calledOutAt !== undefined && elapsedTicks(state.timers.tick, enemy.calledOutAt) < SHOCK.callOutTicks
+  );
+}
+
+/**
+ * Called once per combat tick with the enemies in contact with this worker.
+ * Each one takes a jolt and is called out to the turrets. A disabled worker
+ * (zapper bolt) cannot fire its prod.
+ */
+export function shockAttackers(state: GameState, agent: Agent, attackers: Enemy[]): boolean {
+  const level = state.upgrades.shock;
+  if (level <= 0 || agent.disabledTicks > 0) return false;
+  const damage = shockDamageAtLevel(level);
+  for (const enemy of attackers) {
+    damageEnemy(enemy, damage);
+    enemy.calledOutAt = state.timers.tick;
+  }
+  return true;
 }
 
 /**

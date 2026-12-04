@@ -78,7 +78,8 @@ export type UpgradeKey =
   | "tar"
   | "dodge"
   | "packShield"
-  | "smoke";
+  | "smoke"
+  | "shock";
 export type StatusTone = "danger" | "toxic" | "ready" | "calm";
 
 export type LogCategory =
@@ -348,6 +349,8 @@ export type Enemy = {
    */
   latchedWorkerId?: number | null;
   goldRewardBonus?: number;
+  /** 4.17 - tick a Shock Prod last hit this enemy. Turrets favour it for `WORKER_DEFENSE.shock.callOutTicks`. */
+  calledOutAt?: number;
   coreDropOverride?: number;
   /** Fire cooldown for zapper enemies. 0 = ready to fire. */
   fireCooldown?: number;

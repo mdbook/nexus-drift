@@ -34,6 +34,8 @@ export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> 
   packShield: { baseCost: 200, growth: 1.3 },
   // 4.16.0: baseCost is energy, the whole price. Open from the start, when energy has no other use.
   smoke: { baseCost: 50, growth: 1.5 },
+  // 4.17.0: baseCost is gems, the whole price. Gems pile up from the second tier on.
+  shock: { baseCost: 60, growth: 1.35 },
 };
 
 export const WORKER = {
@@ -875,6 +877,7 @@ export const DEFENSE = {
     dodge: 0.6,
     packShield: 0.6,
     smoke: 0.6,
+    shock: 0.6,
   },
   threat: {
     corruptorMultiplier: 1.3,
@@ -1384,6 +1387,23 @@ export const WORKER_DEFENSE = {
     /** The button looks for the worker with the most enemies within this distance. */
     dangerRadius: 104,
   },
+  /**
+   * Shock Prod (`shock` upgrade). Every enemy touching a worker takes a jolt
+   * each combat tick, whether or not its own hit landed, and is called out to
+   * the turrets for a moment. Passive: nothing to press, so no auto mode.
+   */
+  shock: {
+    maxLevel: 8,
+    /** Damage per touching enemy per combat tick at level 1, more by `damagePerLevel` each level. */
+    damageBase: 3,
+    damagePerLevel: 1.5,
+    /** Ticks a jolted enemy stays called out (5 s at 1x). */
+    callOutTicks: 150,
+    /** Turret target score cut for a called-out enemy (lower score = shot first). */
+    turretScoreBonus: 60,
+    /** Ticks the sparks on a jolted enemy show (a jolt lands every 12 ticks). */
+    sparkTicks: 9,
+  },
 } as const;
 
 /**
@@ -1391,4 +1411,4 @@ export const WORKER_DEFENSE = {
  * `weightedUpgradeScore`, so buying worker gear does not raise the director
  * score: the tier curve stays where the core upgrades put it.
  */
-export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar", "dodge", "packShield", "smoke"];
+export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar", "dodge", "packShield", "smoke", "shock"];

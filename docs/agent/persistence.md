@@ -49,6 +49,7 @@ Do this even for fields that seem cosmetic or optional. A missing field on a loa
   - 4.13.0 Dodge Jets adds, **additive within v13**: the `dodge` key in `upgrades` (same merge backfill), `Agent.dodgeTicks` and `Agent.dodgeCooldown` (`?? 0`), and `stats.workersLost` (`?? 0`).
   - 4.14.0 Pack Shield adds, **additive within v13**: the `packShield` key in `upgrades` (same merge backfill), `Agent.shieldCharges` and `Agent.shieldHitTicks` (`?? 0`). A pre-4.14 save loads with no bubbles; they fill on each worker's next unload.
   - 4.16.0 Smoke Bomb adds, **additive within v13**: the `smoke` key in `upgrades` (same merge backfill), `state.smokeClouds` (deep-copied in `cloneGameState`, `[]` when missing), `state.smokeCooldown` (`?? 0`) and `state.smokeAuto` (`?? true`: an older save loads with the bomb ready and Auto on).
+  - 4.17.0 Shock Prod adds, **additive within v13**: the `shock` key in `upgrades` (same merge backfill) and the optional `Enemy.calledOutAt` tick, absent on enemies from an older save (they are simply not called out).
 
 All new fields carry `?? []` / `?? {}` / `?? 0` migration fallbacks.
 

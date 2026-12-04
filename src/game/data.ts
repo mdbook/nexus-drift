@@ -193,6 +193,16 @@ export const upgradeDefs: UpgradeDef[] = [
       "A smoke cloud on a worker in trouble: enemies inside lose sight of workers. Lasts longer and recharges sooner per level (costs energy).",
     maxLevel: WORKER_DEFENSE.smoke.maxLevel,
   },
+  {
+    key: "shock",
+    label: "Shock Prod",
+    baseCost: { gems: UPGRADES.shock.baseCost },
+    growth: UPGRADES.shock.growth,
+    effectText:
+      "Workers jolt every enemy that touches them, and turrets pick those enemies first. Harder jolts per level (costs gems).",
+    minTier: 1,
+    maxLevel: WORKER_DEFENSE.shock.maxLevel,
+  },
 ];
 
 export function getUpgradeDef(key: UpgradeDef["key"]) {

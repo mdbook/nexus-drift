@@ -3105,6 +3105,30 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           );
         })}
 
+      {/* 4.17 - Shock Prod: four yellow sparks fly off an enemy a worker just jolted. Flat strokes, no glow. */}
+      {game.enemies.map((enemy) => {
+        if (enemy.hp <= 0 || enemy.calledOutAt === undefined) return null;
+        const age = elapsedTicks(game.timers.tick, enemy.calledOutAt);
+        if (age >= WORKER_DEFENSE.shock.sparkTicks) return null;
+        const style = ENEMY_STYLE[enemy.kind as Exclude<typeof enemy.kind, "corruptor">];
+        const inner = (style?.radius ?? 12) + 2 + age;
+        return (
+          <g
+            key={`shock-${enemy.id}`}
+            transform={`translate(${enemy.x} ${enemy.y})`}
+            opacity={1 - age / WORKER_DEFENSE.shock.sparkTicks}
+            stroke="rgb(250,204,21)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            pointerEvents="none"
+          >
+            {[45, 135, 225, 315].map((deg) => (
+              <line key={deg} x1={inner} y1="0" x2={inner + 7} y2="0" transform={`rotate(${deg})`} />
+            ))}
+          </g>
+        );
+      })}
+
       {/* 4.16 - smoke clouds, over the units they hide. Flat grey puffs, no glow; each grows in over a few ticks and
           thins out over its last second. */}
       {game.smokeClouds.map((cloud) => (
