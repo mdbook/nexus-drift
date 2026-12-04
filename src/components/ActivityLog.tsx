@@ -109,7 +109,7 @@ export const ActivityLog = memo(function ActivityLog({ log, archiveLog, currentT
     activeFilter === "all" ? log : sourceLog.filter((entry) => entry.category === activeFilter);
 
   return (
-    <div className="mt-3 flex flex-col rounded-3xl border border-white/10 bg-white/5 p-3">
+    <div className="mt-3 flex flex-col rounded-3xl border border-white/10 bg-white/5 p-3 phone:mt-0 phone:min-h-0 phone:flex-1 land:p-2">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Activity Log</div>
@@ -125,7 +125,7 @@ export const ActivityLog = memo(function ActivityLog({ log, archiveLog, currentT
       </div>
 
       {/* Category filter tabs */}
-      <div className="mt-2.5 flex flex-wrap gap-1">
+      <div className="mt-2.5 flex flex-wrap gap-1 land:mt-1.5 land:flex-nowrap land:overflow-x-auto [scrollbar-width:none]">
         {FILTER_TABS.map(({ key, label }) => {
           const isActive = activeFilter === key;
           const meta = key !== "all" ? CATEGORY_META[key] : null;
@@ -156,7 +156,7 @@ export const ActivityLog = memo(function ActivityLog({ log, archiveLog, currentT
       </div>
 
       {/* Log entries */}
-      <div className="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto pr-0.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
+      <div className="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto pr-0.5 phone:max-h-none phone:min-h-0 phone:flex-1 phone:overscroll-contain [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
         {filtered.length === 0 && (
           <div className="py-4 text-center text-[11px] text-white/25">No entries in this category yet.</div>
         )}
@@ -197,7 +197,7 @@ export const ActivityLog = memo(function ActivityLog({ log, archiveLog, currentT
 
       {/* Legend — only show when filter is "all" */}
       {activeFilter === "all" && log.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 border-t border-white/8 pt-2">
+        <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 border-t border-white/8 pt-2 land:hidden">
           {ALL_CATEGORIES.filter((cat) => log.some((e) => e.category === cat)).map((cat) => {
             const meta = CATEGORY_META[cat];
             return (

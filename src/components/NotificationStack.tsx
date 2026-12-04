@@ -128,7 +128,7 @@ export const NotificationStack = memo(function NotificationStack({
     <div
       // Desktop: lower-left of the field, above its footer strip, so toasts never
       // sit on the sidebar's buy buttons. Phone keeps the bottom-right corner.
-      className="pointer-events-none fixed bottom-4 right-3 z-30 flex w-[min(340px,calc(100vw-1.5rem))] flex-col-reverse gap-2 lg:bottom-28 lg:left-[max(2.5rem,calc(50vw-920px))] lg:right-auto"
+      className="pointer-events-none fixed bottom-4 right-3 z-30 flex w-[min(340px,calc(100vw-1.5rem))] flex-col-reverse gap-2 lg:bottom-28 lg:left-[max(2.5rem,calc(50vw-920px))] lg:right-auto phone:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] land:bottom-2 land:left-[max(0.5rem,env(safe-area-inset-left))] land:right-auto land:w-[min(300px,45vw)]"
       role="region"
       aria-label="Notifications"
     >

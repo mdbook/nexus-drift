@@ -69,7 +69,9 @@ function Indicator({ label, value, tone, icon: Icon, detail, pulse = false }: In
         {...triggerProps}
       >
         <Icon className={cn("h-3 w-3 md:h-3.5 md:w-3.5", style.text)} />
-        <span className="hidden text-[10px] uppercase tracking-[0.2em] text-white/45 md:inline">{label}</span>
+        <span className="hidden text-[10px] uppercase tracking-[0.2em] text-white/45 md:inline land:hidden">
+          {label}
+        </span>
         <span className={cn("font-semibold tabular-nums", style.text)}>{value}</span>
         <span
           aria-hidden
@@ -129,7 +131,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
           CSS overflow interaction rule clips overflow-y and swallows upward
           absolute tooltips. The outer div carries shrink-0 so the card's flex
           column never squeezes this strip against the SVG flex-1 above it. */}
-      <div className="flex items-center gap-1 overflow-x-auto px-3 pb-2 pt-1.5 md:gap-1.5 md:px-4">
+      <div className="flex items-center gap-1 overflow-x-auto px-3 pb-2 pt-1.5 md:gap-1.5 md:px-4 land:flex-wrap land:px-3">
         <Indicator
           label="Crews"
           value={activeCrews}

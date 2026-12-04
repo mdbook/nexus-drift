@@ -22,6 +22,16 @@ describe("placeCoach", () => {
     expect(phone.left).toBe(12);
     expect(phone.left + card.width).toBeLessThanOrEqual(320 - 8);
   });
+
+  it("sits beside a tall target it would mostly hide, when a side has room", () => {
+    const sideways = { width: 844, height: 390 };
+    const field = { left: 8, top: 86, width: 470, height: 296 };
+    const pos = placeCoach(field, { width: 300, height: 196 }, sideways);
+    expect(pos.left).toBe(8 + 470 + 12);
+    // No room on either side: stays inside, centered.
+    const wide = placeCoach({ ...field, width: 828 }, { width: 300, height: 196 }, sideways);
+    expect(wide.left).toBe(8 + 828 / 2 - 150);
+  });
 });
 
 describe("unionBox", () => {

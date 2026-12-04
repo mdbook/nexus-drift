@@ -43,13 +43,24 @@ const STEPS: readonly { target: string; title: string; body: string }[] = [
 const CARD_WIDTH = 300;
 const PAD = 5;
 
-export function Tour({ onClose }: { onClose: () => void }) {
+export function Tour({
+  onClose,
+  onTarget,
+}: {
+  onClose: () => void;
+  /** Called before a step shows, so a layout with tabs can bring the step's element on screen. */
+  onTarget?: (target: string) => void;
+}) {
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const step = STEPS[index];
   const last = index === STEPS.length - 1;
+  const go = (next: number) => {
+    onTarget?.(STEPS[next].target);
+    setIndex(next);
+  };
 
   // Bring the step's element into view, then keep the spotlight on it while the page scrolls or resizes.
   useEffect(() => {
@@ -135,7 +146,7 @@ export function Tour({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-white/65 transition hover:bg-white/10 hover:text-white/85"
-                onClick={() => setIndex(index - 1)}
+                onClick={() => go(index - 1)}
               >
                 Back
               </button>
@@ -143,7 +154,7 @@ export function Tour({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               className="rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-cyan-100 transition-colors hover:bg-cyan-300/20"
-              onClick={() => (last ? onClose() : setIndex(index + 1))}
+              onClick={() => (last ? onClose() : go(index + 1))}
             >
               {last ? "Done" : "Next"}
             </button>
