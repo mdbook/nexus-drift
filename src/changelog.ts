@@ -16,6 +16,33 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.5.2",
+    badge: "Safe Keeping",
+    summary:
+      "Two fixes that protect your colony. New Game no longer wipes your save on a single click, and closing the tab no longer throws away the last few seconds of play.",
+    sections: [
+      {
+        title: "New Game asks first",
+        items: [
+          "New Game sits right next to the speed buttons and used to wipe the save the instant you clicked it, with no way back. It now takes two clicks: the first turns the button into 'Wipe save? Click again' for 4 seconds, the second starts the fresh run. Do nothing and it goes back to normal.",
+        ],
+      },
+      {
+        title: "Saves when you leave",
+        items: [
+          "The colony used to save only once every 30 seconds, so closing or reloading the tab could lose up to half a minute, including an upgrade you had just bought. It now also saves the moment the tab is hidden or closed.",
+        ],
+      },
+      {
+        title: "Small fixes",
+        items: [
+          "Mark priority no longer offers to mark an enemy when the only turret in range is broken or disabled. It says 'No weapon can hit this' until the turret is back.",
+          "The tourist drone shows a focus ring again when you reach it with the keyboard.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.5.1",
     badge: "Free Hands",
     summary:

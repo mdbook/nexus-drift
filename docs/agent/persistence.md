@@ -6,7 +6,7 @@
 
 ## Save Slot
 
-Autosaves to `localStorage["nexusDriftSave"]` every 30 seconds. Saves carry a `schemaVersion` field (currently `13`).
+Autosaves to `localStorage["nexusDriftSave"]` every 30 seconds, plus a flush whenever the tab is hidden or closed (`visibilitychange` → hidden and `pagehide` in `useGameLoop`). New Game goes through `clearSavedState()`, which removes the save and drops any later save on that page so the close-flush during the reload cannot write the wiped run back. Saves carry a `schemaVersion` field (currently `13`).
 
 `migrateGameState()` in `factories.ts` always stamps `SCHEMA_VERSION` on the returned state and handles older saves gracefully via defensive `?? defaultValue` fallbacks for every backfillable field.
 

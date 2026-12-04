@@ -84,9 +84,9 @@ export function suggestWorkerToNode(
  * 4.5.0 — order toggle / cancel-at-node. If ANY worker already carries a
  * `kind:"node"` suggestion pointing at this node, clear it (return that worker to
  * normal AI) and report true — so clicking a tasked node TOGGLES the order off.
- * No energy is charged for a cancel (the caller checks this first, before
- * `suggestWorkerToNode`, so a re-click undoes rather than re-charges). UI-path
- * only; trace-neutral (never called on the headless/replay tick).
+ * The caller checks this first, before `suggestWorkerToNode`, so a re-click
+ * undoes the order rather than re-stamping it. UI-path only; trace-neutral
+ * (never called on the headless/replay tick).
  */
 export function cancelWorkerOrderToNode(state: GameState, nodeId: number): boolean {
   let cancelled = false;
@@ -102,8 +102,8 @@ export function cancelWorkerOrderToNode(state: GameState, nodeId: number): boole
 /**
  * 4.5.0 — cancel a SPECIFIC worker's node order (the worker inspect popover's
  * "Cancel order" action). Clears the worker's `kind:"node"` suggestion and returns
- * it to normal AI. Returns false when the worker has no node order to cancel. No
- * energy charged. UI-path only; trace-neutral.
+ * it to normal AI. Returns false when the worker has no node order to cancel.
+ * UI-path only; trace-neutral.
  */
 export function cancelWorkerOrder(state: GameState, agentId: number): boolean {
   const agent = state.agents.find((a) => a.id === agentId);
@@ -194,7 +194,8 @@ export function isPriorityMarked(state: GameState, enemyId: number): boolean {
  *   - a cloaked enemy is filtered out of every weapon's candidate set;
  *   - sentinels chase any visible combat threat from ANYWHERE, so one live
  *     sentinel means the mark is actionable;
- *   - turrets fire from fixed emplacements up to their live per-tick `range`;
+ *   - turrets fire from fixed emplacements up to their live per-tick `range`,
+ *     and not at all while broken or disabled (same early-outs as stepTurrets);
  *   - silos fire up to a level-scaled range (same formula as stepMissileSilos).
  * Pure read — no sim mutation.
  */
@@ -211,7 +212,8 @@ export function canWeaponActOnEnemy(state: GameState, enemyId: number): boolean 
   // Turrets: fixed emplacements, live acquisition range stored on the entity.
   for (let i = 0; i < derived.activeTurrets; i++) {
     const t = state.turrets[i];
-    if (t && dist(enemy.x, enemy.y, t.x, t.y) <= t.range) return true;
+    if (!t || t.brokenTicks > 0 || t.disabledTicks > 0) continue;
+    if (dist(enemy.x, enemy.y, t.x, t.y) <= t.range) return true;
   }
 
   // Silos: range scales with missileLauncher level (mirrors stepMissileSilos).

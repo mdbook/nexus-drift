@@ -44,9 +44,6 @@ and each can be its own small PR.
   narrow the scroll effect to fire only on target-id change.
 - **TODO: `WikiOverlay` focus trap / restore weaker than
   `AchievementsModal`.** A11y consistency pass, not a regression.
-- **TODO: Tourist drone keyboard focus ring.** `src/components/FieldSvg.tsx:1537`
-  removes the outline without a `:focus-visible` fallback - keyboard
-  users lose the focus ring on that target.
 - **TODO: Mobile `ResourceBar` order check.** `order-4` on the resource
   bar may push resources below the sidebar on mobile. Verify on a real
   mobile viewport before treating it as a bug - the current order may
