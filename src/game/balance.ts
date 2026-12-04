@@ -13,7 +13,8 @@ import type {
 // (see plan file "let-s-get-ready-for-playful-snowflake.md" Section A).
 export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> = {
   miner: { baseCost: 22, growth: 1.24 },
-  drill: { baseCost: 170, growth: 1.27 },
+  // 4.8.0: 170 → 110 gold, plus ORE_UPGRADE_COST.drill in ore (see balance-log.md).
+  drill: { baseCost: 110, growth: 1.27 },
   reactor: { baseCost: 520, growth: 1.3 },
   bot: { baseCost: 1100, growth: 1.32 },
   turret: { baseCost: 520, growth: 1.3 },
@@ -633,7 +634,9 @@ export const ECONOMY = {
   threatPenaltyPerEnemy: 0.025,
   threatPenaltyPerShield: 0.015,
   rates: {
-    goldBase: 0.18,
+    // 4.8.0: 0.18 → 0.45. A flat add, so it lifts the opening and fades as
+    // miners and drills take over the gold curve (see balance-log.md).
+    goldBase: 0.45,
     goldPerMiner: 0.16,
     goldPerDrill: 0.1,
     oreBase: 0.32,
@@ -913,8 +916,10 @@ export const WORKER_SLOTS_BY_LEVEL = [
 export const WORKER_SLOT_UNLOCK_RESOURCE_COSTS: Partial<
   Record<number, Partial<Record<ResourceKey, number>>>
 > = {
-  3: { gold: 80, ore: 150 },
-  6: { gold: 500, ore: 900 },
+  // 4.8.0: gold 80 → 40 and 500 → 120. Gold was the early bottleneck while ore
+  // sat unused, and the 564 G step parked autobuy at miner L5 for half an hour.
+  3: { gold: 40, ore: 150 },
+  6: { gold: 120, ore: 900 },
 };
 
 /**
@@ -1162,6 +1167,15 @@ export const WORKER_LEAD = {
  * design: a healthy colony's gem bank (hundreds→thousands) easily covers them,
  * so gems become a meaningful recurring SPEND without re-gating progression.
  */
+/**
+ * 4.8.0: ore share of an upgrade's base cost, scaled by that upgrade's growth
+ * like GEM_UPGRADE_COST below. Moves part of the Deep Drill price off gold (the
+ * early bottleneck) onto ore, which piled up unused through the first hour.
+ */
+export const ORE_UPGRADE_COST = {
+  drill: 120,
+} as const;
+
 export const GEM_UPGRADE_COST = {
   reactor: 15,
   arsenal: 12,
