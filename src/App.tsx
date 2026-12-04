@@ -268,9 +268,10 @@ const SectorStatusCard = memo(function SectorStatusCard({
       className={cn(
         PANEL_CLASS,
         "p-3",
+        // The smallest upright phones give this row to the field: the combo also shows in the stats row.
         inPanel
           ? "shrink-0"
-          : "order-1 mb-3 lg:absolute lg:top-4 lg:right-4 lg:order-none lg:mb-0 lg:min-w-[380px] phone:order-2 phone:mb-1.5 phone:px-3 phone:py-1.5",
+          : "order-1 mb-3 lg:absolute lg:top-4 lg:right-4 lg:order-none lg:mb-0 lg:min-w-[380px] phone:order-2 phone:mb-1.5 phone:px-3 phone:py-1.5 [@media(orientation:portrait)_and_(max-height:600px)]:hidden",
         className
       )}
     >
@@ -958,7 +959,7 @@ export default function App() {
               className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-medium tracking-[0.24em] text-white/55 transition hover:border-white/20 hover:bg-white/10 hover:text-white/85 phone:order-4 phone:ml-auto phone:px-2 phone:tracking-[0.16em]"
               aria-label="Open Nexus Drift source on GitLab"
             >
-              <span>Source</span>
+              <span className="land:[@media(max-width:739px)]:hidden">Source</span>
               <ExternalLink className="h-2.5 w-2.5" />
             </a>
           </div>
@@ -975,8 +976,10 @@ export default function App() {
                 aria-expanded={wikiOpen}
               >
                 <BookOpen className="h-3 w-3" />
-                {/* The narrowest phones keep the book icon only, so the header stays on two rows. */}
-                <span className="[@media(max-width:379px)]:hidden">archive</span>
+                {/* The narrowest phones keep the book icon only, so the header stays on two rows (one row sideways). */}
+                <span className="[@media(max-width:379px)]:hidden land:[@media(max-width:739px)]:hidden">
+                  archive
+                </span>
               </button>
               <span className="text-sm font-medium tracking-widest text-white/60 uppercase md:text-base phone:hidden">
                 purge wing online

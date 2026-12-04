@@ -29,6 +29,13 @@ export const CHANGELOG: ChangelogEntry[] = [
           "The world is wide, so a phone held upright gets a hint to turn sideways.",
         ],
       },
+      {
+        title: "Small phones",
+        items: [
+          "The smallest upright phones give the combo row to the field, so it is about a third taller. The combo still shows in the stats row.",
+          "A small phone held sideways keeps its header on one row: Archive and Source shrink to their icons.",
+        ],
+      },
     ],
   },
   {
