@@ -442,7 +442,7 @@ export function spawnEnemy(
 /**
  * 3.2.1 — record an enemy kind as "discovered" the first time it appears in a
  * run. The first sighting pushes a unified Notification (kind: enemy-discovered)
- * which the bottom-right NotificationStack surfaces with a "View archive"
+ * which the NotificationStack surfaces with a "View archive"
  * action. Subsequent sightings are no-ops (idempotent: by tick stamp here, by
  * notification id inside `pushNotification`).
  */

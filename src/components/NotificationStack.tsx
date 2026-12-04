@@ -1,5 +1,5 @@
 /**
- * 3.2.2 — Unified bottom-right notification stack.
+ * 3.2.2 — Unified notification stack (over the field on desktop, bottom-right on phone).
  *
  * Renders the head of `state.notifications` (cap = NOTIFICATION_VISIBLE_LIMIT).
  * The stack is content-agnostic — kind dispatching lives in `NotificationCard`,
@@ -126,7 +126,9 @@ export const NotificationStack = memo(function NotificationStack({
 
   return (
     <div
-      className="pointer-events-none fixed bottom-4 right-3 z-30 flex w-[min(340px,calc(100vw-1.5rem))] flex-col-reverse gap-2 lg:bottom-6 lg:right-6"
+      // Desktop: lower-left of the field, above its footer strip, so toasts never
+      // sit on the sidebar's buy buttons. Phone keeps the bottom-right corner.
+      className="pointer-events-none fixed bottom-4 right-3 z-30 flex w-[min(340px,calc(100vw-1.5rem))] flex-col-reverse gap-2 lg:bottom-28 lg:left-[max(2.5rem,calc(50vw-920px))] lg:right-auto"
       role="region"
       aria-label="Notifications"
     >
@@ -135,9 +137,9 @@ export const NotificationStack = memo(function NotificationStack({
           <motion.div
             key={notification.id}
             layout
-            initial={{ x: 64, opacity: 0, scale: 0.96 }}
-            animate={{ x: 0, opacity: 1, scale: 1 }}
-            exit={{ x: 64, opacity: 0, scale: 0.96, transition: { duration: 0.22 } }}
+            initial={{ y: 24, opacity: 0, scale: 0.96 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 24, opacity: 0, scale: 0.96, transition: { duration: 0.22 } }}
             transition={{ type: "spring", stiffness: 280, damping: 26 }}
             className="pointer-events-auto"
           >
