@@ -1256,7 +1256,7 @@ export const HAULING = {
   rateWindowSeconds: 60,
   capacity: { miner: 24, runner: 32, drone: 24 } as Record<WorkerKind, number>,
   loadShare: { gold: 0.027, ore: 0.078, gems: 0.026, energy: 0.03 } as Record<VisibleResourceKey, number>,
-  critBonusTicks: 6,
+  critBonusTicks: 4,
   /** How close to the home pad counts as delivered. */
   depositRadius: 22,
   /** A fleeing worker with at least this much of its pack filled bends its escape toward home. */
