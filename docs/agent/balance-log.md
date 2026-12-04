@@ -719,3 +719,22 @@ there. Two candidate fixes were put behind temporary knobs and run on the same
   cuts with no trend, which is seed noise.
 - Shipped as `WORKER_AI.edgePush` 2.5 and `WORKER_AI.edgeBuffer` 140. The
   shipped code reproduces the "ship" row exactly.
+
+**8.3 hour check** (seeds 1 / 7, autobuy All):
+
+| metric                          | 4.14.0 (1 / 7)                            | 4.15.0 (1 / 7)                           |
+| ------------------------------- | ----------------------------------------- | ---------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h | 29 / 94 / 166 / 218, 44 / 106 / 172 / 224 | 33 / 92 / 166 / 217, 30 / 92 / 158 / 212 |
+| lowest colony hp, any step      | 68 / 92                                   | 56 / 88                                  |
+| first prestige                  | just before 5 h / 4.5 h                   | just before 5 h / just before 5 h        |
+| prestige count @ 8 h            | 64 / 62                                   | 68 / 62                                  |
+| workers lost @ 8 h              | 40 / 29                                   | 33 / 36                                  |
+
+No stall: upgrades climb at every half hour checkpoint on both seeds. Seed 1
+is level with 4.14.0. Seed 7 ends 5% behind it, but 4.14.0's seed 7 was the
+run that reached Tier 3 in the first hour; 212 is in line with 4.13.0 on the
+same seed (216). Two seeds say nothing about losses over a long run (33 and 36
+against 40 and 29, the same total): most knockouts happen in the first hour,
+before the shield is maxed, and that is where the 16 seed table above measures
+the change. If a later release needs the long-run loss number, run the 16
+seeds for 2 hours instead of reading it from this check.
