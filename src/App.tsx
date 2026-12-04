@@ -1162,7 +1162,10 @@ export default function App() {
               <div
                 className={cn(
                   "absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100",
-                  fieldFull.full ? "top-3" : "top-24 land:top-3"
+                  // Full screen: toasts own the top right, so on a phone the chip moves out of their way.
+                  fieldFull.full
+                    ? "top-3 land:left-[max(0.75rem,env(safe-area-inset-left))] land:translate-x-0 phone:portrait:bottom-[max(0.75rem,env(safe-area-inset-bottom))] phone:portrait:top-auto"
+                    : "top-24 land:top-3"
                 )}
                 role="status"
               >
@@ -1340,6 +1343,7 @@ export default function App() {
 
       <NotificationStack
         notifications={uiGame.notifications}
+        topRight={fieldFull.full}
         onDismiss={(id) =>
           mutateGame((next) => {
             dismissNotification(next, id);

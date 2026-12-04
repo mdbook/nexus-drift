@@ -37,7 +37,7 @@ The button in the field's top right corner toggles `useFieldFullscreen` (`src/ho
 
 - **The layout does the filling**: the shell goes `invisible` and the field card alone opts back in with `visible !fixed inset-0`. The card's header row, the achievement ribbon and the footer HUD are not shown, and the footer inset is dropped. Nothing is unmounted, so leaving the mode restores the page as it was.
 - **Browser full screen is an extra**: `requestFullscreen` is called where it exists (not iPhone Safari). Leaving browser full screen (Esc, a system gesture) leaves the mode via `fullscreenchange`; Esc also works without it.
-- Overlays that render outside the shell (toasts, worker popover, tooltips, tour, dialogs) stay on top. Starting the tour leaves the mode first.
+- Overlays that render outside the shell (toasts, worker popover, tooltips, tour, dialogs) stay on top. Toasts move to the top right, beside the leave button (`NotificationStack` `topRight`), and stack downward; the pick-then-send chip moves to the top left on a sideways phone and to the bottom on an upright one so the two never overlap. Starting the tour leaves the mode first.
 - Upright screens only gain sky, so a `portrait:` hint asks the player to turn the screen.
 - Anything new inside the shell that must show in full screen has to live inside the field card.
 

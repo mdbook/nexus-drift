@@ -25,7 +25,8 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           "A new button in the top right corner of the field fills the screen with it. Press it again, or Esc, to come back.",
           "On a computer, a tablet or an Android phone the browser goes full screen too. On an iPhone the field fills the browser window.",
-          "Everything still works in there: tap workers, send them to nodes, mark enemies. Toasts still show.",
+          "Everything still works in there: tap workers, send them to nodes, mark enemies.",
+          "Notifications show in the top right corner while the field is full screen.",
           "The world is wide, so a phone held upright gets a hint to turn sideways.",
         ],
       },

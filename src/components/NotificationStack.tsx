@@ -115,20 +115,28 @@ type Props = {
   notifications: readonly Notification[];
   onDismiss: (id: string) => void;
   onAction: (action: NotificationAction) => void;
+  /** Full screen field: stack down from the top right, beside the leave button. */
+  topRight?: boolean;
 };
 
 export const NotificationStack = memo(function NotificationStack({
   notifications,
   onDismiss,
   onAction,
+  topRight = false,
 }: Props) {
+  const enterY = topRight ? -24 : 24;
   const visible = notifications.slice(0, NOTIFICATION_VISIBLE_LIMIT);
 
   return (
     <div
       // Desktop: lower-left of the field, above its footer strip, so toasts never
       // sit on the sidebar's buy buttons. Phone keeps the bottom-right corner.
-      className="pointer-events-none fixed bottom-4 right-3 z-30 flex w-[min(340px,calc(100vw-1.5rem))] flex-col-reverse gap-2 lg:bottom-28 lg:left-[max(2.5rem,calc(50vw-920px))] lg:right-auto phone:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] land:bottom-2 land:left-[max(0.5rem,env(safe-area-inset-left))] land:right-auto land:w-[min(300px,45vw)]"
+      className={
+        topRight
+          ? "pointer-events-none fixed right-[calc(max(0.5rem,env(safe-area-inset-right))+2.75rem)] top-[max(0.5rem,env(safe-area-inset-top))] z-30 flex w-[min(340px,calc(100vw-4rem))] flex-col gap-2 land:w-[min(300px,45vw)]"
+          : "pointer-events-none fixed bottom-4 right-3 z-30 flex w-[min(340px,calc(100vw-1.5rem))] flex-col-reverse gap-2 lg:bottom-28 lg:left-[max(2.5rem,calc(50vw-920px))] lg:right-auto phone:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] land:bottom-2 land:left-[max(0.5rem,env(safe-area-inset-left))] land:right-auto land:w-[min(300px,45vw)]"
+      }
       role="region"
       aria-label="Notifications"
     >
@@ -137,9 +145,9 @@ export const NotificationStack = memo(function NotificationStack({
           <motion.div
             key={notification.id}
             layout
-            initial={{ y: 24, opacity: 0, scale: 0.96 }}
+            initial={{ y: enterY, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 24, opacity: 0, scale: 0.96, transition: { duration: 0.22 } }}
+            exit={{ y: enterY, opacity: 0, scale: 0.96, transition: { duration: 0.22 } }}
             transition={{ type: "spring", stiffness: 280, damping: 26 }}
             className="pointer-events-auto"
           >
