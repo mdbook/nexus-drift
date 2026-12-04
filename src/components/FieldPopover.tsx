@@ -31,6 +31,8 @@ type FieldPopoverProps = {
   onClose: () => void;
   onSendHome: (agentId: number) => void;
   onCancelOrder: (agentId: number) => void;
+  /** Pick this worker; the next node the player taps is where it goes. */
+  onPickTarget: (agentId: number) => void;
   onMarkPriority: (enemyId: number) => void;
 };
 
@@ -62,6 +64,7 @@ export function FieldPopover({
   onClose,
   onSendHome,
   onCancelOrder,
+  onPickTarget,
   onMarkPriority,
 }: FieldPopoverProps) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -117,6 +120,7 @@ export function FieldPopover({
             agentId={target.id}
             onSendHome={onSendHome}
             onCancelOrder={onCancelOrder}
+            onPickTarget={onPickTarget}
             onClose={onClose}
           />
         )}
@@ -181,12 +185,14 @@ function WorkerBody({
   agentId,
   onSendHome,
   onCancelOrder,
+  onPickTarget,
   onClose,
 }: {
   game: GameState;
   agentId: number;
   onSendHome: (id: number) => void;
   onCancelOrder: (id: number) => void;
+  onPickTarget: (id: number) => void;
   onClose: () => void;
 }) {
   const agent = game.agents.find((a) => a.id === agentId);
@@ -241,6 +247,13 @@ function WorkerBody({
           }}
         />
       )}
+      <ActionButton
+        label="Send to a node"
+        onClick={() => {
+          onPickTarget(agent.id);
+          onClose();
+        }}
+      />
       <ActionButton
         label="Send home"
         onClick={() => {

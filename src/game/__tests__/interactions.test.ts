@@ -231,6 +231,26 @@ describe("worker suggestion (4.0 phase 2)", () => {
     expect(healthy.suggestedTarget).toMatchObject({ kind: "node", id: String(node.id) });
   });
 
+  it("suggestWorkerToNode with an agentId sends that worker, not the nearest, and refuses an ineligible one", () => {
+    const state = baseState();
+    const node = makeNode({ id: 8502, x: 500, y: 300 });
+    state.nodes = [node];
+    const [near, picked] = state.agents.filter((a) => a.active);
+    near.x = node.x + 10;
+    near.y = node.y;
+    picked.x = node.x + 300;
+    picked.y = node.y;
+
+    expect(suggestWorkerToNode(state, node.id, undefined, picked.id)).toBe(true);
+    expect(near.suggestedTarget).toBeUndefined();
+    expect(picked.suggestedTarget).toMatchObject({ kind: "node", id: String(node.id) });
+
+    picked.suggestedTarget = undefined;
+    picked.rebootTicks = 30;
+    expect(suggestWorkerToNode(state, node.id, undefined, picked.id)).toBe(false);
+    expect(near.suggestedTarget).toBeUndefined();
+  });
+
   it("4.4.1: a corrupted node nudges an eligible miner, NOT a nearer corruption-blocked non-miner", () => {
     // Repro for the prod 4.4.0 bug: clicking a corrupted gem node stamped the
     // nearest worker of ANY kind. When that was a non-miner, the sim's corruption

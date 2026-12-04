@@ -23,12 +23,15 @@ import { clamp, dist, elapsedTicks } from "@/game/utils";
  * node is heavily corrupted (`corruption > WORKER_AI.corruptionHardAvoidAbove`),
  * mirroring the sim's own corruption hard-block so we never stamp a worker the
  * sim would refuse to move (which would draw a dead "tasked" lead-line). Returns
- * true when a worker was nudged; false when no eligible worker exists.
+ * true when a worker was nudged; false when no eligible worker exists. With
+ * `agentId` the same rules apply to that one worker only.
  */
 export function suggestWorkerToNode(
   state: GameState,
   nodeId: number,
-  clickXY?: { x: number; y: number }
+  clickXY?: { x: number; y: number },
+  /** Send THIS worker instead of the nearest one (pick-a-worker-then-send). Same eligibility rules. */
+  agentId?: number
 ): boolean {
   const node = state.nodes.find((n) => n.id === nodeId);
   if (!node) return false;
@@ -49,6 +52,7 @@ export function suggestWorkerToNode(
   let best: GameState["agents"][number] | null = null;
   let bestDist = Infinity;
   for (const agent of state.agents) {
+    if (agentId !== undefined && agent.id !== agentId) continue;
     if (!agent.active || agent.hp <= 0 || agent.corrupted) continue;
     if (agent.rebootTicks > 0 || agent.disabledTicks > 0) continue;
     if (agent.evadeTicks > 0) continue; // don't override an actively-fleeing worker

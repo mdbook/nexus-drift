@@ -93,6 +93,8 @@ type FieldSvgProps = {
   game: GameState;
   derived: DerivedState;
   interactions?: FieldInteractionHandlers;
+  /** Worker the player picked to send; drawn with a selection ring until they tap a node. */
+  pickedWorkerId?: number | null;
 };
 
 const CITY_PALETTE = [
@@ -643,7 +645,7 @@ function renderHomeDistrict(
   );
 }
 
-function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
+function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvgProps) {
   const lowFxMode = useLowFxMode();
   // Touch-target sizing: enlarge invisible field hit-halos to the ~44px touch
   // minimum on coarse pointers (iPad/phone). Desktop keeps precise small halos.
@@ -2505,6 +2507,18 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
                   cy={agent.y + bob}
                   r={coarsePointer ? 28 : 18}
                   fill="rgba(0,0,0,0.001)"
+                />
+              )}
+              {agent.id === pickedWorkerId && (
+                <circle
+                  cx={agent.x}
+                  cy={agent.y + bob}
+                  r={20}
+                  fill="none"
+                  stroke="rgba(120,220,255,0.9)"
+                  strokeWidth="2"
+                  strokeDasharray="5 4"
+                  style={{ pointerEvents: "none" }}
                 />
               )}
               {/* 4.1.0 Fix 1(c) / 4.4.2: HONORED "tasked" nudge indicator — a

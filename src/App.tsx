@@ -349,6 +349,14 @@ export default function App() {
   const [popover, setPopover] = useState<{ target: PopoverTarget; anchor: { x: number; y: number } } | null>(
     null
   );
+  // Pick-then-send: the worker chosen in its popover; the next node tap sends it.
+  // The ref mirrors the state so the memoized field handlers stay stable.
+  const [pickedWorkerId, setPickedWorkerId] = useState<number | null>(null);
+  const pickedWorkerRef = useRef<number | null>(null);
+  const pickWorker = useCallback((id: number | null) => {
+    pickedWorkerRef.current = id;
+    setPickedWorkerId(id);
+  }, []);
   const [initialGame] = useState(() => {
     const loaded = loadSavedState();
     const savedAt = loadSavedAt();
@@ -389,6 +397,16 @@ export default function App() {
   const hasActiveEvents = derived.activeEvents.length > 0;
   const unlockedAchievementIds = (Object.keys(game.achievements) as AchievementId[]).reverse();
   const fieldFooterInsetClass = "mb-[124px] lg:mb-[83px]";
+  const pickedWorker =
+    pickedWorkerId === null ? undefined : game.agents.find((a) => a.id === pickedWorkerId && a.active);
+  useEffect(() => {
+    if (pickedWorkerId === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") pickWorker(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pickedWorkerId, pickWorker]);
   const speedOptions = adminOpen || !isPublicSpeed(speed) ? ADMIN_SPEED_PRESETS : PUBLIC_SPEEDS;
 
   useEffect(() => {
@@ -516,6 +534,16 @@ export default function App() {
       },
       // 4.0 Phase 2 — node click stays a DIRECT soft nudge (no popover for nodes).
       onNodeClick: (nodeId: number) => {
+        const picked = pickedWorkerRef.current;
+        if (picked !== null) {
+          pickWorker(null);
+          mutateGame((next) => {
+            if (!suggestWorkerToNode(next, nodeId, undefined, picked)) {
+              appendLog(next, "That worker can't go there right now.", "system");
+            }
+          });
+          return;
+        }
         mutateGame((next) => {
           // 4.5.0 — order toggle: clicking a node a worker is already committed to
           // CANCELS that order (returns it to normal AI) instead of re-stamping it.
@@ -576,7 +604,7 @@ export default function App() {
         });
       },
     }),
-    [mutateGame, cancelLeadRaf]
+    [mutateGame, cancelLeadRaf, pickWorker]
   );
 
   // 4.0 — manual purchase + autobuy-flag controls, wired through the same
@@ -881,8 +909,30 @@ export default function App() {
             )}
 
             <div className={`min-h-0 flex-1 overflow-hidden rounded-[20px] ${fieldFooterInsetClass}`}>
-              <FieldSvg game={fieldGame} derived={derived} interactions={fieldInteractions} />
+              <FieldSvg
+                game={fieldGame}
+                derived={derived}
+                interactions={fieldInteractions}
+                pickedWorkerId={pickedWorker ? pickedWorker.id : null}
+              />
             </div>
+            {pickedWorker && (
+              <div
+                className="absolute left-1/2 top-16 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100"
+                role="status"
+              >
+                <span>
+                  Tap a node to send {pickedWorker.kind} #{pickedWorker.id}
+                </span>
+                <button
+                  type="button"
+                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.16em] text-white/65 transition hover:bg-white/10 hover:text-white"
+                  onClick={() => pickWorker(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
 
             <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5 bg-slate-950/90">
               <div className="border-b border-white/5">
@@ -1061,6 +1111,7 @@ export default function App() {
           onClose={() => setPopover(null)}
           onSendHome={onPopoverSendHome}
           onCancelOrder={onPopoverCancelOrder}
+          onPickTarget={pickWorker}
           onMarkPriority={onPopoverMarkPriority}
         />
       )}
