@@ -393,3 +393,87 @@ that matters.
 No stall: upgrades climb at every hourly checkpoint and gold never pins at 0.
 First prestige stays in the same 5 to 6 hour window the 4.1 entry measured
 (about 333 and 350 min), so the earlier start does not pull the prestige loop in.
+
+## 4.11.0: Hauling
+
+Workers carry what they mine and bank it at their home pad
+([workers.md](workers.md), Hauling). Half of the gold, ore, gems and energy
+income moved onto that cargo (`ECONOMY.passiveShare` 0.5). The goal for the
+numbers: same pace as 4.8.0, with the hauled half exposed to play.
+
+**Starting point:** on 4.10.1 mined nodes were about 2% of income (231 units
+mined in 40 minutes against roughly 10K ore of passive income), so carrying only
+the old node payouts changed nothing measurable.
+
+### Rejected first cut: bigger node yields
+
+`MINING.yield` raised to gold 150 / ore 150 / gems 15 / energy 11, paid into the
+packs as the node is worked, times the combo. Two failures:
+
+- **Seed luck.** Which node kinds spawn near the workers decided the run. At 40
+  minutes seeds 1 / 3 / 7 had 28 / 24 / 21 upgrades, and seed 7 never reached
+  Tier 2 while about 8K ore sat unused. Gold is the bottleneck and seed 7 hauled
+  almost none.
+- **Late runaway.** Node payouts scale with mining damage (miner and drill
+  levels), foundry and the combo, which was harmless at 2% of income. At 120
+  minutes seed 1 hauled 68 gold/s against 1.9 passive and had 147 upgrades
+  (4.8.0: 93).
+
+### Shipped
+
+| constant                   | value                                          |
+| -------------------------- | ---------------------------------------------- |
+| `ECONOMY.passiveShare`     | 0.5                                            |
+| `HAULING.capacity`         | miner 24, runner 32, drone 24 mining ticks     |
+| `HAULING.loadShare`        | gold 0.027, ore 0.078, gems 0.026, energy 0.03 |
+| `HAULING.critBonusTicks`   | 6                                              |
+| `WORKER_AI.haulNeedWeight` | 0.45                                           |
+| `MINING.yield`             | removed                                        |
+
+- **Packs follow the income rate.** One mining tick loads
+  `hauled target rate * tick seconds / (crew * loadShare[kind])`, times foundry,
+  event yield and node corruption. `loadShare` is the share of crew time spent
+  loading that resource, measured as banked cargo over target (so cargo lost to
+  downed workers is priced in). The four shares add up to 0.16: a worker spends
+  most of its time walking, fleeing and hauling.
+- **The combo multiplies critical hauls only** (a bonus of 6 ticks of load). On
+  every pack it would have been +75% hauled income at minute 30 (combo 1.75) and
+  +450% at minute 120 (combo 5.5).
+- **Haul need** steers node choice toward the resource whose hauled income is
+  furthest behind its target. This is what removed the seed spread.
+
+### Result, first 40 minutes
+
+`npm run sim -- --seed N --ticks 72728 --every 9091 --state`, autobuy = all,
+seeds 1, 3, 7, 11, 23, 42, 5 and 99.
+
+| minute | upgrades 4.8.0 | upgrades 4.11.0, average | range    |
+| ------ | -------------- | ------------------------ | -------- |
+| 5      | 5              | 5.4                      | 4 to 6   |
+| 10     | 8              | 7.9                      | 6 to 10  |
+| 15     | 12             | 11.2                     | 7 to 14  |
+| 20     | 15             | 14.1                     | 9 to 17  |
+| 30     | 20             | 19.6                     | 17 to 22 |
+| 40     | 24             | 23.1                     | 21 to 26 |
+
+Tier 1 by minute 20 on 7 of 8 seeds (seed 23 at minute 25), Tier 2 by minute 40
+on 4 of 8 (4.8.0: minute 20 and minute 40). Banked cargo over target is about
+1.0 in the first 20 minutes and 0.5 to 0.6 from minute 20 to 60, when more
+enemies mean more fleeing and lost packs; it is back to 0.75 to 1.1 by minute 80.
+
+### Late-game check, 120 minutes
+
+`--ticks 240000 --every 54546`, seeds 1 / 7, with gold `loadShare` 0.028.
+
+| metric                   | 4.8.0 (1 / 7) | 4.11.0 (1 / 7) |
+| ------------------------ | ------------- | -------------- |
+| upgrades @ 120 min       | 93 / 91       | 92 / 89        |
+| Tier 5 checkpoint        | 90 min        | 90 min         |
+| colony hp from minute 30 | 75 to 100     | 82 to 99       |
+
+From minute 100 the haulers bank about twice their target: foundry (13 to 17
+levels, +5% each) and combo-scaled critical hauls. That is the upgrade paying
+off, and the totals above still match 4.8.0.
+
+`stats.mined` now counts units loaded, so "Mine 1,000 total resources" lands at
+about 8 minutes and the 10,000 one at about 50 minutes (they were hours away).
