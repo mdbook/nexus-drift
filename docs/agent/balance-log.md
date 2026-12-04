@@ -425,8 +425,8 @@ packs as the node is worked, times the combo. Two failures:
 | -------------------------- | ---------------------------------------------- |
 | `ECONOMY.passiveShare`     | 0.5                                            |
 | `HAULING.capacity`         | miner 24, runner 32, drone 24 mining ticks     |
-| `HAULING.loadShare`        | gold 0.027, ore 0.078, gems 0.026, energy 0.03 |
-| `HAULING.critBonusTicks`   | 6                                              |
+| `HAULING.loadShare`        | gold 0.026, ore 0.078, gems 0.026, energy 0.03 |
+| `HAULING.critBonusTicks`   | 2                                              |
 | `WORKER_AI.haulNeedWeight` | 0.45                                           |
 | `MINING.yield`             | removed                                        |
 
@@ -436,7 +436,7 @@ packs as the node is worked, times the combo. Two failures:
   loading that resource, measured as banked cargo over target (so cargo lost to
   downed workers is priced in). The four shares add up to 0.16: a worker spends
   most of its time walking, fleeing and hauling.
-- **The combo multiplies critical hauls only** (a bonus of 6 ticks of load). On
+- **The combo multiplies critical hauls only** (a bonus of 2 ticks of load). On
   every pack it would have been +75% hauled income at minute 30 (combo 1.75) and
   +450% at minute 120 (combo 5.5).
 - **Haul need** steers node choice toward the resource whose hauled income is
@@ -450,30 +450,49 @@ seeds 1, 3, 7, 11, 23, 42, 5 and 99.
 | minute | upgrades 4.8.0 | upgrades 4.11.0, average | range    |
 | ------ | -------------- | ------------------------ | -------- |
 | 5      | 5              | 5.4                      | 4 to 6   |
-| 10     | 8              | 7.9                      | 6 to 10  |
+| 10     | 8              | 7.6                      | 6 to 9   |
 | 15     | 12             | 11.2                     | 7 to 14  |
-| 20     | 15             | 14.1                     | 9 to 17  |
-| 30     | 20             | 19.6                     | 17 to 22 |
-| 40     | 24             | 23.1                     | 21 to 26 |
+| 20     | 15             | 13.8                     | 9 to 16  |
+| 30     | 20             | 19.1                     | 17 to 21 |
+| 40     | 24             | 22.8                     | 22 to 24 |
 
 Tier 1 by minute 20 on 7 of 8 seeds (seed 23 at minute 25), Tier 2 by minute 40
 on 4 of 8 (4.8.0: minute 20 and minute 40). Banked cargo over target is about
 1.0 in the first 20 minutes and 0.5 to 0.6 from minute 20 to 60, when more
-enemies mean more fleeing and lost packs; it is back to 0.75 to 1.1 by minute 80.
+enemies mean more fleeing and lost packs; it is back to 0.75 to 1.1 by minute 80
+(measured with gold `loadShare` 0.028 and 6 bonus ticks). Colony hp at the 5
+minute checkpoints ranges from 21 to 100 (4.8.0, seeds 1 / 7: 53 to 99).
 
-### Late-game check, 120 minutes
+### Stall check, 8.3 hours
 
-`--ticks 240000 --every 54546`, seeds 1 / 7, with gold `loadShare` 0.028.
+`--ticks 900000 --every 54546`, seeds 1 / 7, the same run as the 4.8.0 entry.
 
-| metric                   | 4.8.0 (1 / 7) | 4.11.0 (1 / 7) |
-| ------------------------ | ------------- | -------------- |
-| upgrades @ 120 min       | 93 / 91       | 92 / 89        |
-| Tier 5 checkpoint        | 90 min        | 90 min         |
-| colony hp from minute 30 | 75 to 100     | 82 to 99       |
+| metric                  | 4.8.0 (1 / 7)                  | 4.11.0 (1 / 7)                               |
+| ----------------------- | ------------------------------ | -------------------------------------------- |
+| upgrades @ 2 / 4 / 8 h  | 93 / 149 / 200, 91 / 156 / 201 | 91 / 161 / 213, 87 / 159 / 212               |
+| Tier 5 checkpoint       | 90 min                         | 90 min                                       |
+| colony hp, 30 min steps | 84 to 100                      | 79 to 100 after one 31 at minute 30 (seed 1) |
+| first prestige          | between 5 and 6 h              | just before 5 h                              |
+| prestige count @ 8 h    | 49 / 51                        | 74 / 68                                      |
 
-From minute 100 the haulers bank about twice their target: foundry (13 to 17
-levels, +5% each) and combo-scaled critical hauls. That is the upgrade paying
-off, and the totals above still match 4.8.0.
+No stall: upgrades climb at every checkpoint and gold never pins at 0. The late
+game still runs a little ahead of 4.8.0 (about 6% more upgrades at 8 hours, the
+first prestige roughly half an hour sooner and the prestige loop about 40%
+faster after that). Hauled gold over the passive rate, in a 60 second window,
+swings between 0.1 and 7 and sits near 2 to 4 around hour 4 to 5: foundry
+levels (+5% each) and critical hauls at combo 8 to 9.9.
+
+The crit bonus was tuned on this run, with gold `loadShare` 0.027 for the first two rows:
+
+| `critBonusTicks`    | upgrades @ 8 h | first prestige    | prestige count @ 8 h | upgrades @ 40 min (average) |
+| ------------------- | -------------- | ----------------- | -------------------- | --------------------------- |
+| 6                   | 233 / 225      | between 4 and 5 h | 85 / 78              | 23.1                        |
+| 4                   | 222 / 221      | just before 5 h   | 65 / 75              | 21.5 (6 seeds)              |
+| 2, gold share 0.026 | 213 / 212      | just before 5 h   | 74 / 68              | 22.8                        |
+
+Fewer bonus ticks cost early pace, so the gold share went from 0.027 to 0.026
+(slightly bigger gold packs) to put minute 40 back at 22 to 24. If the late
+game needs to come down further, the next lever is foundry on packs.
 
 `stats.mined` now counts units loaded, so "Mine 1,000 total resources" lands at
 about 8 minutes and the 10,000 one at about 50 minutes (they were hours away).
