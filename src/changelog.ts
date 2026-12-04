@@ -16,6 +16,37 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.11.0",
+    badge: "Heavy Lifting",
+    summary: "Workers now carry what they mine and have to bring it home.",
+    sections: [
+      {
+        title: "Hauling",
+        items: [
+          "Mining fills a worker's pack. When the pack is full the worker walks back to its pad at the base and unloads, and only then do you get the resources.",
+          "A small bar under each worker shows how full its pack is, in the colour of what it carries. Tap a worker to see the exact cargo.",
+          "A worker that goes down loses what it was carrying. A worker with a good load that has to run tries to run toward home.",
+          "About half of your income now comes from these deliveries. The other half still arrives on its own, and that half is what time away pays.",
+          "The rate on each resource pill and the wait on each buy button count both halves.",
+        ],
+      },
+      {
+        title: "Smarter crews",
+        items: [
+          "Workers lean toward the resource you are running short of, so a field with little gold on it no longer leaves you starved of gold while ore piles up.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "A pack is worth a slice of your income rate, so miner, drill and prestige upgrades raise deliveries the same way they raise automatic income. The pace of a run is about the same as before.",
+          "Foundry still adds 5% per level, now to every pack.",
+          "The combo now multiplies critical hauls only. A critical haul is a bonus load for the workers that break a node.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.10.1",
     badge: "Heads Up",
     summary: "Full screen now shows your resources along the top.",

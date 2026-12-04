@@ -174,6 +174,10 @@ export type Agent = {
    * doesn't path right back through the lane it just fled from.
    */
   spookedTicks: number;
+  /** 4.11 — what the worker is carrying, by resource. Banked only when it reaches its home pad. */
+  cargo: Record<VisibleResourceKey, number>;
+  /** 4.11 — how full the pack is, in mining ticks spent loading (see `HAULING.capacity`). */
+  cargoLoad: number;
   /**
    * 4.0 — soft player nudge stamped by `suggestWorkerToNode` (`kind: "node"`) or a
    * forced Send-home command stamped by `suggestWorkerHome` (`kind: "home"`, 4.1.0).
@@ -519,6 +523,8 @@ export type GameState = {
   lostDrone: LostDrone | null;
   lostWorkerFound: boolean;
   activeEvents: ActiveEvent[];
+  /** 4.11 — running average of hauled income per second, by resource (bumped on deposit, decays each tick). */
+  haulRate: Record<VisibleResourceKey, number>;
   eventModifiers: {
     yieldMultiplier: number;
     energyRate: number;
@@ -621,7 +627,10 @@ export type ProgressionDirector = {
 
 export type DerivedState = {
   resources: ResourceMap;
+  /** What arrives on its own each second (the passive share). Away progress pays this. */
   rates: ResourceMap;
+  /** 4.11 — what the haulers banked per second, averaged over the last minute. Display only. */
+  haulRates: Record<VisibleResourceKey, number>;
   fluxRate: number;
   totalIncome: number;
   targetXp: number;

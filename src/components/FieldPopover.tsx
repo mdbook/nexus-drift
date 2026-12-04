@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CITY_HP } from "@/game/balance";
+import { CITY_HP, HAULING } from "@/game/balance";
 import { TICK_WRAP } from "@/game/constants";
 import { isCloaked } from "@/game/enemyUtils";
 import { canWeaponActOnEnemy, describeWorkerReason, isPriorityMarked } from "@/game/interactions";
 import type { DerivedState, GameState } from "@/game/types";
-import { clamp } from "@/game/utils";
+import { CARGO_KEYS } from "@/game/factories";
+import { clamp, fmt } from "@/game/utils";
 
 /**
  * 4.0 Phase 3 — inspect popover for field entities. One popover is open at a
@@ -203,6 +204,12 @@ function WorkerBody({
   // 4.x — legibility: surface what the worker is heading to and a one-line "why"
   // reason, both read from agent locals the sim already computes (no sim change).
   const reason = describeWorkerReason(agent);
+  // 4.11 — what the worker is carrying home; it is banked at the home pad and lost if the worker goes down.
+  const cargoPct = (agent.cargoLoad / HAULING.capacity[agent.kind]) * 100;
+  const cargoLabel =
+    CARGO_KEYS.filter((key) => agent.cargo[key] >= 0.05)
+      .map((key) => `${fmt(agent.cargo[key])} ${key}`)
+      .join(", ") || "Empty";
   const targetNode = agent.target != null ? game.nodes.find((n) => n.id === agent.target) : undefined;
   const targetLabel =
     agent.suggestedTarget?.kind === "home"
@@ -216,6 +223,13 @@ function WorkerBody({
       <div className="space-y-1.5">
         <Row label="Task" value={agent.task} />
         <Row label="Target" value={targetLabel} />
+        <div>
+          <div className="mb-1 flex items-baseline justify-between gap-3 text-xs">
+            <span className="text-white/45">Cargo</span>
+            <span className="font-medium text-white/85">{cargoLabel}</span>
+          </div>
+          <Bar pct={cargoPct} tone="rgba(255,220,110,0.85)" />
+        </div>
         {reason && <Row label="State" value={reason} />}
         <div>
           <div className="mb-1 flex items-baseline justify-between text-xs">

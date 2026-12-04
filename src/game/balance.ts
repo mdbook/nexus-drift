@@ -625,12 +625,17 @@ export const COMBAT = {
 
 // 3.0.0: passive gold income and XP accumulation are dramatically slowed so
 // base progression keys off mining output rather than timer-style drip, and
-// sector level takes hours to climb. Mining yields themselves are also cut
-// (MINING.yield below) to anchor the overall gold curve against the new
-// upgrade costs.
+// sector level takes hours to climb. (The per-node mining yields that were cut
+// alongside are gone since 4.11: see HAULING.)
 export const ECONOMY = {
   prestigeMultiplier: 0.12,
   threatPenaltyFloor: 0.6,
+  /**
+   * 4.11 — share of the gold/ore/gems/energy rates that still arrives on its own.
+   * The rest has to be mined and hauled home (`HAULING.loadShare` sizes the packs to replace it).
+   * Score, city growth and autobuy keep reading the full nominal rates.
+   */
+  passiveShare: 0.5,
   threatPenaltyPerEnemy: 0.025,
   threatPenaltyPerShield: 0.015,
   rates: {
@@ -700,8 +705,6 @@ export const MINING = {
   corruptedDamagePenalty: 0.78,
   critChanceBase: 0.18,
   critChancePerBot: 0.01,
-  // 3.0.0: per-haul yields cut ~3× to keep the stretched upgrade curve honest.
-  yield: { gold: 4.5, ore: 3.4, gems: 1.2, energy: 1.8 } as Record<VisibleResourceKey, number>,
   contactRadiusMin: 24,
   contactRadiusRatio: 0.52,
 } as const;
@@ -1106,6 +1109,8 @@ export const WORKER_AI = {
   regroupPanicThreshold: 70,
   regroupWeight: 0.05,
   stickyThreshold: 0.64, // only switch target if candidate score is < this * current — lower = stickier
+  // 4.11 — how hard node choice leans toward the resource hauling is behind on (0 = off).
+  haulNeedWeight: 0.45,
   threatMemoryDecay: 0.92,
   threatMemoryGain: 0.18,
   cornerRotationCandidates: [
@@ -1233,6 +1238,31 @@ export const SCOUT_AI = {
   pairUpScoutCount: 2, // minimum active scouts needed before pair-up activates (lowered 3→2 in 3.0.0)
   pairUpCorruptionThreshold: 70, // node corruption% required before a second scout stacks
   cornerWallBuffer: 60,
+} as const;
+
+/**
+ * 4.11 — hauling. Mining no longer pays the bank: what is mined rides on the worker
+ * until it walks it to its home pad. `capacity` is in mining ticks (21 sim ticks, about
+ * 0.7 s each), so a pack takes the same time to fill at any upgrade level.
+ * A worker heads home once `cargoLoad >= capacity`; a worker that goes down loses its cargo.
+ * `loadShare` is the share of all crew time that goes into loading each resource, losses
+ * included (measured, see balance-log.md). It sizes a mining tick's load so that a crew
+ * keeping that pace hauls the non-passive half of the income rate. Raise a value to make
+ * that resource's packs smaller. There is no per-node yield any more.
+ * `critBonusTicks`: a critical haul adds this many mining ticks of load, times the combo.
+ * `rateWindowSeconds` is the averaging window of the hauled-income readout (`state.haulRate`).
+ */
+export const HAULING = {
+  rateWindowSeconds: 60,
+  capacity: { miner: 24, runner: 32, drone: 24 } as Record<WorkerKind, number>,
+  loadShare: { gold: 0.026, ore: 0.078, gems: 0.026, energy: 0.03 } as Record<VisibleResourceKey, number>,
+  critBonusTicks: 2,
+  /** How close to the home pad counts as delivered. */
+  depositRadius: 22,
+  /** A fleeing worker with at least this much of its pack filled bends its escape toward home. */
+  fleeHomeFill: 0.5,
+  /** Pull of that bend, on the scale of `WORKER_AI.regroupWeight`. */
+  fleeHomeWeight: 0.02,
 } as const;
 
 export const WORKERS_AT_HOME: Record<WorkerKind, { x: number; y: number; speed: number; task: TaskState }> = {

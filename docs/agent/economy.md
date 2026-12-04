@@ -48,8 +48,13 @@ The first miner upgrade is affordable on tick 1 by design, so a fresh run has a 
 
 Workers harvest assigned nodes with kind-specific behavior and crit chances.
 
-- Corrupted nodes yield less.
-- Foundry upgrades increase per-haul yield (respawn timing is unchanged — nodes respawn immediately on exhaustion).
+Since 4.11.0 income has two halves. `ECONOMY.passiveShare` (0.5) of the nominal gold, ore, gems and energy rates arrives on its own (`derived.rates`); the rest has to be mined and hauled home ([workers.md](workers.md), Hauling). `derived.totalIncome` stays nominal, so score, city growth and autobuy do not swing with the haulers. Away progress pays only the passive half.
+
+- One mining tick loads `hauledTargetRates(rates)[kind] * tickSeconds / (crew * HAULING.loadShare[kind])` into each working worker's pack. `loadShare` is the measured share of crew time spent loading that resource, so a crew at that pace hauls the missing half. Hauled income therefore follows upgrades, prestige and threat or corruption penalties exactly like the passive half. There is no per-node yield (`MINING.yield` is gone), and miner and drill damage only decide how fast a node breaks.
+- Corrupted nodes yield less (the load is scaled by the node's corruption).
+- Foundry upgrades add 5% load per level (respawn timing is unchanged: nodes respawn immediately on exhaustion). Event yield multipliers scale the load too.
+- The combo multiplies the critical haul bonus only. Before 4.11.0 it multiplied every node payout, which was about 2% of income.
+- `stats.mined` counts units loaded, so the 1,000 and 10,000 mining achievements land at about 8 minutes and 50 minutes.
 - Temporary cache nodes disappear on exhaustion instead of respawning.
 
 ### Node visuals must stay presentation-only

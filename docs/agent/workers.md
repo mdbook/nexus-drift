@@ -34,6 +34,7 @@ All subsystems that iterate `state.agents` must guard on `agent.active` before p
 - A current-target finish bonus for partially mined nodes.
 - A contested-by-evading-workers penalty (quadratic — third worker on a node is a strong deterrent).
 - Region-distance penalty biasing each kind toward its preferred field sector.
+- Haul need (4.11.0): `haulNeed(state)` scores each resource from -1 to 1 by how far its hauled income (banked over the readout window plus cargo riding in packs) is behind its target (`hauledTargetRates`). The node score is multiplied by `1 - WORKER_AI.haulNeedWeight (0.45) * need`, so workers lean toward the resource the colony is short of and away from one in glut. Which node kinds are on the field is luck; this is what keeps one run from starving of gold while ore piles up.
 
 Target selection filters to **live enemies** before scoring — death-fade enemies stay visual-only and cannot affect path threat, node crowding, or flee-direction retargeting.
 
@@ -101,6 +102,18 @@ Both cues follow the §Coarse-Pointer FX Budget — rings pulse only at full FX 
 - **Stuck-lead safety release (`FieldSvg.tsx`).** Pointer capture is acquired only at promotion, so a press released during the pre-promotion window whose `pointerup`/`pointercancel` never reaches the SVG (pointer left the element, a child swallowed it, the hold-timer promoted after the finger lifted, a tab switch, a window blur) could latch the lead gesture with no terminating event — stranding `state.leadPoint` so every worker swarmed a stale point indefinitely. A global `useEffect` installs window `pointerup`/`pointercancel`/`blur` + document `visibilitychange` backstops that force-clear any in-flight gesture (releasing capture + calling `onLeadEnd` when it had promoted). Listeners are removed on unmount (no leaks); the handler is idempotent with the normal `onFieldPointerUp` path.
 
 **Trace/headless neutrality:** `state.leadPoint` is UI-only-set (never headless/replay), so in a headless run it is always `undefined` and the whole lead block is a strict no-op — it does not run before `chooseWorkerTarget`, draws no rng, and touches no trace emit. The physical steer never perturbs the targeting decision or its single `recordWorkerTarget` record. Transient like `suggestedTarget`: defaulted `undefined` on init, cloned per tick, dropped on load (no SCHEMA bump). See `src/game/__tests__/leadPoint.test.ts` and [layout.md](layout.md) for the input gesture + FX marker.
+
+## Hauling (4.11.0)
+
+Mining does not pay the bank. What a worker mines rides in its pack (`Agent.cargo` per resource, `Agent.cargoLoad` in mining ticks) until it walks to its home pad.
+
+- **Loading**: `stepMining` adds one mining tick of load to every worker in contact with its target node. The load is a slice of the income rate, not of the node (see [economy.md](economy.md), Mining). A critical haul on the breaking tick adds `HAULING.critBonusTicks` ticks of load times the combo, without filling the pack.
+- **Capacity**: `HAULING.capacity` (miner 24, runner 32, drone 24 mining ticks, about 17 to 22 s of mining). A full worker stops mining, its task reads "Hauling" and `movement.ts` walks it to `homeX/homeY`.
+- **Banking**: `bankCargo` in `movement.ts` pays the pack into `state.resources` when any homebound worker comes within `HAULING.depositRadius` of its pad (full, sent home, recovering or fleeing), adds it to the `state.haulRate` readout, and forces a retarget.
+- **Risk**: a worker that goes down loses its cargo (`killWorker` logs it) and reboots empty. A fleeing worker with at least `HAULING.fleeHomeFill` of its pack bends its escape toward home.
+- **Display**: a bar under the worker shows pack fill in the colour of its main cargo (`FieldSvg.tsx`); the worker popover has a Cargo row; the resource pills and buy waits add `derived.haulRates` to the passive rate.
+
+Pack value must keep following the income rate. Do not tie it back to node yield or mining damage: the first cut did, and hauled gold reached 36 times the passive rate by hour 2 ([balance-log.md](balance-log.md), 4.11.0).
 
 ## Per-Agent Variance
 
@@ -171,7 +184,7 @@ Tightened so flee/work/damaged/traversing don't read as gear shifts. Maxed-panic
 
 ## Worker Death And Reboot
 
-When a worker's HP reaches 0 in `stepCombat`, the combat-death path sets `rebootTicks = WORKER.respawn.rebootDuration` (180 ticks ≈ 6 s), emits `state.workerDeathFlash`, and returns without teleporting. `movement.ts` parks the worker at home, linearly regens HP over the reboot window, and on expiry sets `spawnTick` and logs "worker redeployed".
+When a worker's HP reaches 0 in `stepCombat`, the combat-death path sets `rebootTicks = WORKER.respawn.rebootDuration` (180 ticks ≈ 6 s), emits `state.workerDeathFlash`, and returns without teleporting. `movement.ts` parks the worker at home, linearly regens HP over the reboot window, and on expiry sets `spawnTick` and logs "worker redeployed". Its cargo is lost (4.11.0).
 
 **Do not write the old instant-teleport-and-55%-HP path back.**
 
