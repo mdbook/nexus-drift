@@ -19,7 +19,7 @@ npm run format:check
 
 ## Test Coverage
 
-361 tests total across:
+364 tests total across:
 
 - `src/game/__tests__/advanceGame.test.ts` (152) — simulation invariants, subsystem behavior, achievement edge cases, projectile behavior, corruption linger, worker-slot gating/costs, surround-pressure combat, save/load round-trip, turret/scout/sentinel/city HP, multi-class enemy targeting, missile silo subsystem, worker class abilities, worker corruption + warden parasite latch, warden kill credit, sentinel cleanse, worker reboot, `stepWardenSpawn` gates, `xpForLevel` curve pin, `archiveLog` routing/cap/migration.
 - `src/game/__tests__/aiBehavior.test.ts` (30) — worker path safety, commitment, flee-direction retargeting, crowded-node avoidance, archetype targeting, brute target stability, squad bucketing, sentinel intercept priority, scout finish-bias, sticky retarget threshold, ambusher dash, ghost reposition, group dispersal, threat-field path weighting, spook memory.
@@ -35,6 +35,7 @@ npm run format:check
 - `src/game/__tests__/leadPoint.test.ts` (7) — 4.3.0 press-and-hold drag-to-lead: lead-point set/move/clear, workers herd toward the held point, distance falloff, fleeing worker ignores the pull, headless neutrality (`state.leadPoint` never touched on the sim/replay path), and (4.5.1) the FREE/anti-flicker guarantee — a held lead survives a full `advanceGame` tick at energy 0 (never auto-released) and workers still follow it at energy 0 (replaces the removed 4.4.0 energy drain-while-held / auto-release-on-bottom-out tests).
 - `src/game/__tests__/lore.test.ts` (9) — archive-lore unlock computation: entries unlock deterministically by progress thresholds, no duplicate/false unlocks, and the unlocked-lore set survives save/load migration.
 - `src/lib/tourPlacement.test.ts` (4) — tour coach-card placement: below the target, flipped above near the bottom edge, inside a screen-filling target, always clamped into the viewport; the outline box as the union of a target's children.
+- `src/lib/valueStore.test.ts` (3) — the per-frame value store behind the field: notifies on a new value, stays quiet on the same value, stops after unsubscribe.
 - `src/lib/versionCheck.test.ts` (7) — flat-version parsing, preview-version generation, semver comparison, `/version` fetch handling.
 - `src/lib/leadGesture.test.ts` (4) — `shouldEnterLeadMode` press-and-hold threshold: distinguishes a quick tap (suggest/inspect) from a hold-drag (lead) by time/displacement, plus the 4.5.0 de-twitch assertion (the old 150ms/8px tap stays a tap; thresholds are now 350ms/14px).
 - `src/hooks/useTooltip.test.ts` (2) — tooltip hook open/dismiss behavior (hover + tap-to-open, outside-dismiss).
