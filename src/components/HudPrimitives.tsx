@@ -70,9 +70,10 @@ export function StatTile({ label, value, tint }: { label: string; value: string 
  * Buy-button copy + tone for each unpurchasable reason. Tones stay inside the
  * existing HUD vocabulary (§Indicator Conventions): emerald `ready` for a live
  * buy, amber `warn` for a tier gate, cyan `calm` for a hard cap, and the muted
- * white "queue" wash for the ordinary "save up" state.
+ * white wash for the ordinary "save up" state, which shows the wait until the
+ * upgrade is affordable when passive income will get there.
  */
-function buyState(reason: PurchaseFailReason | undefined, minTier?: number) {
+function buyState(reason: PurchaseFailReason | undefined, minTier?: number, wait = "") {
   switch (reason) {
     case undefined:
       return { label: "Buy", title: "Purchase next level", tone: "text-emerald-100" };
@@ -85,7 +86,9 @@ function buyState(reason: PurchaseFailReason | undefined, minTier?: number) {
     case "maxed":
       return { label: "Maxed", title: "Fully upgraded", tone: "text-cyan-100/70" };
     case "insufficient":
-      return { label: "Queue", title: "Not enough resources yet", tone: "text-white/35" };
+      return wait
+        ? { label: wait, title: `Affordable in about ${wait}`, tone: "text-white/55" }
+        : { label: "Save up", title: "Not enough resources yet", tone: "text-white/35" };
   }
 }
 
@@ -94,6 +97,7 @@ export function UpgradeTile({
   level,
   cost,
   reason,
+  wait,
   autoOn,
   onBuy,
   onToggleAuto,
@@ -104,6 +108,8 @@ export function UpgradeTile({
   cost: Partial<Record<ResourceKey, number>>;
   /** Why this tile can't be bought right now; `undefined` means purchasable. */
   reason: PurchaseFailReason | undefined;
+  /** Short "time until affordable" label ("45s", "3m"); empty when unknown. */
+  wait?: string;
   /** Current per-upgrade autobuy opt-in (`upgradeAutoFlags[key] ?? false`). */
   autoOn: boolean;
   onBuy: () => void;
@@ -111,7 +117,7 @@ export function UpgradeTile({
   icon: ComponentType<{ className?: string }>;
 }) {
   const purchasable = reason === undefined;
-  const buy = buyState(reason, def.minTier);
+  const buy = buyState(reason, def.minTier, wait);
 
   return (
     <div

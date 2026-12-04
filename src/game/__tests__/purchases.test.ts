@@ -4,8 +4,10 @@ import { createInitialGameState } from "@/game/factories";
 import { getUpgradeDef } from "@/game/data";
 import { nextUpgradeCost } from "@/game/utils";
 import {
+  formatWait,
   purchaseFailReason,
   purchaseUpgrade,
+  secondsUntilAffordable,
   setUpgradeAutoFlag,
   setUpgradeAutoMaster,
 } from "@/game/purchases";
@@ -222,5 +224,27 @@ describe("autobuy respects the master/flag settings", () => {
 
     // Auto Miner is the cheapest rung, so the "all" ranking buys it first.
     expect(state.upgrades.miner).toBe(1);
+  });
+});
+
+describe("secondsUntilAffordable", () => {
+  const have: ResourceMap = { gold: 10, ore: 100, gems: 0, energy: 0, cores: 0, flux: 0 };
+  const rates: ResourceMap = { gold: 2, ore: 1, gems: 0, energy: 0, cores: 0, flux: 0 };
+
+  it("waits on the slowest missing resource", () => {
+    expect(secondsUntilAffordable({ gold: 50, ore: 130 }, have, rates)).toBe(30);
+  });
+
+  it("is 0 when affordable and Infinity when a missing resource has no income", () => {
+    expect(secondsUntilAffordable({ gold: 10, ore: 100 }, have, rates)).toBe(0);
+    expect(secondsUntilAffordable({ gems: 1 }, have, rates)).toBe(Infinity);
+  });
+
+  it("formats the wait for a button label", () => {
+    expect(formatWait(44.2)).toBe("45s");
+    expect(formatWait(61)).toBe("2m");
+    expect(formatWait(7200)).toBe("2h");
+    expect(formatWait(Infinity)).toBe("");
+    expect(formatWait(0)).toBe("");
   });
 });

@@ -7,8 +7,8 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
 import { idleModeButtonClass, idleModeDotClass, isIdleModeActive } from "@/components/idleModeButton";
 import { TICK_MS } from "@/game/constants";
-import { resourceDefs, upgradeDefs } from "@/game/data";
-import { purchaseFailReason } from "@/game/purchases";
+import { upgradeDefs } from "@/game/data";
+import { formatWait, purchaseFailReason, secondsUntilAffordable } from "@/game/purchases";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
 import { nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
 import { PANEL_CLASS } from "@/theme";
@@ -41,6 +41,7 @@ export const Sidebar = memo(function Sidebar({
   onSetAutoMaster,
 }: SidebarProps) {
   const spawnCadenceSeconds = (derived.progression.spawnIntervalTicks * TICK_MS) / 1000;
+  const rates = { ...derived.rates, flux: derived.fluxRate };
   const visibleUpgrades = upgradeDefs.filter((def) => {
     // Always show upgrades the player has already invested in, even if their
     // tier later drops below the gate (or an admin preset jumped them past it).
@@ -87,17 +88,6 @@ export const Sidebar = memo(function Sidebar({
             </span>
           </div>
           <Progress value={stabilityPct} className="mt-2 h-2 bg-white/10" />
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {resourceDefs.map((resource) => (
-            <div key={resource.key} className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">{resource.label}</div>
-              <div className="mt-1 text-sm font-medium" style={{ color: resource.tint }}>
-                +{derived.rates[resource.key].toFixed(2)}/s
-              </div>
-            </div>
-          ))}
         </div>
       </Card>
 
@@ -177,6 +167,7 @@ export const Sidebar = memo(function Sidebar({
                 level={game.upgrades[def.key]}
                 cost={cost}
                 reason={purchaseFailReason(game, def.key, { derived })}
+                wait={formatWait(secondsUntilAffordable(cost, game.resources, rates))}
                 autoOn={game.upgradeAutoFlags[def.key] ?? false}
                 onBuy={() => onPurchase(def.key)}
                 onToggleAuto={() => onToggleAuto(def.key)}
