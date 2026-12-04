@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { advanceGame } from "@/game/advanceGame";
+import { applyAwayProgress } from "@/game/awayProgress";
 import { TICK_MS } from "@/game/constants";
 import { cloneGameState } from "@/game/factories";
 import { saveGameState } from "@/game/persistence";
@@ -115,15 +116,32 @@ export function useGameLoop(initialGameState: GameState, speedMultiplier = 1): S
   useEffect(() => {
     // The 30s autosave alone loses whatever happened since the last one when the
     // tab closes, so flush on hide too (pagehide covers closes Safari reports late).
-    const flushSave = () => saveGameState(gameRef.current);
+    // A hidden tab does not tick, so its state was last live at the hide time:
+    // stamp saves with that, or closing a hidden tab would forget the hidden stretch.
+    const flushSave = () => saveGameState(gameRef.current, hiddenAtRef.current ?? Date.now());
     const onVisibility = () => {
       if (document.hidden) {
-        hiddenAtRef.current = performance.now();
+        hiddenAtRef.current = Date.now();
         flushSave();
       } else if (hiddenAtRef.current !== null) {
+        const awayMs = Date.now() - hiddenAtRef.current;
         lastTimeRef.current = performance.now();
         accumulatorRef.current = 0;
         hiddenAtRef.current = null;
+        const next = cloneGameState(gameRef.current);
+        if (applyAwayProgress(next, awayMs)) {
+          const nextDerived = computeDerived(next);
+          gameRef.current = next;
+          setSnapshot((prev) => ({
+            ...prev,
+            game: next,
+            derived: nextDerived,
+            uiGame: next,
+            uiDerived: nextDerived,
+          }));
+          // Save the credit now so a quick close cannot credit the same stretch again on load.
+          flushSave();
+        }
       }
     };
 

@@ -67,7 +67,8 @@ import {
 } from "@/game/interactions";
 import { FieldPopover, type PopoverTarget } from "@/components/FieldPopover";
 import { V4OnboardingCard } from "@/components/V4OnboardingCard";
-import { clearSavedState, loadSavedState } from "@/game/persistence";
+import { applyAwayProgress } from "@/game/awayProgress";
+import { clearSavedState, loadSavedAt, loadSavedState } from "@/game/persistence";
 import { purchaseUpgrade, setUpgradeAutoFlag, setUpgradeAutoMaster } from "@/game/purchases";
 import type { GameState, UpgradeKey, VisibleResourceKey } from "@/game/types";
 import { clamp, fmt, appendLog } from "@/game/utils";
@@ -349,7 +350,12 @@ export default function App() {
   const [popover, setPopover] = useState<{ target: PopoverTarget; anchor: { x: number; y: number } } | null>(
     null
   );
-  const [initialGame] = useState(loadSavedState);
+  const [initialGame] = useState(() => {
+    const loaded = loadSavedState();
+    const savedAt = loadSavedAt();
+    if (savedAt !== null) applyAwayProgress(loaded, Date.now() - savedAt);
+    return loaded;
+  });
   const { open: adminOpen, setOpen: setAdminOpen } = useAdminPanel();
   const { game, derived, uiGame, uiDerived, mutateGame } = useGameLoop(initialGame, speed);
   const {

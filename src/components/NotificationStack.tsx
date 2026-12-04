@@ -15,11 +15,14 @@
 
 import { memo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Award, AlertTriangle, BookOpen, X } from "lucide-react";
+import { Award, AlertTriangle, BookOpen, Clock, X } from "lucide-react";
 import { ACHIEVEMENT_DEFS } from "@/game/achievements";
+import { formatAwayDuration } from "@/game/awayProgress";
 import { NOTIFICATION_VISIBLE_LIMIT } from "@/game/notifications";
+import { fmt } from "@/game/utils";
 import type {
   AchievementNotification,
+  AwayNotification,
   EnemyDiscoveredNotification,
   Notification,
   NotificationTone,
@@ -172,6 +175,8 @@ function NotificationCard({
       return <AchievementBody notification={notification} onDismiss={onDismiss} />;
     case "enemy-discovered":
       return <EnemyDiscoveredBody notification={notification} onDismiss={onDismiss} onAction={onAction} />;
+    case "away":
+      return <AwayBody notification={notification} onDismiss={onDismiss} />;
   }
 }
 
@@ -286,6 +291,37 @@ function EnemyDiscoveredBody({
             <BookOpen className="h-3 w-3" />
             View archive
           </button>
+        </div>
+      </div>
+      <DismissButton onClick={onDismiss} accent="text-white/70" />
+    </NotificationFrame>
+  );
+}
+
+const AWAY_KEYS = ["gold", "ore", "gems", "energy"] as const;
+
+function AwayBody({ notification, onDismiss }: { notification: AwayNotification; onDismiss: () => void }) {
+  const tone = TONE[notification.tone];
+  const gains = AWAY_KEYS.filter((key) => notification.gains[key] >= 1)
+    .map((key) => `+${fmt(notification.gains[key])} ${key}`)
+    .join(", ");
+  const duration = formatAwayDuration(notification.creditedMs);
+
+  return (
+    <NotificationFrame tone={tone} ariaLabel={`While you were away for ${duration}: ${gains || "no change"}`}>
+      <div className={`mt-0.5 shrink-0 ${tone.accent}`}>
+        <Clock className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div
+          className={`flex items-center gap-1.5 text-[9px] uppercase tracking-[0.22em] ${tone.badge.split(" ").slice(-1)[0]}`}
+        >
+          <span className={`h-1 w-1 rounded-full ${tone.dot}`} />
+          While you were away
+        </div>
+        <div className={`mt-0.5 truncate text-sm font-semibold ${tone.accent}`}>{duration} of passive income</div>
+        <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/55">
+          {gains || "The colony held steady."}
         </div>
       </div>
       <DismissButton onClick={onDismiss} accent="text-white/70" />
