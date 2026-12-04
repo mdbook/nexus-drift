@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { placeCoach, type Box } from "@/lib/tourPlacement";
+import { placeCoach, unionBox, type Box } from "@/lib/tourPlacement";
 
 /**
  * Optional guided tour. Each step points at an element tagged `data-tour="<target>"`
  * and never blocks the game underneath: the player can click through it at any time.
- * To add a step, tag the element and add an entry here.
+ * To add a step, tag the element and add an entry here. Add `data-tour-fit` when the
+ * outline should hug the element's children instead of its own box.
  */
 const STEPS: readonly { target: string; title: string; body: string }[] = [
   {
@@ -56,8 +57,12 @@ export function Tour({ onClose }: { onClose: () => void }) {
     el?.scrollIntoView({ block: "nearest" });
     // A step whose element is missing on this layout measures as null and the card centres itself.
     const measure = () => {
-      const r = el?.getBoundingClientRect();
-      setBox(r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null);
+      if (!el) return setBox(null);
+      // `data-tour-fit` outlines the element's children, for a grid whose own box is wider than what it holds.
+      const rects = el.hasAttribute("data-tour-fit")
+        ? Array.from(el.children, (child) => child.getBoundingClientRect())
+        : [el.getBoundingClientRect()];
+      setBox(unionBox(rects.map((r) => ({ left: r.left, top: r.top, width: r.width, height: r.height }))));
     };
     measure();
     window.addEventListener("resize", measure);

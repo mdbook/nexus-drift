@@ -133,8 +133,7 @@ export const upgradeDefs: UpgradeDef[] = [
     label: "Focused Beam",
     baseCost: { gold: 600, cores: 2 } satisfies Partial<Record<ResourceKey, number>>,
     growth: UPGRADES.focusedBeam.growth,
-    effectText:
-      "Extends turret beam range (+6px/level, capped by TURRET.rangeMax). All turret shots are now instant-hit.",
+    effectText: "Longer turret beam range (+6 per level, up to the range cap). Turret shots hit instantly.",
     minTier: 4,
   },
   {
@@ -143,8 +142,7 @@ export const upgradeDefs: UpgradeDef[] = [
     // 4.4.0: gems added as a sink (high-value late upgrade).
     baseCost: { gold: UPGRADES.missileLauncher.baseCost, gems: GEM_UPGRADE_COST.missileLauncher },
     growth: UPGRADES.missileLauncher.growth,
-    effectText:
-      "Long-range missile silos — few shots, big hits, massive range. +12 dmg / level (costs gems).",
+    effectText: "Long-range missile silos: few shots, big hits, massive range. +12 dmg / level (costs gems).",
   },
 ];
 

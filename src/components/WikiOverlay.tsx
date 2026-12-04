@@ -884,7 +884,7 @@ const CATEGORIES: WikiCategory[] = [
         preview: TURRET_PREVIEW,
         lore: "Turrets do not show up until the sector starts taking real hits. They are perimeter weapons — short range, fast cadence, plain and endlessly repairable — and they go in the ground the day the first brute walks the line. Sustained assault breaks them, and the hull reboots at half health: scarred, ready, already reacquiring.",
         notes: [
-          "Unlocks at Tier 3 (Raid). Brutes and sappers are the design target.",
+          "Unlocks at Tier 2 (Skirmish). Brutes and sappers are the design target.",
           "Breaks under concentrated pressure; reboots rather than dies.",
           "Lane coverage only; will not chase.",
         ],
@@ -994,9 +994,9 @@ const CATEGORIES: WikiCategory[] = [
         tagline: "More hands. Late. Expensive. Conditional.",
         lore: "Each worker kind starts with exactly one active unit and two dormant slots. Unlocking those slots takes both upgrade investment and sector advancement — the colony has to want them and deserve them. A recovered lost drone is the one recorded exception.",
         notes: [
-          "Second slot gates at upgrade level 3 plus sector level 22.",
-          "Third slot gates at upgrade level 10 plus sector level 42.",
-          "Slot purchases cost flux and cores on top of gold.",
+          "Second slot gates at upgrade level 3 plus sector level 10.",
+          "Third slot gates at upgrade level 6 plus sector level 22.",
+          "Slot purchases cost extra gold and ore.",
         ],
       },
       {

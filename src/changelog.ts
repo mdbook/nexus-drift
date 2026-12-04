@@ -16,6 +16,23 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.8.1",
+    badge: "Fine Print",
+    summary:
+      "Small corrections. A few bits of in-game text described an older version of the game, and the tour drew one of its outlines too wide.",
+    sections: [
+      {
+        title: "Fixes",
+        items: [
+          "The Turrets readout and the Defense Turret archive entry said turrets unlock at Tier 3 (Raid). They unlock at Tier 2 (Skirmish), and both now say so.",
+          "The Worker Slots archive entry listed the old unlock levels and a flux and cores cost. Slots open at upgrade level 3 with sector level 10, then upgrade level 6 with sector level 22, and cost extra gold and ore.",
+          "The Focused Beam description showed an internal setting name. It now reads as plain text.",
+          "Tour step 3 outlined the whole resource row, empty space included. The outline now hugs the resource pills.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.8.0",
     badge: "Quick Start",
     summary:

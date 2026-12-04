@@ -159,7 +159,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
           detail={
             derived.activeTurrets > 0
               ? `${derived.activeTurrets} static turrets online. Upgrade Defense Turret to unlock more.`
-              : "No perimeter turrets deployed — Defense Turret unlocks at threat tier 3 (Raid)."
+              : "No perimeter turrets deployed. Defense Turret unlocks at threat tier 2 (Skirmish)."
           }
         />
         <Indicator
