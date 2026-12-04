@@ -410,7 +410,7 @@ const ResourceBar = memo(function ResourceBar({
       data-tour="resources"
       data-tour-fit=""
       className={cn(
-        "order-4 mb-2 grid grid-cols-2 gap-2 md:grid-cols-3 lg:order-3 lg:grid-cols-6 phone:order-1 phone:mb-1.5 phone:gap-1.5",
+        "order-4 mb-2 grid grid-cols-2 gap-2 md:order-1 md:grid-cols-3 lg:order-3 lg:grid-cols-6 phone:order-1 phone:mb-1.5 phone:gap-1.5",
         phoneColumns ?? "phone:grid-cols-3"
       )}
     >

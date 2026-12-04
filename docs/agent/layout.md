@@ -9,7 +9,7 @@
 The UI uses Tailwind with a responsive flex layout.
 
 - **Phone (`phone:`, under 768 px wide, or held sideways)**: one screen, no page scroll, tabs instead of a stack. See "Phone Layout" below.
-- **Tablet held upright (768 to 1023 px)**: title + top chrome → field card (full width) → resource pills → sidebar stacked below.
+- **Tablet held upright (768 to 1023 px)**: title + top chrome → sector status → resource pills → field card (full width) → sidebar stacked below.
 - **Desktop / large tablet (`lg`, ≥ 1024 px)**: field + sidebar side by side; sector status card collapses to a compact single-row bar positioned `absolute` top-right; speed presets and New Game button integrate into the title row. New Game is a two-click confirm: the first click arms it ("Wipe save? Click again", rose text) for 4 seconds, the second wipes.
 
 The `lg` threshold was chosen so 11-inch iPads in landscape (1194 px CSS) get the full desktop layout. **All structural layout classes use `lg:` prefixes** — `xl` (1280 px) is available for fine-tuning within the desktop layout (wider max-width, larger typography) but must not unlock layout features that should appear on iPad.

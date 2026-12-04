@@ -42,6 +42,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         title: "Fixes",
         items: [
           "On a small laptop window the status card in the top right no longer covers the version, beta and source pills.",
+          "On a tablet held upright the resource pills sit above the field. They used to end up at the very bottom of the page.",
         ],
       },
     ],
