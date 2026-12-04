@@ -16,6 +16,27 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.18.0",
+    badge: "Next Stop",
+    summary: "A line above the upgrades tells you what unlocks next and how far off it is.",
+    sections: [
+      {
+        title: "Next goal",
+        items: [
+          "The upgrade panel now shows what the colony is working toward: the next threat tier, the upgrades it opens, and a bar for how close you are. Hover it for the full list.",
+          "Once every tier is open it tracks prestige instead, and tells you what is still in the way: Autobuy off, not enough gold or gems, too many hostiles, or corrupted nodes.",
+        ],
+      },
+      {
+        title: "Archive corrections",
+        items: [
+          "Cores are wiped by prestige. The archive said they survive it, in several entries. The game was right, the archive now agrees.",
+          "Sappers: the archive said their blast takes out turrets. It only triggers near workers and only hurts workers, and the entry now says so.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.17.0",
     badge: "Bite Back",
     summary: "Workers can fight back: the Shock Prod jolts whatever touches them.",
