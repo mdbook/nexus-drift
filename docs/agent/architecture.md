@@ -48,6 +48,7 @@ App shell and rendering:
 - `src/components/Sidebar.tsx` — economy, automation, and threat panels; hosts the autobuy master switch, per-tile Auto chips, and the 4.0 Idle Mode quick-toggle.
 - `src/components/FieldPopover.tsx` — 4.0 inspect popover (worker / city / enemy), fixed-position and viewport-clamped. See [layout.md](layout.md).
 - `src/components/V4OnboardingCard.tsx` — 4.0 first-run overlay, gated on `state.meta.v4OnboardingSeen`. See [persistence.md](persistence.md).
+- `src/components/Tour.tsx` — optional tour (4.7.0). Steps point at elements tagged `data-tour="..."`; placement math in `src/lib/tourPlacement.ts`. Opened from the onboarding card or the header's Tour button; no saved state.
 - `src/components/HudPrimitives.tsx` — shared HUD widgets (`StatusBadge`, `ResourcePill`, `StatTile`, `UpgradeTile`).
 - `src/components/ui/` — local card and progress bar primitives.
 

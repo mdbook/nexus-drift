@@ -7,8 +7,8 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
 import { idleModeButtonClass, idleModeDotClass, isIdleModeActive } from "@/components/idleModeButton";
 import { TICK_MS } from "@/game/constants";
-import { resourceDefs, upgradeDefs } from "@/game/data";
-import { purchaseFailReason } from "@/game/purchases";
+import { upgradeDefs } from "@/game/data";
+import { formatWait, purchaseFailReason, secondsUntilAffordable } from "@/game/purchases";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
 import { nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
 import { PANEL_CLASS } from "@/theme";
@@ -41,6 +41,7 @@ export const Sidebar = memo(function Sidebar({
   onSetAutoMaster,
 }: SidebarProps) {
   const spawnCadenceSeconds = (derived.progression.spawnIntervalTicks * TICK_MS) / 1000;
+  const rates = { ...derived.rates, flux: derived.fluxRate };
   const visibleUpgrades = upgradeDefs.filter((def) => {
     // Always show upgrades the player has already invested in, even if their
     // tier later drops below the gate (or an admin preset jumped them past it).
@@ -57,21 +58,17 @@ export const Sidebar = memo(function Sidebar({
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Economy</div>
-            <div className="mt-1 text-lg font-semibold text-white">Autonomous throughput</div>
+            <div className="mt-0.5 text-base font-semibold text-white">Autonomous throughput</div>
           </div>
           <div className="rounded-2xl bg-white/10 p-2">
             <TrendingUp className="h-4 w-4 text-white/80" />
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <StatTile label="Income" value={`${fmt(derived.totalIncome)}/s`} tint="rgba(130,255,210,0.95)" />
           <StatTile
-            label="Total Income"
-            value={`${fmt(derived.totalIncome)}/s`}
-            tint="rgba(130,255,210,0.95)"
-          />
-          <StatTile
-            label="Colony Health"
+            label="Health"
             value={`${Math.round(derived.colonyHealth)}%`}
             tint={derived.colonyHealth < 72 ? "rgba(255,170,170,0.95)" : "rgba(180,230,255,0.95)"}
           />
@@ -88,31 +85,20 @@ export const Sidebar = memo(function Sidebar({
           </div>
           <Progress value={stabilityPct} className="mt-2 h-2 bg-white/10" />
         </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {resourceDefs.map((resource) => (
-            <div key={resource.key} className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">{resource.label}</div>
-              <div className="mt-1 text-sm font-medium" style={{ color: resource.tint }}>
-                +{derived.rates[resource.key].toFixed(2)}/s
-              </div>
-            </div>
-          ))}
-        </div>
       </Card>
 
-      <Card className={`${PANEL_CLASS} shrink-0 p-3`}>
+      <Card data-tour="upgrades" className={`${PANEL_CLASS} shrink-0 p-3`}>
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Automation</div>
-            <div className="mt-1 text-lg font-semibold text-white">Colony brain upgrade queue</div>
+            <div className="mt-0.5 text-base font-semibold text-white">Colony brain upgrade queue</div>
           </div>
           <div className="rounded-2xl bg-white/10 p-2">
             <Bot className="h-4 w-4 text-white/80" />
           </div>
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div data-tour="autobuy" className="mt-3 flex items-center justify-between gap-2">
           <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Autobuy</span>
           <div className="flex items-center gap-2.5">
             {/* 4.0 — Idle Mode quick-toggle: one tap flips master to All (the old
@@ -177,6 +163,7 @@ export const Sidebar = memo(function Sidebar({
                 level={game.upgrades[def.key]}
                 cost={cost}
                 reason={purchaseFailReason(game, def.key, { derived })}
+                wait={formatWait(secondsUntilAffordable(cost, game.resources, rates))}
                 autoOn={game.upgradeAutoFlags[def.key] ?? false}
                 onBuy={() => onPurchase(def.key)}
                 onToggleAuto={() => onToggleAuto(def.key)}
@@ -191,7 +178,7 @@ export const Sidebar = memo(function Sidebar({
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Threat / Activity</div>
-            <div className="mt-1 text-lg font-semibold text-white">Perimeter pressure and logs</div>
+            <div className="mt-0.5 text-base font-semibold text-white">Perimeter pressure and logs</div>
           </div>
           <div className="rounded-2xl bg-white/10 p-2">
             <AlertTriangle className="h-4 w-4 text-white/80" />

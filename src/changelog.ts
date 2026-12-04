@@ -16,6 +16,43 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.7.0",
+    badge: "Tidy Up",
+    summary:
+      "Same look, less clutter. You can now pick exactly which worker to send, buy buttons tell you how long the wait is, and there is a short optional tour for new players.",
+    sections: [
+      {
+        title: "Send the worker you want",
+        items: [
+          "Click a worker and choose Send to a node, then click the node. That worker goes, not just whichever one was closest. A dashed ring marks the worker you picked, and Cancel or Escape backs out.",
+          "Clicking a node on its own still sends the nearest free worker, and clicking it again still cancels.",
+        ],
+      },
+      {
+        title: "Optional tour",
+        items: [
+          "The welcome card has a new Take the tour button: six short steps that point at the field, your resources, the upgrades and Idle Mode. It never blocks the game, and you can replay it from Tour next to New Game.",
+        ],
+      },
+      {
+        title: "Clearer buying",
+        items: [
+          "An upgrade you cannot afford yet used to say Queue, which queued nothing. It now shows the wait until your income covers it, like 45 sec or 3 min, or Save up when income alone will not get there.",
+          "On desktop, notifications appear over the lower-left of the field instead of on top of the sidebar's buy buttons.",
+        ],
+      },
+      {
+        title: "Calmer look",
+        items: [
+          "Decorative glow and glass blur are gone from the resource pills, notifications and field chrome. Glow that tells you something stays: nodes, enemies, owned upgrades and the lit Idle Mode button.",
+          "Purple is now only used where it means something (corruption, rare unlocks and their events). The progress bars, background haze and text selection are blue.",
+          "Tighter spacing in the sidebar: the Economy numbers sit on one row and the upgrade tiles are shorter, so more upgrades fit on screen without scrolling.",
+          "The Economy panel no longer repeats the four resource rates already shown in the resource row.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.6.0",
     badge: "Welcome Back",
     summary:

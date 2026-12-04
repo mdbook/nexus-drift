@@ -33,6 +33,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { UpgradeIndicatorRail } from "@/components/UpgradeIndicatorRail";
 import { AchievementsModal } from "@/components/AchievementsModal";
 import { NotificationStack, type NotificationAction } from "@/components/NotificationStack";
+import { Tour } from "@/components/Tour";
 import { dismissNotification } from "@/game/notifications";
 import { WikiOverlay } from "@/components/WikiOverlay";
 import { Card } from "@/components/ui/card";
@@ -209,20 +210,29 @@ function HeaderControls({
   setSpeed,
   speedOptions,
   onNewGame,
+  onTour,
 }: {
   speed: number;
   setSpeed: (value: number) => void;
   speedOptions: readonly number[];
   onNewGame: () => void;
+  onTour: () => void;
 }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3">
-      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1 backdrop-blur-sm">
+      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1">
         {speedOptions.map((value) => (
           <SpeedButton key={value} value={value} active={speed === value} onClick={() => setSpeed(value)} />
         ))}
       </div>
       <NewGameButton onClick={onNewGame} />
+      <button
+        type="button"
+        className="text-xs text-white/40 transition-colors hover:text-white/75"
+        onClick={onTour}
+      >
+        Tour
+      </button>
     </div>
   );
 }
@@ -289,7 +299,10 @@ const ResourceBar = memo(function ResourceBar({
   derived: ReturnType<typeof useGameLoop>["uiDerived"];
 }) {
   return (
-    <div className="order-4 mb-2 grid grid-cols-2 gap-2 md:grid-cols-3 lg:order-3 lg:grid-cols-6">
+    <div
+      data-tour="resources"
+      className="order-4 mb-2 grid grid-cols-2 gap-2 md:grid-cols-3 lg:order-3 lg:grid-cols-6"
+    >
       {resourceDefs.map((resource) => {
         const Icon = resourceIcons[resource.key];
         return (
@@ -300,7 +313,6 @@ const ResourceBar = memo(function ResourceBar({
             rate={derived.rates[resource.key]}
             icon={Icon}
             tint={resource.tint}
-            glow={resource.glow}
           />
         );
       })}
@@ -311,7 +323,6 @@ const ResourceBar = memo(function ResourceBar({
           rate={derived.fluxRate}
           icon={Hexagon}
           tint="rgba(216, 180, 255, 0.95)"
-          glow="rgba(168, 85, 247, 0.24)"
         />
       )}
       {derived.progression.tier >= 4 && (
@@ -321,7 +332,6 @@ const ResourceBar = memo(function ResourceBar({
           rate={0}
           icon={Diamond}
           tint="rgba(251, 191, 36, 0.95)"
-          glow="rgba(245, 158, 11, 0.24)"
         />
       )}
     </div>
@@ -352,6 +362,16 @@ export default function App() {
   const [popover, setPopover] = useState<{ target: PopoverTarget; anchor: { x: number; y: number } } | null>(
     null
   );
+  // Pick-then-send: the worker chosen in its popover; the next node tap sends it.
+  // The ref mirrors the state so the memoized field handlers stay stable.
+  const [pickedWorkerId, setPickedWorkerId] = useState<number | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const closeTour = useCallback(() => setTourOpen(false), []);
+  const pickedWorkerRef = useRef<number | null>(null);
+  const pickWorker = useCallback((id: number | null) => {
+    pickedWorkerRef.current = id;
+    setPickedWorkerId(id);
+  }, []);
   const [initialGame] = useState(() => {
     const loaded = loadSavedState();
     const savedAt = loadSavedAt();
@@ -392,6 +412,16 @@ export default function App() {
   const hasActiveEvents = derived.activeEvents.length > 0;
   const unlockedAchievementIds = (Object.keys(game.achievements) as AchievementId[]).reverse();
   const fieldFooterInsetClass = "mb-[124px] lg:mb-[83px]";
+  const pickedWorker =
+    pickedWorkerId === null ? undefined : game.agents.find((a) => a.id === pickedWorkerId && a.active);
+  useEffect(() => {
+    if (pickedWorkerId === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") pickWorker(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pickedWorkerId, pickWorker]);
   const speedOptions = adminOpen || !isPublicSpeed(speed) ? ADMIN_SPEED_PRESETS : PUBLIC_SPEEDS;
 
   useEffect(() => {
@@ -519,6 +549,16 @@ export default function App() {
       },
       // 4.0 Phase 2 — node click stays a DIRECT soft nudge (no popover for nodes).
       onNodeClick: (nodeId: number) => {
+        const picked = pickedWorkerRef.current;
+        if (picked !== null) {
+          pickWorker(null);
+          mutateGame((next) => {
+            if (!suggestWorkerToNode(next, nodeId, undefined, picked)) {
+              appendLog(next, "That worker can't go there right now.", "system");
+            }
+          });
+          return;
+        }
         mutateGame((next) => {
           // 4.5.0 — order toggle: clicking a node a worker is already committed to
           // CANCELS that order (returns it to normal AI) instead of re-stamping it.
@@ -579,7 +619,7 @@ export default function App() {
         });
       },
     }),
-    [mutateGame, cancelLeadRaf]
+    [mutateGame, cancelLeadRaf, pickWorker]
   );
 
   // 4.0 — manual purchase + autobuy-flag controls, wired through the same
@@ -756,11 +796,12 @@ export default function App() {
               clearSavedState();
               window.location.reload();
             }}
+            onTour={() => setTourOpen(true)}
           />
         </div>
 
         {updateAvailable && liveVersion && (
-          <Card className="mb-3 border-emerald-300/20 bg-emerald-300/10 px-4 py-3 shadow-[0_0_40px_rgba(16,185,129,0.12)]">
+          <Card className="mb-3 border-emerald-300/20 bg-emerald-300/10 px-4 py-3">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-[0.24em] text-emerald-100/60">
@@ -814,9 +855,12 @@ export default function App() {
         <ResourceBar game={uiGame} derived={uiDerived} />
 
         <div className="order-2 grid min-h-0 flex-1 grid-cols-1 gap-3 lg:order-4 lg:overflow-hidden lg:grid-cols-[1.45fr_0.85fr]">
-          <Card className={`${PANEL_CLASS} relative flex min-w-0 flex-col overflow-hidden p-0 lg:h-full`}>
+          <Card
+            data-tour="field"
+            className={`${PANEL_CLASS} relative flex min-w-0 flex-col overflow-hidden p-0 lg:h-full`}
+          >
             <div className="flex shrink-0 items-center justify-center gap-2 px-4 pb-2 pt-4 md:justify-start">
-              <div className="relative flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-2 backdrop-blur-md md:hidden">
+              <div className="relative flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-2 md:hidden">
                 <Shield className="h-4 w-4 text-white/55" />
                 <Zap
                   className="absolute h-2 w-2 translate-y-px text-white/90"
@@ -824,7 +868,7 @@ export default function App() {
                   strokeWidth={0}
                 />
               </div>
-              <div className="hidden flex-1 items-center justify-between rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-xs uppercase tracking-[0.24em] text-white/55 backdrop-blur-md md:flex">
+              <div className="hidden flex-1 items-center justify-between rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-xs uppercase tracking-[0.24em] text-white/55 md:flex">
                 <span>active field // perimeter defense + purge wing</span>
                 <div className="relative ml-3 shrink-0">
                   <Shield className="h-4 w-4 text-white/55" />
@@ -884,10 +928,32 @@ export default function App() {
             )}
 
             <div className={`min-h-0 flex-1 overflow-hidden rounded-[20px] ${fieldFooterInsetClass}`}>
-              <FieldSvg game={fieldGame} derived={derived} interactions={fieldInteractions} />
+              <FieldSvg
+                game={fieldGame}
+                derived={derived}
+                interactions={fieldInteractions}
+                pickedWorkerId={pickedWorker ? pickedWorker.id : null}
+              />
             </div>
+            {pickedWorker && (
+              <div
+                className="absolute left-1/2 top-24 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100"
+                role="status"
+              >
+                <span>
+                  Tap a node to send {pickedWorker.kind} #{pickedWorker.id}
+                </span>
+                <button
+                  type="button"
+                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.16em] text-white/65 transition hover:bg-white/10 hover:text-white"
+                  onClick={() => pickWorker(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
 
-            <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5 bg-slate-950/80 backdrop-blur-sm">
+            <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5 bg-slate-950/90">
               <div className="border-b border-white/5">
                 <div className="flex flex-wrap gap-2 px-4 py-2 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none]">
                   {hasActiveEvents ? (
@@ -1064,11 +1130,21 @@ export default function App() {
           onClose={() => setPopover(null)}
           onSendHome={onPopoverSendHome}
           onCancelOrder={onPopoverCancelOrder}
+          onPickTarget={pickWorker}
           onMarkPriority={onPopoverMarkPriority}
         />
       )}
 
-      {!game.meta.v4OnboardingSeen && <V4OnboardingCard onDismiss={dismissOnboarding} />}
+      {!game.meta.v4OnboardingSeen && (
+        <V4OnboardingCard
+          onDismiss={dismissOnboarding}
+          onTour={() => {
+            dismissOnboarding();
+            setTourOpen(true);
+          }}
+        />
+      )}
+      {tourOpen && <Tour onClose={closeTour} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { getUpgradeDef } from "@/game/data";
 import { computeDerived } from "@/game/selectors";
-import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
+import type { DerivedState, GameState, ResourceKey, ResourceMap, UpgradeKey } from "@/game/types";
 import {
   appendLog,
   canAffordUpgrade,
@@ -73,6 +73,32 @@ export function purchaseFailReason(
   }
 
   return undefined;
+}
+
+/**
+ * Seconds until `cost` is affordable from passive income alone. `0` when it is
+ * already affordable, `Infinity` when a missing resource has no income.
+ */
+export function secondsUntilAffordable(
+  cost: Partial<Record<ResourceKey, number>>,
+  resources: ResourceMap,
+  rates: ResourceMap
+): number {
+  let wait = 0;
+  for (const [key, price] of Object.entries(cost) as Array<[ResourceKey, number | undefined]>) {
+    const missing = (price ?? 0) - resources[key];
+    if (missing <= 0) continue;
+    wait = Math.max(wait, rates[key] > 0 ? missing / rates[key] : Infinity);
+  }
+  return wait;
+}
+
+/** Short wait label for a buy button: "45 sec", "3 min", "2 hr" (the button uppercases it, so a bare "m" would read as millions). Empty when there is no finite wait. */
+export function formatWait(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "";
+  if (seconds < 60) return `${Math.ceil(seconds)} sec`;
+  if (seconds < 3600) return `${Math.ceil(seconds / 60)} min`;
+  return `${Math.ceil(seconds / 3600)} hr`;
 }
 
 /**

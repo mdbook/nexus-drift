@@ -49,7 +49,7 @@ button {
 }
 
 ::selection {
-  background: rgba(172, 92, 255, 0.3);
+  background: rgba(103, 232, 249, 0.3);
 }
 
 ::-webkit-scrollbar {
