@@ -1,5 +1,6 @@
 import {
   ENERGY_UPGRADE_COST,
+  FLUX_UPGRADE_COST,
   GEM_UPGRADE_COST,
   ORE_UPGRADE_COST,
   UPGRADES,
@@ -171,6 +172,16 @@ export const upgradeDefs: UpgradeDef[] = [
       "Workers slip the first hits of an attack. Longer and more often per level (costs ore + gems).",
     minTier: 1,
     maxLevel: WORKER_DEFENSE.dodge.maxLevel,
+  },
+  {
+    key: "packShield",
+    label: "Pack Shield",
+    baseCost: { ore: UPGRADES.packShield.baseCost, flux: FLUX_UPGRADE_COST.packShield },
+    growth: UPGRADES.packShield.growth,
+    effectText:
+      "A bubble on each worker soaks one hit per level and shoves the attackers back. It refills when the worker unloads at its pad (costs ore + flux).",
+    minTier: 1,
+    maxLevel: WORKER_DEFENSE.packShield.maxLevel,
   },
 ];
 

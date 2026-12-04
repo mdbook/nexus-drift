@@ -33,6 +33,7 @@ const UPGRADE_CATEGORY: Record<UpgradeKey, UpgradeCategory> = {
   missileLauncher: "defense",
   tar: "defense",
   dodge: "defense",
+  packShield: "defense",
 };
 
 const CATEGORY_STYLE: Record<

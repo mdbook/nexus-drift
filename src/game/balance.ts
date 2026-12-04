@@ -30,6 +30,8 @@ export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> 
   tar: { baseCost: 400, growth: 1.3 },
   // 4.13.0: baseCost is ore; the gem share is GEM_UPGRADE_COST.dodge.
   dodge: { baseCost: 500, growth: 1.3 },
+  // 4.14.0: baseCost is ore; the flux share is FLUX_UPGRADE_COST.packShield.
+  packShield: { baseCost: 200, growth: 1.3 },
 };
 
 export const WORKER = {
@@ -869,6 +871,7 @@ export const DEFENSE = {
     // 4.12.0: worker self-defense counts for less than a gun.
     tar: 0.6,
     dodge: 0.6,
+    packShield: 0.6,
   },
   threat: {
     corruptorMultiplier: 1.3,
@@ -1205,6 +1208,15 @@ export const GEM_UPGRADE_COST = {
 } as const;
 
 /**
+ * 4.14.0: flux share of an upgrade's base cost, scaled by growth like the
+ * others. Flux sits at its soft cap (`FLUX.softCap`) from the first tier on,
+ * so the Pack Shield is paid mostly in it.
+ */
+export const FLUX_UPGRADE_COST = {
+  packShield: 40,
+} as const;
+
+/**
  * 4.3.0 — tap-vs-hold disambiguation for the lead gesture (screen-space). A
  * pointer press promotes to a lead DRAG once it is held `holdMs` OR the pointer
  * has moved `moveThresholdPx` from where it went down. Below both thresholds the
@@ -1332,6 +1344,20 @@ export const WORKER_DEFENSE = {
     /** Flee speed multiplier while the window is open. */
     speedMult: 1.25,
   },
+  /**
+   * Pack Shield (`packShield` upgrade). A bubble that soaks whole hits, one
+   * charge per hit and one charge per level. It refills only when the worker
+   * unloads at its pad (or redeploys after a reboot), so a worker out on a
+   * long trip has to make its charges last. Passive.
+   */
+  packShield: {
+    maxLevel: 6,
+    chargesPerLevel: 1,
+    /** Ticks the pop flash shows after a soaked hit; the worker bolts for as long. */
+    hitTicks: 24,
+    /** A pop shoves every enemy in contact out to this distance from the worker (contact damage reaches 32). */
+    knockback: 64,
+  },
 } as const;
 
 /**
@@ -1339,4 +1365,4 @@ export const WORKER_DEFENSE = {
  * `weightedUpgradeScore`, so buying worker gear does not raise the director
  * score: the tier curve stays where the core upgrades put it.
  */
-export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar", "dodge"];
+export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar", "dodge", "packShield"];

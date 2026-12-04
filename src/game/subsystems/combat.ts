@@ -18,7 +18,7 @@ import {
 import { addProjectile, emptyCargo } from "@/game/factories";
 import { damageEnemy } from "@/game/enemyUtils";
 import { computeDerived } from "@/game/selectors";
-import { tryDodge } from "@/game/subsystems/workerDefense";
+import { avoidsHit } from "@/game/subsystems/workerDefense";
 import type { Agent, GameState, Scout, Sentinel, Turret } from "@/game/types";
 import { clamp, dist, appendLog } from "@/game/utils";
 
@@ -439,8 +439,8 @@ export function stepCombat(state: GameState) {
         // 3.1.0: route sapper explosion through damageWorker funnel so
         // clamp/flash/panic bookkeeping lives in one place and the
         // corrupted/reboot guard cannot be forgotten at the callsite.
-        // 4.13 - a worker that is off-field takes no blast, so it must not spend a dodge on one.
-        if (agent.active && !agent.corrupted && agent.rebootTicks <= 0 && tryDodge(state, agent)) continue;
+        // 4.13 - a worker that is off-field takes no blast, so it must not spend a dodge or a charge on one.
+        if (agent.active && !agent.corrupted && agent.rebootTicks <= 0 && avoidsHit(state, agent)) continue;
         damageWorker(agent, ENEMY_SPECIAL.sapper.explosionDamage);
         // 3.1.3 audit follow-up: if the blast dropped the worker to 0 HP,
         // kick off reboot here. Previously this relied on the contact-damage
@@ -483,8 +483,8 @@ export function stepCombat(state: GameState) {
     );
 
     if (!attackers.length) return;
-    // 4.13 - Dodge Jets: the hit misses while the dodge window is open.
-    if (tryDodge(state, agent)) return;
+    // 4.13 / 4.14 - Dodge Jets or the Pack Shield: the hit does nothing.
+    if (avoidsHit(state, agent)) return;
 
     const rawIncoming = attackers.reduce((sum, enemy) => sum + ENEMY_CONTACT_DAMAGE[enemy.kind], 0);
     const mitigation = attackers.reduce((sum, enemy) => {

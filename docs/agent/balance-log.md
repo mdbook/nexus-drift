@@ -600,3 +600,79 @@ No stall: upgrades climb at every checkpoint and core upgrades at 8 hours are
 the same on both seeds. Seed 7 no longer runs ahead in the first hour (Tier 2
 at minute 60, where 4.12.0 had reached Tier 3). If dodge needs to be stronger
 later, lengthen `windowPerLevel`; if it drags the first hour, raise its cost.
+
+## 4.14.0: Pack Shield
+
+Third worker-defense upgrade ([workers.md](workers.md), Worker Defense
+Upgrades). Each worker carries one charge per level; a charge soaks one whole
+hit and refills when the worker unloads at its pad. Same goal as dodge: fewer
+workers knocked out, pace unchanged. Same 16 seeds, 40 minutes, autobuy on All.
+The baseline is 4.13.0 (tar + dodge).
+
+| cut                                           | core upgrades @ 40 min | shield level @ 40 min | workers lost by 40 min | lost, minutes 20 to 40 | units mined |
+| --------------------------------------------- | ---------------------- | --------------------- | ---------------------- | ---------------------- | ----------- |
+| 4.13.0                                        | 23.8                   | none                  | 30.1                   | 15.1                   | 9,117       |
+| soak only                                     | 23.5                   | 4.8                   | 31.2                   | not kept               | not kept    |
+| soak, dodge and pop ignore body blocking      | 24.1                   | 4.8                   | 28.8                   | 13.8                   | 8,998       |
+| the same, and the worker runs for its pad     | 23.2                   | 4.9                   | 32.7                   | not kept               | 8,673       |
+| the same, and the pop shoves attackers (ship) | 23.6                   | 5.1                   | 26.7                   | 11.8                   | 9,018       |
+
+- **Soaking hits alone did nothing, and why.** A temporary chase log (one
+  record per run of contact between a worker and its attackers, six seeds, 942
+  chases, 179 of them fatal) showed where workers go down. Every one is fleeing
+  at the time, almost all to mites, in one unbroken chase of about 180 ticks and 12
+  landed hits. `WORKER_BLOCKING` cuts a worker to 0.69 speed with one enemy
+  touching and to 0.38 with two. A drone flees at about 0.98 px per tick, so
+  0.68 when touched; a mite closes at 0.62 to 0.67 plus its strafe. A touched
+  worker cannot open the gap, and a soaked or dodged hit only moves the next
+  one back: in fatal chases a dodge or a pop broke contact before the next hit
+  5% of the time.
+- **Ignoring body blocking for the window was not enough.** Blocking reaches
+  39 px and a mite sits about 18 px away, so a 24 tick window at full speed
+  gains about 9 px. 28.8 lost against 30.1, inside the noise (paired
+  difference 1.2 fewer, standard error 2.0). The change is kept because it is
+  what lets the shove below work, and it applies to Dodge Jets as well.
+- **Running for the pad made it worse.** Pointing the worker at its home pad
+  for the window cut the share of workers going down at the map edge from 53%
+  to 12%, and total losses went up (32.7, and 31.1 with the shove added).
+  Workers got run down in the open instead, often after running through the
+  enemies that were between them and home. Dropped.
+- **The shove works.** A pop moves every enemy in contact out to 64 px.
+  Contact is then broken before the next hit in 88% of pops in fatal chases
+  and 97% in the rest. 26.7 lost by minute 40 (11% fewer), 11.8 in minutes 20
+  to 40 (22% fewer). The paired difference over the 16 seeds is 3.4 fewer with
+  a standard error of 2.1. A 90 px shove was no better (27.3).
+- **What it costs the run.** Autobuy has the shield at level 5 by minute 40.
+  The flux bank goes from 201 (its soft cap) to about 110, ore from about 850
+  to about 640. Core upgrades are 0.2 behind and units mined 1% lower. Colony
+  hp at minute 40 is 88.3 against 85.6 (worst seed 62 against 67).
+- **Cost.** 200 ore + 40 flux, growth 1.3, Tier 1, 6 levels. Flux because it
+  sits at its cap from Tier 1 on with nothing else to buy; dodge already
+  drains ore and gems. In `WORKER_DEFENSE_KEYS`, so it stays out of the
+  director score.
+- **Still open: the map edge.** About 60% of knocked out workers go down
+  within 30 px of an edge (108 of 179 before the shove; with it, 73 of 155
+  are still right on the edge). Evasion steers away from the enemy and nothing else, the worker
+  reaches the edge, and it is pinned there moving about 0.3 px per tick. The
+  shield buys it one more escape per charge and it runs into the same edge
+  again. That is a change to plain evasion, not to an upgrade, and it would
+  lower losses for a colony with no worker gear too, so it is left for its own
+  release.
+
+**8.3 hour check** (seeds 1 / 7, autobuy All; the shield is at level 6 by hour 1 on both):
+
+| metric                          | 4.13.0 (1 / 7)                           | 4.14.0 (1 / 7)                            |
+| ------------------------------- | ---------------------------------------- | ----------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h | 32 / 97 / 165 / 215, 30 / 91 / 159 / 216 | 29 / 94 / 166 / 218, 44 / 106 / 172 / 224 |
+| lowest colony hp, any step      | 90 / 79                                  | 68 / 92                                   |
+| first prestige                  | just before 5 h                          | just before 5 h / 4.5 h                   |
+| prestige count @ 8 h            | 71 / 66                                  | 64 / 62                                   |
+| workers lost @ 8 h              | 64 / 77                                  | 40 / 29                                   |
+
+No stall: upgrades climb at every checkpoint. Over a long run the shield does
+far more than the 40 minute numbers show, because it is maxed for seven of the
+eight hours: workers lost drops by about half. Core upgrades at 8 hours are 1%
+and 4% ahead. Seed 7 runs ahead in the first hour again (Tier 3 at minute 60,
+as it did in 4.12.0); seed 1 does not. If the shield needs to be weaker, cut
+`chargesPerLevel` or `maxLevel` before touching `knockback`: a shove shorter
+than the blocking reach (39 px) stops working at all.

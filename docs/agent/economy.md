@@ -10,7 +10,7 @@
 
 - Gold anchors the early economy.
 - Cores come from elite combat kills (brutes, phantoms).
-- Flux comes from anti-corruption play (purges, corruptor kills).
+- Flux comes from anti-corruption play (purges, corruptor kills). It sits at its soft cap from the first tier on; since 4.14.0 the Pack Shield is the upgrade that spends it (`FLUX_UPGRADE_COST`, 40 at level 1, growth 1.3, 6 levels).
 - Gems fund a few mid/late upgrades (see Gem upgrade sinks below).
 - Upgrade costs can consume multiple resource types.
 

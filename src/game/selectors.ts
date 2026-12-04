@@ -149,7 +149,8 @@ export function computeDerived(state: GameState): DerivedState {
     state.upgrades.focusedBeam * DEFENSE.score.focusedBeam +
     state.upgrades.missileLauncher * DEFENSE.score.missileLauncher +
     state.upgrades.tar * DEFENSE.score.tar +
-    state.upgrades.dodge * DEFENSE.score.dodge;
+    state.upgrades.dodge * DEFENSE.score.dodge +
+    state.upgrades.packShield * DEFENSE.score.packShield;
   const threatScore =
     combatThreats +
     corruptorCount * DEFENSE.threat.corruptorMultiplier +

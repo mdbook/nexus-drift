@@ -135,7 +135,7 @@ Constants in `WORKER_ABILITIES`, `balance.ts`.
 
 At the end of each `stepCombat` worker-damage loop, if the worker is not recovering (`hp >= maxHp * 0.6`), not disabled, and not corrupted, it deals `WORKER_ABILITIES.retaliateBase (0.35) + upgrades.bot * retaliatePerBot (0.05)` damage to each attacker via `damageEnemy`. This routes through the existing `damageEnemy` funnel so shield absorption applies. Retaliation is suppressed for corrupted workers since they cannot self-defend. **Cloak is intentionally not consulted by retaliation** — that's how `warden_killed` kill credit reaches the achievement; do not add a cloak filter there.
 
-## Worker Defense Upgrades (4.12.0, 4.13.0)
+## Worker Defense Upgrades (4.12.0 to 4.14.0)
 
 Constants in `WORKER_DEFENSE`, `balance.ts`; logic in `subsystems/workerDefense.ts`. These are upgrades that help workers get away from what is chasing them. Rule for everything in this block: the game has to play itself, so an ability is either passive or it ships with an auto mode next to its button, and the headless sim runs the auto mode.
 
@@ -148,6 +148,12 @@ Constants in `WORKER_DEFENSE`, `balance.ts`; logic in `subsystems/workerDefense.
   - A worker that dodges bolts like one that was hit. `stepWorkers` normally lets an undamaged worker hold its node against one or two enemies (`shouldHoldNodeUnderLightPressure`); a miss leaves no `damageTicks`, so without the `dodgeTicks <= 0` check on `atNode` the worker would stand still and spend the whole window where it was.
   - A missed hit skips the whole damage block, retaliation included, and surround pressure applies again in full once the window closes.
   - `stats.workersLost` (4.13.0) counts workers knocked out, bumped in `killWorker`. It is there to measure worker-defense changes in the sim.
+- **Pack Shield** (`packShield` upgrade, ore + flux, Tier 1, 6 levels, 4.14.0). Passive. Each worker carries `Agent.shieldCharges` charges, one per level. `avoidsHit` is the one question both damage paths ask: a ready dodge is spent first (`tryDodge`), then a charge (`trySoakHit`).
+  - A soaked hit is a pop. The charge is gone, every live non-corruptor enemy inside `COMBAT.detectionRadius` (32) is moved straight out to `knockback` (64) from the worker, `Agent.shieldHitTicks` runs for `hitTicks` (24), and `evadeTicks` is raised to the same so the worker flees even though the shove put the enemy outside `EVADE_ENTER_RADIUS`.
+  - Charges refill in `bankCargo` (any unload at the home pad) and when a rebooted worker redeploys. A level bought while the worker is in the field does not fill until then.
+  - Drawn as a thin sky-blue ring while charged and a brighter ring that runs outward on a pop.
+- **Dodging and popping workers ignore body blocking (4.14.0).** While `dodgeTicks > 0` or `shieldHitTicks > 0`, `stepWorkers` uses a blocking speed scale of 1. `WORKER_BLOCKING` cuts a worker to 0.69 speed with one enemy touching and 0.38 with two; a drone then moves at about 0.68 px per tick against a mite's 0.62 to 0.67, so a touched worker never got clear and avoiding a hit only moved the next one back. This applies to Dodge Jets too.
+  - Known and not fixed here: plain evasion runs away from the enemy with no regard for the map edge. In chase logs over six 40 minute runs, about 60% of knocked out workers went down within 30 px of an edge, pinned there. See the 4.14.0 entry in [balance-log.md](balance-log.md).
 
 `UpgradeDef.maxLevel` (new in 4.12.0) is the generic level cap: `purchaseFailReason` returns `"maxed"` at the cap and autobuy drops the upgrade from its candidates. Sentinel keeps its own slot-based cap.
 

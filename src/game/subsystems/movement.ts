@@ -34,7 +34,7 @@ import {
   resolveAntiCornerEvasion,
   updateThreatMemory,
 } from "@/game/subsystems/workerAI";
-import { stepTarPatches, tarSpeedFactor, tryDropTar } from "@/game/subsystems/workerDefense";
+import { rechargeShield, stepTarPatches, tarSpeedFactor, tryDropTar } from "@/game/subsystems/workerDefense";
 import type { Agent, Enemy, GameState } from "@/game/types";
 import { clamp, dist, normalize, appendLog } from "@/game/utils";
 
@@ -170,6 +170,8 @@ function bankCargo(state: GameState, agent: Agent) {
     agent.cargo[key] = 0;
   }
   agent.cargoLoad = 0;
+  // 4.14 - the pad tops the Pack Shield back up.
+  rechargeShield(state, agent);
 }
 
 // ponytail: `ctx` is the opt-in decision-trace sink, forwarded to the worker-target
@@ -204,6 +206,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       if (agent.tarCooldown > 0) agent.tarCooldown -= 1;
       if (agent.dodgeCooldown > 0) agent.dodgeCooldown -= 1;
       if (agent.dodgeTicks > 0) agent.dodgeTicks -= 1;
+      if (agent.shieldHitTicks > 0) agent.shieldHitTicks -= 1;
       if (agent.kind === "miner") agent.overclockTicks = 0;
       return;
     }
@@ -227,6 +230,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       if (agent.rebootTicks === 0) {
         agent.hp = agent.maxHp;
         agent.spawnTick = state.timers.tick;
+        rechargeShield(state, agent);
         appendLog(state, `${agent.kind} worker redeployed.`, "combat");
       }
       return;
@@ -238,6 +242,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     if (agent.tarCooldown > 0) agent.tarCooldown -= 1;
     if (agent.dodgeCooldown > 0) agent.dodgeCooldown -= 1;
     if (agent.dodgeTicks > 0) agent.dodgeTicks -= 1;
+    if (agent.shieldHitTicks > 0) agent.shieldHitTicks -= 1;
 
     updateThreatMemory(agent, combatEnemies);
 
@@ -268,17 +273,23 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     // Sample blocking before movement for the current tick. If future nodes can
     // move, update node positions first and keep deriving worker velocity from
     // previous/current x/y; tx/ty below are only destination anchors.
-    const blocking = measureWorkerEnemyBlocking(agent, liveEnemies);
+    const blockingSample = measureWorkerEnemyBlocking(agent, liveEnemies);
+    // 4.14 - mid-dodge or just after the bubble pops, a worker is not slowed by the bodies around it.
+    // Touching enemies otherwise cut its speed below theirs, so without this it can never get clear.
+    const bolting = agent.dodgeTicks > 0 || agent.shieldHitTicks > 0;
+    const blocking = bolting ? { ...blockingSample, speedScale: 1 } : blockingSample;
 
     // Workers already at the node get a tighter evasion trigger so they can
     // finish a harvest before fleeing. Only applies when not already evading
     // or recovering — if they're mid-panic the normal exit radius persists.
     const recovering = agent.damageTicks > 0 && agent.hp < agent.maxHp * WORKER.recoveryHpThreshold;
     const nodeWorkRadius = clamp(node.size * 0.45, 16, 24);
-    // 4.13 - a worker that just dodged bolts like one that was hit: no holding the node on a miss.
+    // 4.13 / 4.14 - a worker that just dodged or had its bubble hit bolts like one that was hit:
+    // no holding the node on a miss.
     const atNode =
       !recovering &&
       agent.dodgeTicks <= 0 &&
+      agent.shieldHitTicks <= 0 &&
       Math.hypot(node.x - agent.x, node.y - agent.y) <= nodeWorkRadius;
     const threatRadius =
       agent.evadeTicks > 0

@@ -216,6 +216,8 @@ export function makeWorker(kind: Agent["kind"], id: number, currentTick = 0, slo
     tarCooldown: 0,
     dodgeTicks: 0,
     dodgeCooldown: 0,
+    shieldCharges: 0,
+    shieldHitTicks: 0,
   };
 }
 
@@ -493,6 +495,7 @@ export function createInitialGameState(seed?: number): GameState {
       missileLauncher: 0,
       tar: 0,
       dodge: 0,
+      packShield: 0,
     },
     // 4.0 identity: fresh players buy manually. Autobuy is opt-in from here.
     upgradeAutoMaster: "none",
@@ -789,6 +792,8 @@ export function migrateGameState(raw: SerializedGameState): GameState {
             tarCooldown: agent.tarCooldown ?? 0,
             dodgeTicks: agent.dodgeTicks ?? 0,
             dodgeCooldown: agent.dodgeCooldown ?? 0,
+            shieldCharges: agent.shieldCharges ?? 0,
+            shieldHitTicks: agent.shieldHitTicks ?? 0,
           };
         })
       : base.agents,

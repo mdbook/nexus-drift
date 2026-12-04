@@ -76,7 +76,8 @@ export type UpgradeKey =
   | "focusedBeam"
   | "missileLauncher"
   | "tar"
-  | "dodge";
+  | "dodge"
+  | "packShield";
 export type StatusTone = "danger" | "toxic" | "ready" | "calm";
 
 export type LogCategory =
@@ -186,6 +187,10 @@ export type Agent = {
   dodgeTicks: number;
   /** 4.13 - ticks until this worker can dodge again. */
   dodgeCooldown: number;
+  /** 4.14 - hits the Pack Shield bubble can still soak; refilled when the worker unloads at its pad. */
+  shieldCharges: number;
+  /** 4.14 - counts down after the bubble soaks a hit: the pop flash shows and the worker bolts. */
+  shieldHitTicks: number;
   /**
    * 4.0 — soft player nudge stamped by `suggestWorkerToNode` (`kind: "node"`) or a
    * forced Send-home command stamped by `suggestWorkerHome` (`kind: "home"`, 4.1.0).

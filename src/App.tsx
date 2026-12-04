@@ -19,6 +19,7 @@ import {
   Rocket,
   Shield,
   Swords,
+  ShieldHalf,
   Wind,
   Zap,
 } from "lucide-react";
@@ -144,6 +145,7 @@ const upgradeIcons: Record<UpgradeKey, ComponentType<{ className?: string }>> = 
   missileLauncher: Rocket,
   tar: Droplets,
   dodge: Wind,
+  packShield: ShieldHalf,
 };
 
 const PUBLIC_SPEEDS = [1, 2, 4] as const;
