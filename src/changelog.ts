@@ -16,6 +16,30 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.8.3",
+    badge: "Glide",
+    summary: "More of the same quiet work: smoother missiles and less redrawing in the side panels.",
+    sections: [
+      {
+        title: "Smoothness",
+        items: [
+          "Homing missiles now glide between simulation steps like workers and enemies do. They were the fastest thing on the field and still moved in 30 small jumps a second.",
+        ],
+      },
+      {
+        title: "Performance",
+        items: [
+          "The activity log redraws when a new entry arrives or an age label changes, about once a second. It used to redraw every row 8 times a second and was the most expensive part of the sidebar.",
+          "Each upgrade icon in the icon row redraws only when its own upgrade changes.",
+        ],
+      },
+      {
+        title: "Fixes",
+        items: ['Fresh activity log entries read "now" instead of "0s ago".'],
+      },
+    ],
+  },
+  {
     version: "4.8.2",
     badge: "Light Work",
     summary:

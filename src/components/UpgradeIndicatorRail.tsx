@@ -84,7 +84,16 @@ type DotProps = {
   tooltipPlacement: "above" | "below";
 };
 
-function UpgradeDot({ def, level, category, canAfford, costLine, Icon, tooltipPlacement }: DotProps) {
+// Memoized: every prop is a primitive or a module constant, so a dot only redraws when its own upgrade changes.
+const UpgradeDot = memo(function UpgradeDot({
+  def,
+  level,
+  category,
+  canAfford,
+  costLine,
+  Icon,
+  tooltipPlacement,
+}: DotProps) {
   const style = CATEGORY_STYLE[category];
   const owned = level > 0;
   const intensity = Math.min(1, level / 5);
@@ -169,7 +178,7 @@ function UpgradeDot({ def, level, category, canAfford, costLine, Icon, tooltipPl
       </TooltipPanel>
     </>
   );
-}
+});
 
 /**
  * Compact horizontal rail of one glowing dot per currently-unlocked upgrade.

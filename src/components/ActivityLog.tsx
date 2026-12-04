@@ -3,6 +3,7 @@ import { Activity, Award, Biohazard, Bot, ChevronRight, Pickaxe, Radio, Swords, 
 import type { LogCategory, LogEntry } from "@/game/types";
 import { ARCHIVE_LOG_CATEGORIES, TICK_MS } from "@/game/constants";
 import { elapsedTicks } from "@/game/utils";
+import { sameLogView } from "@/lib/logView";
 
 const ARCHIVE_FILTERS = new Set<LogCategory>(ARCHIVE_LOG_CATEGORIES);
 
@@ -82,8 +83,8 @@ function formatAge(currentTick: number, entryTick: number): string {
   // TICK_WRAP; raw subtract can go negative for a window after wrap,
   // showing "now" or a bogus large age on pre-wrap entries.
   const deltaTicks = elapsedTicks(currentTick, entryTick);
-  if (deltaTicks <= 0) return "now";
   const seconds = Math.round((deltaTicks * TICK_MS) / 1000);
+  if (seconds <= 0) return "now";
   if (seconds < 60) return `${seconds}s ago`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
@@ -215,4 +216,4 @@ export const ActivityLog = memo(function ActivityLog({ log, archiveLog, currentT
       )}
     </div>
   );
-});
+}, sameLogView);
