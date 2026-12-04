@@ -20,6 +20,7 @@ import {
   Shield,
   Swords,
   ShieldHalf,
+  Cloud,
   Wind,
   Zap,
 } from "lucide-react";
@@ -35,6 +36,7 @@ import { FpsOverlay } from "@/components/FpsOverlay";
 import { AdminPanel } from "@/components/AdminPanel";
 import { ResourcePill, StatusBadge } from "@/components/HudPrimitives";
 import { Sidebar } from "@/components/Sidebar";
+import { SmokeControl } from "@/components/SmokeControl";
 import { MobileTabBar } from "@/components/MobileTabs";
 import { onTabs, type MobileTab } from "@/lib/mobileTabs";
 import { useLandscapePhone } from "@/hooks/useLandscapePhone";
@@ -93,6 +95,7 @@ import { cn } from "@/lib/cn";
 import { isBetaBuild } from "@/lib/isBetaBuild";
 import { ADMIN_SPEED_PRESETS } from "@/game/adminCommands";
 import { useGameLoop } from "@/hooks/useGameLoop";
+import { smokeTarget, throwSmoke } from "@/game/subsystems/workerDefense";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { INITIAL_MANUAL_OVERRIDE_SEQUENCE, recordManualOverrideClick } from "@/lib/manualOverride";
 
@@ -146,6 +149,7 @@ const upgradeIcons: Record<UpgradeKey, ComponentType<{ className?: string }>> = 
   tar: Droplets,
   dodge: Wind,
   packShield: ShieldHalf,
+  smoke: Cloud,
 };
 
 const PUBLIC_SPEEDS = [1, 2, 4] as const;
@@ -832,6 +836,19 @@ export default function App() {
     [mutateGame]
   );
 
+  // 4.16 - Smoke Bomb: the field button and its Auto switch.
+  const onThrowSmoke = useCallback(() => {
+    mutateGame((next) => {
+      throwSmoke(next);
+    });
+  }, [mutateGame]);
+  const onToggleSmokeAuto = useCallback(() => {
+    mutateGame((next) => {
+      next.smokeAuto = !next.smokeAuto;
+    });
+  }, [mutateGame]);
+  const smokeInDanger = useMemo(() => smokeTarget(uiGame) !== null, [uiGame]);
+
   // 4.0 Phase 3 — popover action buttons route through the same store.
   const onPopoverSendHome = useCallback(
     (agentId: number) => {
@@ -1163,6 +1180,23 @@ export default function App() {
                 interactions={fieldInteractions}
                 pickedWorkerId={pickedWorker ? pickedWorker.id : null}
               />
+              {uiGame.upgrades.smoke > 0 && (
+                <SmokeControl
+                  cooldownTicks={uiGame.smokeCooldown}
+                  auto={uiGame.smokeAuto}
+                  inDanger={smokeInDanger}
+                  onThrow={onThrowSmoke}
+                  onToggleAuto={onToggleSmokeAuto}
+                  className={cn(
+                    "absolute left-[max(0.5rem,env(safe-area-inset-left))] z-20",
+                    // Full screen: the resource pills run along the top, so the bomb sits in the bottom corner
+                    // (a row higher on upright phones, where the send chip has the bottom edge).
+                    fieldFull.full
+                      ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))] phone:portrait:bottom-14"
+                      : "top-[max(0.5rem,env(safe-area-inset-top))]"
+                  )}
+                />
+              )}
               <button
                 type="button"
                 onClick={fieldFull.full ? fieldFull.exit : fieldFull.enter}

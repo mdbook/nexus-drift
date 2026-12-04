@@ -32,6 +32,8 @@ export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> 
   dodge: { baseCost: 500, growth: 1.3 },
   // 4.14.0: baseCost is ore; the flux share is FLUX_UPGRADE_COST.packShield.
   packShield: { baseCost: 200, growth: 1.3 },
+  // 4.16.0: baseCost is energy, the whole price. Open from the start, when energy has no other use.
+  smoke: { baseCost: 50, growth: 1.5 },
 };
 
 export const WORKER = {
@@ -872,6 +874,7 @@ export const DEFENSE = {
     tar: 0.6,
     dodge: 0.6,
     packShield: 0.6,
+    smoke: 0.6,
   },
   threat: {
     corruptorMultiplier: 1.3,
@@ -1362,6 +1365,25 @@ export const WORKER_DEFENSE = {
     /** A pop shoves every enemy in contact out to this distance from the worker (contact damage reaches 32). */
     knockback: 64,
   },
+  /**
+   * Smoke Bomb (`smoke` upgrade). The one worker-defense ability with a button:
+   * a cloud dropped on a worker in trouble. Enemies standing in the cloud
+   * cannot see workers, so they stop chasing and their hits do not land.
+   * One cooldown for the whole colony, shared by the button and Auto.
+   */
+  smoke: {
+    maxLevel: 5,
+    /** Cloud radius in world px (contact damage reaches 32, so everything on the worker is inside). */
+    radius: 64,
+    /** How long a cloud lasts at level 1 (5 s at 1x), longer by `durationPerLevel` each level. */
+    durationBase: 150,
+    durationPerLevel: 15,
+    /** Ticks between bombs at level 1 (45 s), shorter by `cooldownPerLevel` each level. */
+    cooldownBase: 1350,
+    cooldownPerLevel: 150,
+    /** The button looks for the worker with the most enemies within this distance. */
+    dangerRadius: 104,
+  },
 } as const;
 
 /**
@@ -1369,4 +1391,4 @@ export const WORKER_DEFENSE = {
  * `weightedUpgradeScore`, so buying worker gear does not raise the director
  * score: the tier curve stays where the core upgrades put it.
  */
-export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar", "dodge", "packShield"];
+export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar", "dodge", "packShield", "smoke"];

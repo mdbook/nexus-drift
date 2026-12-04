@@ -150,7 +150,8 @@ export function computeDerived(state: GameState): DerivedState {
     state.upgrades.missileLauncher * DEFENSE.score.missileLauncher +
     state.upgrades.tar * DEFENSE.score.tar +
     state.upgrades.dodge * DEFENSE.score.dodge +
-    state.upgrades.packShield * DEFENSE.score.packShield;
+    state.upgrades.packShield * DEFENSE.score.packShield +
+    state.upgrades.smoke * DEFENSE.score.smoke;
   const threatScore =
     combatThreats +
     corruptorCount * DEFENSE.threat.corruptorMultiplier +

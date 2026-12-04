@@ -3105,6 +3105,30 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           );
         })}
 
+      {/* 4.16 - smoke clouds, over the units they hide. Flat grey puffs, no glow; each grows in over a few ticks and
+          thins out over its last second. */}
+      {game.smokeClouds.map((cloud) => (
+        <g
+          key={`smoke-${cloud.id}`}
+          transform={`translate(${cloud.x} ${cloud.y})`}
+          opacity={Math.min(1, cloud.ticks / 30)}
+          pointerEvents="none"
+        >
+          <circle
+            r={WORKER_DEFENSE.smoke.radius}
+            fill="rgba(148,163,184,0.28)"
+            stroke="rgba(226,232,240,0.5)"
+            strokeWidth="1.5"
+            strokeDasharray="3 6"
+          />
+          <circle cx="-22" cy="-10" r="30" fill="rgba(203,213,225,0.24)" />
+          <circle cx="20" cy="-16" r="26" fill="rgba(203,213,225,0.24)" />
+          <circle cx="6" cy="20" r="32" fill="rgba(203,213,225,0.24)" />
+          <circle cx="-26" cy="22" r="20" fill="rgba(203,213,225,0.2)" />
+          <circle cx="32" cy="14" r="18" fill="rgba(203,213,225,0.2)" />
+        </g>
+      ))}
+
       {clickPulse &&
         (() => {
           // 4.0 — tick-driven click-acknowledge ring. Fully faded rings render

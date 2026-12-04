@@ -135,7 +135,7 @@ Constants in `WORKER_ABILITIES`, `balance.ts`.
 
 At the end of each `stepCombat` worker-damage loop, if the worker is not recovering (`hp >= maxHp * 0.6`), not disabled, and not corrupted, it deals `WORKER_ABILITIES.retaliateBase (0.35) + upgrades.bot * retaliatePerBot (0.05)` damage to each attacker via `damageEnemy`. This routes through the existing `damageEnemy` funnel so shield absorption applies. Retaliation is suppressed for corrupted workers since they cannot self-defend. **Cloak is intentionally not consulted by retaliation** — that's how `warden_killed` kill credit reaches the achievement; do not add a cloak filter there.
 
-## Worker Defense Upgrades (4.12.0 to 4.14.0)
+## Worker Defense Upgrades (4.12.0 to 4.16.0)
 
 Constants in `WORKER_DEFENSE`, `balance.ts`; logic in `subsystems/workerDefense.ts`. These are upgrades that help workers get away from what is chasing them. Rule for everything in this block: the game has to play itself, so an ability is either passive or it ships with an auto mode next to its button, and the headless sim runs the auto mode.
 
@@ -152,6 +152,12 @@ Constants in `WORKER_DEFENSE`, `balance.ts`; logic in `subsystems/workerDefense.
   - A soaked hit is a pop. The charge is gone, every live non-corruptor enemy inside `COMBAT.detectionRadius` (32) is moved straight out to `knockback` (64) from the worker, `Agent.shieldHitTicks` runs for `hitTicks` (24), and `evadeTicks` is raised to the same so the worker flees even though the shove put the enemy outside `EVADE_ENTER_RADIUS`.
   - Charges refill in `bankCargo` (any unload at the home pad) and when a rebooted worker redeploys. A level bought while the worker is in the field does not fill until then.
   - Drawn as a thin sky-blue ring while charged and a brighter ring that runs outward on a pop.
+- **Smoke Bomb** (`smoke` upgrade, energy only, open from the start, 5 levels, 4.16.0). The one ability with a button, so it ships with Auto. `dropSmoke` puts a cloud (`{ id, x, y, ticks }` in `state.smokeClouds`, radius 64 px) on a worker and starts `state.smokeCooldown`, one cooldown for the whole colony.
+  - An enemy standing in a cloud cannot see workers. `inSmoke(state, x, y)` is the one test, positional like tar: `pickEnemyTarget` returns null for it (it may still go for a turret, a scout, a sentinel or the city), a brute's cached worker lock is dropped, `stepCombat` leaves it out of a worker's attackers, a sapper does not trigger, and a zapper does not bolt workers. Corruptors and latched wardens are untouched. Workers still flee from enemies in smoke.
+  - **Button:** `throwSmoke` drops the cloud on `smokeTarget`, the worker with the most enemies that can still see it within `dangerRadius` (104 px), the most hurt one on a tie. With nobody in danger it does nothing and the bomb is kept. `SmokeControl` (top left of the field, bottom left in full screen) shows the countdown in seconds and is dimmed while the bomb recharges or there is no target.
+  - **Auto** (`state.smokeAuto`, on by default, the switch beside the button): `tryAutoSmoke` is the last step of `avoidsHit`, after the dodge and the bubble, so the cloud lands on a worker at the moment a hit would have landed and that hit misses. The headless sim always runs Auto.
+  - Level 1: the cloud lasts 150 ticks (5 s), ready again after 1350 ticks (45 s). Each level: 15 ticks longer and 150 ticks sooner. Level 5: 210 ticks, every 750 (25 s).
+  - It has no `minTier`: the other three open at Tier 1, and in the sim most knockouts happen before that ([balance-log.md](balance-log.md), 4.16.0).
 - **Dodging and popping workers ignore body blocking (4.14.0).** While `dodgeTicks > 0` or `shieldHitTicks > 0`, `stepWorkers` uses a blocking speed scale of 1. `WORKER_BLOCKING` cuts a worker to 0.69 speed with one enemy touching and 0.38 with two; a drone then moves at about 0.68 px per tick against a mite's 0.62 to 0.67, so a touched worker never got clear and avoiding a hit only moved the next one back. This applies to Dodge Jets too.
   - Chase logs for this release showed about 60% of knocked out workers going down within 30 px of a map edge, pinned there. That was fixed in 4.15.0: see Edge push under Evasion.
 

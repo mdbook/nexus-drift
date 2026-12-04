@@ -183,6 +183,16 @@ export const upgradeDefs: UpgradeDef[] = [
     minTier: 1,
     maxLevel: WORKER_DEFENSE.packShield.maxLevel,
   },
+  {
+    key: "smoke",
+    label: "Smoke Bomb",
+    // 4.16.0: energy only and open from the start, the stretch where workers have no other gear.
+    baseCost: { energy: UPGRADES.smoke.baseCost },
+    growth: UPGRADES.smoke.growth,
+    effectText:
+      "A smoke cloud on a worker in trouble: enemies inside lose sight of workers. Lasts longer and recharges sooner per level (costs energy).",
+    maxLevel: WORKER_DEFENSE.smoke.maxLevel,
+  },
 ];
 
 export function getUpgradeDef(key: UpgradeDef["key"]) {
