@@ -53,14 +53,11 @@ export function Tour({ onClose }: { onClose: () => void }) {
   // Bring the step's element into view, then keep the spotlight on it while the page scrolls or resizes.
   useEffect(() => {
     const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
-    if (!el) {
-      setBox(null);
-      return;
-    }
-    el.scrollIntoView({ block: "nearest" });
+    el?.scrollIntoView({ block: "nearest" });
+    // A step whose element is missing on this layout measures as null and the card centres itself.
     const measure = () => {
-      const r = el.getBoundingClientRect();
-      setBox({ left: r.left, top: r.top, width: r.width, height: r.height });
+      const r = el?.getBoundingClientRect();
+      setBox(r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null);
     };
     measure();
     window.addEventListener("resize", measure);
