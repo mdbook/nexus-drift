@@ -16,6 +16,27 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.15.0",
+    badge: "Room to Run",
+    summary: "Chased workers no longer run themselves into the edge of the field.",
+    sections: [
+      {
+        title: "Workers",
+        items: [
+          "A worker running from an enemy used to head straight away from it and nothing else, so it often ended up pressed against the edge of the field with nowhere left to go. Most knocked out workers went down right there.",
+          "Now the edges push back. A fleeing worker that gets close to one turns and runs along it, back toward open ground.",
+          "Nothing to buy: every worker does this from the start. Fleeing in the middle of the field is unchanged.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "In test runs about 1 in 3 fewer workers are knocked out in the first 40 minutes. The pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.14.0",
     badge: "Bubble Wrap",
     summary: "Workers carry a bubble that takes a hit for them and shoves the attackers back.",

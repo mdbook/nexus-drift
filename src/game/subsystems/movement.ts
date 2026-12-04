@@ -176,6 +176,19 @@ function bankCargo(state: GameState, agent: Agent) {
 
 // ponytail: `ctx` is the opt-in decision-trace sink, forwarded to the worker-target
 // picks below. Undefined on the production path → no instrumentation, no behavior change.
+/**
+ * 4.15 - push away from the field edges a fleeing worker gets clamped to. Zero beyond
+ * `WORKER_AI.edgeBuffer`, so mid-field evasion is untouched. Same scale as the threat terms (~1/d).
+ */
+export function edgePush(x: number, y: number) {
+  const push = (gap: number) =>
+    gap < WORKER_AI.edgeBuffer ? WORKER_AI.edgePush * (1 / Math.max(6, gap) - 1 / WORKER_AI.edgeBuffer) : 0;
+  return {
+    x: push(x - 20) - push(WORLD_W - 20 - x),
+    y: push(y - 50) - push(WORLD_H - 32 - y),
+  };
+}
+
 export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
   if (!state.nodes.length) return;
   const liveEnemies = state.enemies.filter((enemy) => enemy.hp > 0);
@@ -340,6 +353,12 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
         vx += (hdx / hmag) * HAULING.fleeHomeWeight;
         vy += (hdy / hmag) * HAULING.fleeHomeWeight;
       }
+
+      // 4.15 - the field edges push back, harder the closer the worker is, so a fleeing worker
+      // turns along a wall instead of pinning itself against it.
+      const edge = edgePush(agent.x, agent.y);
+      vx += edge.x;
+      vy += edge.y;
 
       const direction = resolveAntiCornerEvasion(
         normalize(vx, vy, agent.evadeDx, agent.evadeDy),
