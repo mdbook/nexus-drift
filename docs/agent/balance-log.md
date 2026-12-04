@@ -791,3 +791,58 @@ No stall: upgrades climb at every half hour checkpoint on both seeds. Core
 upgrades at 8 hours are level on seed 1 and 4% ahead on seed 7, the same
 spread between seeds as in earlier releases. Two seeds are not a loss
 measurement (see 4.15.0); the 16 seed table above is.
+
+## 4.17.0: Shock Prod
+
+Fifth worker-defense upgrade and the first that does damage
+([workers.md](workers.md), Worker Defense Upgrades). Every enemy in contact
+with a worker takes a jolt each combat tick, and turrets favour a jolted enemy
+for 5 seconds. Passive, so the sim needs no auto mode. Same 16 seeds, 40
+minutes, autobuy on All, against 4.16.0.
+
+**What it costs.** Gems only. In the 4.16.0 runs gems are the one bank that
+keeps growing through the stretch where workers are being lost (107 at minute
+20, 223 at minute 30, 318 at minute 40), while ore and energy are already
+spent on the other four.
+
+| cut    | workers lost by 20 min | by 40 min | paired difference @ 40 (standard error) | seeds better | core upgrades @ 40 min | units mined | colony hp @ 40 min (worst seed) | gems banked @ 20 / 30 / 40 min | enemies killed by 20 / 30 / 40 min |
+| ------ | ---------------------- | --------- | --------------------------------------- | ------------ | ---------------------- | ----------- | ------------------------------- | ------------------------------ | ---------------------------------- |
+| 4.16.0 | 8.9                    | 13.4      |                                         |              | 24.6                   | 9,305       | 99.7 (98)                       | 107 / 223 / 318                | 0 / 4 / 22                         |
+| 4.17.0 | 8.5                    | 9.2       | 4.2 fewer (0.8)                         | 14 of 16     | 24.8                   | 9,019       | 99.6 (96)                       | 28 / 44 / 74                   | 3 / 12 / 28                        |
+
+- **Shipped values.** 60 gems, growth 1.35, 8 levels, Tier 1. A jolt does 3
+  damage at level 1 and 1.5 more per level (13.5 at level 8), once per combat
+  tick (12 ticks) to each enemy in contact. For scale: a base turret shot does
+  13 every 21 ticks to one enemy, and a mite has 40 hp plus 6 per wave. These
+  were the first values tried; nothing was tuned after the first run.
+- **What autobuy does with it.** Level 2.1 by minute 20, 3.0 by minute 30, 3.8
+  by minute 40. It competes with Dodge Jets for gems: dodge is at level 4.5 at
+  minute 40 against 5.1 before.
+- **Result.** 31% fewer workers lost by minute 40, and nearly all of that after
+  minute 20: from minute 20 to 40 the colony loses 0.7 workers against 4.5
+  before. The first 20 minutes do not move because the prod opens at Tier 1.
+  Core upgrades at minute 40 are level (24.8 against 24.6). Units mined is 3%
+  down, between the 4.15.0 figure (8,738) and the 4.16.0 one.
+- **Kills pay.** A killed enemy pays gold and energy (`resolveEnemyDeaths`), so
+  the prod is also a small income: 6 more kills by minute 40. That did not
+  move the pace.
+- **The call-out is a late game effect.** Turrets are at level 0.4 at minute
+  40, so in these runs the jolt damage does the work. The 8.3 hour check below
+  is where turrets and the call-out meet.
+- In `WORKER_DEFENSE_KEYS`, so it stays out of the director score.
+
+**8.3 hour check** (seeds 1 / 7, autobuy All; the prod is at level 8 by hour 8 on both):
+
+| metric                          | 4.16.0 (1 / 7)                            | 4.17.0 (1 / 7)                           |
+| ------------------------------- | ----------------------------------------- | ---------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h | 28 / 87 / 160 / 216, 33 / 100 / 168 / 221 | 30 / 92 / 161 / 219, 26 / 89 / 164 / 215 |
+| lowest colony hp, any step      | 100 / 78                                  | 95 / 76                                  |
+| first prestige                  | just before 5 h / 4.5 h                   | just before 5 h / just before 5 h        |
+| prestige count @ 8 h            | 63 / 68                                   | 63 / 71                                  |
+| workers lost @ 8 h              | 30 / 20                                   | 25 / 17                                  |
+
+No stall: upgrades climb at every half hour checkpoint on both seeds. Core
+upgrades at 8 hours are 1% ahead on seed 1 and 3% behind on seed 7, the same
+spread between seeds as in earlier releases, so the gem price does not hold
+back the reactor, arsenal or missile launcher over a long run. Two seeds are
+not a loss measurement (see 4.15.0); the 16 seed table above is.

@@ -28,7 +28,7 @@ Operator commands cost **nothing**. The 4.4.0 action-energy economy (a flat ener
 
 ### Gem upgrade sinks (4.4.0)
 
-Gems previously piled up unused. `GEM_UPGRADE_COST` (`balance.ts`) adds a gem component to three high-value mid/late upgrades in `data.ts` — **reactor, arsenal, missileLauncher** — scaled by each upgrade's growth factor like any other cost key. Modest by design: a healthy colony's gem bank (hundreds→thousands) easily covers them, so gems become a real recurring spend without re-gating progression or the Tier-0 deadlock fix. Since 4.13.0 Dodge Jets also costs gems (40 at level 1, growth 1.3, 8 levels).
+Gems previously piled up unused. `GEM_UPGRADE_COST` (`balance.ts`) adds a gem component to three high-value mid/late upgrades in `data.ts` — **reactor, arsenal, missileLauncher** — scaled by each upgrade's growth factor like any other cost key. Modest by design: a healthy colony's gem bank (hundreds→thousands) easily covers them, so gems become a real recurring spend without re-gating progression or the Tier-0 deadlock fix. Since 4.13.0 Dodge Jets also costs gems (40 at level 1, growth 1.3, 8 levels), and since 4.17.0 the Shock Prod costs gems only (`UPGRADES.shock`, 60 at level 1, growth 1.35, 8 levels).
 
 ## Sector Level XP Curve
 

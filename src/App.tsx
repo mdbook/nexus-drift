@@ -15,6 +15,7 @@ import {
   Maximize2,
   Minimize2,
   Pickaxe,
+  PlugZap,
   Radar,
   Rocket,
   Shield,
@@ -150,6 +151,7 @@ const upgradeIcons: Record<UpgradeKey, ComponentType<{ className?: string }>> = 
   dodge: Wind,
   packShield: ShieldHalf,
   smoke: Cloud,
+  shock: PlugZap,
 };
 
 const PUBLIC_SPEEDS = [1, 2, 4] as const;

@@ -16,6 +16,28 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.17.0",
+    badge: "Bite Back",
+    summary: "Workers can fight back: the Shock Prod jolts whatever touches them.",
+    sections: [
+      {
+        title: "Shock Prod",
+        items: [
+          "New upgrade, open from Tier 1 and paid in gems. Every enemy touching a worker takes a jolt, again and again for as long as it stays in contact. You will see yellow sparks fly off it.",
+          "The jolt lands even when the enemy's own hit is dodged or soaked by the Pack Shield.",
+          "A jolted enemy is called out to your turrets: for the next few seconds, turrets in range shoot it first.",
+          "Nothing to press. Each level makes the jolt hit harder, up to level 8.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "In test runs about 1 in 3 fewer workers are knocked out in the first 40 minutes. The pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.16.0",
     badge: "Vanishing Act",
     summary: "A Smoke Bomb you can throw yourself, or leave on Auto.",
