@@ -20,7 +20,7 @@ import { isCloaked } from "@/game/enemyUtils";
 import { isPriorityMarked, isSuggestionHonored } from "@/game/interactions";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { useCoarsePointer } from "@/hooks/useCoarsePointer";
-import { clamp, elapsedTicks } from "@/game/utils";
+import { clamp, dayFactor as dayFactorAt, elapsedTicks } from "@/game/utils";
 
 const SPAWN_FADE_TICKS = 20;
 const DEATH_FADE_TICKS = 18;
@@ -1158,9 +1158,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
     game.citySeed,
   ]);
   const paletteDrift = district?.chromatic ? game.timers.tick * 0.0045 : 0;
-  const dayCycleMs = 30 * 60 * 1000;
-  const dayPhase = (game.stats.runtimeMs % dayCycleMs) / dayCycleMs;
-  const dayFactor = Math.sin(dayPhase * Math.PI * 2) * 0.5 + 0.5;
+  const dayFactor = dayFactorAt(game.stats.runtimeMs);
   // The city is close to half of the field's elements and only changes when it
   // grows, so build it once and reuse it. Its two slow animations step in small
   // increments (window light over the 30 min day, palette drift at stage 5)
@@ -1171,9 +1169,6 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
     () => renderHomeDistrict(game.citySeed, district, cityDayFactor, cityPaletteDrift),
     [game.citySeed, district, cityDayFactor, cityPaletteDrift]
   );
-  const skyLight = Math.round(dayFactor * 18);
-  const skyColor = `rgb(${skyLight}, ${skyLight + 4}, ${skyLight + 10})`;
-  const nightOverlayOpacity = dayFactor < 0.5 ? 1 - dayFactor * 2 : 0;
   const touristInteractive = Boolean(interactions?.onTouristClick) && Boolean(game.touristWorker?.active);
   const lostDroneInteractive = Boolean(interactions?.onLostDroneClick) && Boolean(game.lostDrone);
   const anomalyInteractive =
@@ -1376,7 +1371,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
   return (
     <svg
       viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}
-      className="h-full min-h-[380px] w-full touch-manipulation select-none bg-[linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01))] lg:min-h-0"
+      className="aspect-[1000/620] w-full touch-manipulation select-none lg:aspect-auto lg:h-full"
       onPointerDown={onFieldPointerDown}
       onPointerMove={onFieldPointerMove}
       onPointerUp={onFieldPointerUp}
@@ -1389,9 +1384,18 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           <stop offset="0%" stopColor="rgba(255,255,255,0.6)" />
           <stop offset="100%" stopColor="rgba(255,255,255,0)" />
         </radialGradient>
-        <linearGradient id="groundGradient" x1="0" x2="0" y1="0" y2="1">
+        {/* World units, so the ground keeps its tone where it runs past the world box and fades out below it. */}
+        <linearGradient id="groundGradient" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="430" y2="820">
           <stop offset="0%" stopColor="rgba(255,255,255,0.02)" />
-          <stop offset="100%" stopColor="rgba(255,255,255,0.08)" />
+          <stop offset="33%" stopColor="rgba(255,255,255,0.07)" />
+          <stop offset="49%" stopColor="rgba(255,255,255,0.03)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+        </linearGradient>
+        <linearGradient id="horizonFade" gradientUnits="userSpaceOnUse" x1="0" x2={WORLD_W} y1="0" y2="0">
+          <stop offset="0%" stopColor="rgba(255,255,255,0)" />
+          <stop offset="12%" stopColor="rgba(255,255,255,0.08)" />
+          <stop offset="88%" stopColor="rgba(255,255,255,0.08)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
         </linearGradient>
         {!lowFxMode && (
           <filter id="textBlur" x="-50%" y="-50%" width="200%" height="200%">
@@ -1400,16 +1404,16 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         )}
       </defs>
 
-      <rect width={WORLD_W} height={WORLD_H} fill={skyColor} />
-
+      {/* No sky fill: the field sits on its panel, whose tone follows the day (App). The ground runs past
+          the world box on every side, so a letterboxed field shows no edge. */}
       <path
-        d="M0 485 C170 430, 300 540, 420 505 S690 420, 795 468 S940 525, 1000 462 L1000 620 L0 620 Z"
+        d="M-1000 485 L0 485 C170 430, 300 540, 420 505 S690 420, 795 468 S940 525, 1000 462 L2000 462 L2000 820 L-1000 820 Z"
         fill="url(#groundGradient)"
       />
       <path
         d="M0 540 C180 500, 330 575, 470 540 S760 495, 1000 560"
         fill="none"
-        stroke="rgba(255,255,255,0.08)"
+        stroke="url(#horizonFade)"
         strokeWidth="2"
       />
 
@@ -1436,16 +1440,6 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
       />
 
       <path d="M118 538 H882" fill="none" stroke="rgba(120, 215, 255, 0.12)" strokeWidth="1" />
-
-      {nightOverlayOpacity > 0 && (
-        <rect
-          width={WORLD_W}
-          height={WORLD_H}
-          fill="rgba(15, 20, 60, 0.4)"
-          opacity={nightOverlayOpacity}
-          style={{ pointerEvents: "none" }}
-        />
-      )}
 
       {homeDistrict}
 

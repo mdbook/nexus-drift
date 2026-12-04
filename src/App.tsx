@@ -73,7 +73,7 @@ import { applyAwayProgress } from "@/game/awayProgress";
 import { clearSavedState, loadSavedAt, loadSavedState } from "@/game/persistence";
 import { purchaseUpgrade, setUpgradeAutoFlag, setUpgradeAutoMaster } from "@/game/purchases";
 import type { GameState, UpgradeKey, VisibleResourceKey } from "@/game/types";
-import { clamp, fmt, appendLog } from "@/game/utils";
+import { clamp, dayFactor, fmt, appendLog } from "@/game/utils";
 import { cn } from "@/lib/cn";
 import { isBetaBuild } from "@/lib/isBetaBuild";
 import { ADMIN_SPEED_PRESETS } from "@/game/adminCommands";
@@ -219,7 +219,7 @@ function HeaderControls({
   onTour: () => void;
 }) {
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-3">
+    <div className="mt-2 flex flex-wrap items-center gap-3">
       <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1">
         {speedOptions.map((value) => (
           <SpeedButton key={value} value={value} active={speed === value} onClick={() => setSpeed(value)} />
@@ -248,7 +248,7 @@ const SectorStatusCard = memo(function SectorStatusCard({
 }) {
   return (
     <Card
-      className={`order-1 mb-3 ${PANEL_CLASS} p-3 lg:absolute lg:top-4 lg:right-6 lg:order-none lg:mb-0 lg:min-w-[380px]`}
+      className={`order-1 mb-3 ${PANEL_CLASS} p-3 lg:absolute lg:top-4 lg:right-4 lg:order-none lg:mb-0 lg:min-w-[380px]`}
     >
       <div className="hidden lg:flex lg:items-center lg:justify-between lg:gap-4">
         <div className="flex items-baseline gap-2">
@@ -413,6 +413,9 @@ export default function App() {
   const hasActiveEvents = derived.activeEvents.length > 0;
   const unlockedAchievementIds = (Object.keys(game.achievements) as AchievementId[]).reverse();
   const fieldFooterInsetClass = "mb-[124px] lg:mb-[83px]";
+  // The field has no sky of its own: its panel is the sky. Night is the plain panel tone, noon a touch lighter.
+  const daylight = Math.round(dayFactor(uiGame.stats.runtimeMs) * 16);
+  const fieldPanelTone = `rgba(${2 + daylight}, ${6 + daylight}, ${23 + Math.round(daylight * 0.45)}, 0.6)`;
   const pickedWorker =
     pickedWorkerId === null ? undefined : game.agents.find((a) => a.id === pickedWorkerId && a.active);
   useEffect(() => {
@@ -719,7 +722,7 @@ export default function App() {
       <Background />
       <EventBackdrop activeEventKey={activeEventBackdropKey} />
 
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1600px] flex-col p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4 md:pb-[max(1rem,env(safe-area-inset-bottom))] lg:h-[100dvh] lg:max-w-[1920px] lg:px-6 lg:pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1600px] flex-col p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4 md:pb-[max(1rem,env(safe-area-inset-bottom))] lg:h-[100dvh] lg:max-w-[1920px] lg:px-4 lg:pb-[max(1rem,env(safe-area-inset-bottom))]">
         {/* header chrome — sector card is a separate flex item below on mobile, absolute top-right on lg */}
         <div className="mb-2">
           <div className="mb-2 flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.35em] text-white/40">
@@ -842,7 +845,7 @@ export default function App() {
         {/* sector card — order-1 on mobile (directly under header), absolute top-right on lg+ */}
         <SectorStatusCard game={uiGame} derived={uiDerived} xpPct={uiXpPct} />
 
-        <div className="hidden lg:absolute lg:right-6 lg:top-[84px] lg:z-20 lg:block lg:w-full lg:max-w-[420px]">
+        <div className="hidden lg:absolute lg:right-4 lg:top-[80px] lg:z-20 lg:block lg:w-full lg:max-w-[420px]">
           <Card className={`${PANEL_CLASS} overflow-hidden p-0`}>
             <UpgradeIndicatorRail
               game={uiGame}
@@ -859,8 +862,9 @@ export default function App() {
           <Card
             data-tour="field"
             className={`${PANEL_CLASS} relative flex min-w-0 flex-col overflow-hidden p-0 lg:h-full`}
+            style={{ backgroundColor: fieldPanelTone }}
           >
-            <div className="flex shrink-0 items-center justify-center gap-2 px-4 pb-2 pt-4 md:justify-start">
+            <div className="flex shrink-0 items-center justify-center gap-2 px-3 pb-2 pt-3 md:justify-start">
               <div className="relative flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-2 md:hidden">
                 <Shield className="h-4 w-4 text-white/55" />
                 <Zap
@@ -928,7 +932,7 @@ export default function App() {
               </div>
             )}
 
-            <div className={`min-h-0 flex-1 overflow-hidden rounded-[20px] ${fieldFooterInsetClass}`}>
+            <div className={`min-h-0 flex-1 overflow-hidden ${fieldFooterInsetClass}`}>
               <FieldSvg
                 fieldStore={fieldStore}
                 derived={derived}
@@ -954,7 +958,7 @@ export default function App() {
               </div>
             )}
 
-            <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5 bg-slate-950/90">
+            <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5">
               <div className="border-b border-white/5">
                 <div className="flex flex-wrap gap-2 px-4 py-2 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none]">
                   {hasActiveEvents ? (

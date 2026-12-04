@@ -27,7 +27,9 @@ If you add a new column to the main grid or put a new scrollable strip inside th
 
 The field card (left column of the `lg` grid) must have `lg:h-full overflow-hidden`. Without `lg:h-full` the card can grow taller than its grid cell, pushing its `absolute bottom-0` footer off-screen where it is clipped by the grid's `overflow-hidden`. Without `overflow-hidden` on the card itself, content inside can visually escape its bounds. The sidebar already carries `lg:h-full`; keep both columns in sync.
 
-`FieldSvg` uses `h-full min-h-[380px] w-full lg:min-h-0`. The `min-h-[380px]` floor keeps the mobile stacked layout readable; on `lg` it must be released (`lg:min-h-0`) so the SVG can shrink to fit its grid cell on short desktop viewports. Without `lg:min-h-0`, a 380 px SVG inside a shorter `lg:h-full overflow-hidden` card clips the bottom of the viewBox — where the city skyline renders.
+`FieldSvg` uses `aspect-[1000/620] w-full lg:aspect-auto lg:h-full`. Below `lg` the SVG takes the world's own shape, so the stacked layout has no empty bands above or below the field. On `lg` it fills its grid cell and has no minimum height, so it can shrink on short desktop viewports. Do not add a `min-h` floor on `lg`: a fixed-height SVG inside a shorter `lg:h-full overflow-hidden` card clips the bottom of the viewBox, where the city skyline renders.
+
+**The field has no sky of its own (4.8.6).** The SVG paints no background rect; the field card is the sky, and `App` sets the card's `backgroundColor` from `dayFactor(runtimeMs)` (night is the plain panel tone, noon slightly lighter). The ground path runs past the world box on both sides and fades out below it, and the horizon line fades at both ends, so a letterboxed field shows no edge. Keep full-world backdrop rects out of the SVG: any opaque or tinted `WORLD_W` x `WORLD_H` rect brings the hard box back.
 
 ## Viewport Sizing — `100dvh` Only
 
