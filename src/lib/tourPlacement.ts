@@ -5,6 +5,16 @@
  */
 export type Box = { left: number; top: number; width: number; height: number };
 
+/** Smallest box around all of `boxes`; null when there are none. */
+export function unionBox(boxes: readonly Box[]): Box | null {
+  if (boxes.length === 0) return null;
+  const left = Math.min(...boxes.map((b) => b.left));
+  const top = Math.min(...boxes.map((b) => b.top));
+  const right = Math.max(...boxes.map((b) => b.left + b.width));
+  const bottom = Math.max(...boxes.map((b) => b.top + b.height));
+  return { left, top, width: right - left, height: bottom - top };
+}
+
 const GAP = 12;
 const EDGE = 8;
 

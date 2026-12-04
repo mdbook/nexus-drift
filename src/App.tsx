@@ -301,6 +301,7 @@ const ResourceBar = memo(function ResourceBar({
   return (
     <div
       data-tour="resources"
+      data-tour-fit=""
       className="order-4 mb-2 grid grid-cols-2 gap-2 md:grid-cols-3 lg:order-3 lg:grid-cols-6"
     >
       {resourceDefs.map((resource) => {
