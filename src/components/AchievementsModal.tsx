@@ -258,7 +258,7 @@ export function AchievementsModal({
             {/* Progress bar */}
             <div className="mt-2 h-1 w-48 overflow-hidden rounded-full bg-white/10">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 transition-all duration-500"
+                className="h-full rounded-full bg-cyan-200 transition-all duration-500"
                 style={{ width: `${(unlockedCount / totalCount) * 100}%` }}
               />
             </div>
