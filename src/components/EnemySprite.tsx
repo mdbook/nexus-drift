@@ -216,20 +216,21 @@ export function EnemyBody({
     }
 
     case "wisp": {
-      // Side fins flutter fast; the sensor slit blinks.
+      // Side fins flutter fast; the sensor slit blinks. The fins are rooted on
+      // the hull's edge and drawn under it, so its outline closes the join.
       const flap = wave(1.1);
-      const root = n(7 + flap * 0.6);
       const tip = n(11 + flap * 2.2);
       const drop = n(4 - flap);
       return (
         <g transform={`translate(0 ${n(near ? -beat(0.7) * 3 : 0)})`}>
-          <path d="M0,-15 L5.5,0 L0,15 L-5.5,0 Z" fill={fill} stroke={stroke} strokeWidth="1.3" />
           <path
-            d={`M${root},-4 L${tip},${drop} L${root},8 Z M${-root},-4 L${-tip},${drop} L${-root},8 Z`}
+            d={`M3.2,-5 L${tip},${drop} L1.9,9 Z M-3.2,-5 L${-tip},${drop} L-1.9,9 Z`}
             fill={fill}
             stroke={stroke}
             strokeWidth="1"
+            strokeLinejoin="round"
           />
+          <path d="M0,-15 L5.5,0 L0,15 L-5.5,0 Z" fill={fill} stroke={stroke} strokeWidth="1.3" />
           <rect x="-1" y="-6" width="2" height={n(8 - beat(0.3) * 1.2)} fill={DARK} />
         </g>
       );
@@ -452,8 +453,9 @@ export function EnemyBody({
     }
 
     case "zapper": {
-      // Two slim crescents around a live arc. As the bolt charges they pull
-      // apart, the arc thickens and an orb swells between them. On the shot
+      // Two slim crescents joined by a live arc that runs from one's tip,
+      // through the orb, to the other's. As the bolt charges they pull apart,
+      // the arc thickens and the orb swells. On the shot
       // they clap shut and the orb is gone.
       const cooldown = (enemy.fireCooldown ?? 0) + lag;
       const charge = still ? 0.6 : clamp01(1 - cooldown / ZAPPER.fireIntervalTicks);
@@ -480,7 +482,7 @@ export function EnemyBody({
           {!fired && (
             <>
               <polyline
-                points={`0,-10 ${n(kink(0))},-5 ${n(kink(1))},0 ${n(kink(2))},5 0,10`}
+                points={`${n(-gap)},-11.5 ${n(kink(0) - gap / 2)},-5.5 0,0 ${n(kink(2) + gap / 2)},5.5 ${n(gap)},11.5`}
                 fill="none"
                 stroke="#fdf4ff"
                 strokeWidth={n(0.8 + charge)}
