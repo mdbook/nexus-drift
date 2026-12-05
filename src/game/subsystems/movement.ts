@@ -10,6 +10,7 @@ import {
 import {
   CORRUPTION,
   ENEMY_AI,
+  MINING,
   ENEMY_MOVEMENT,
   ENEMY_SEPARATION,
   ENEMY_SPECIAL,
@@ -24,6 +25,7 @@ import {
 } from "@/game/balance";
 import { chooseFleeDirectionTarget, chooseWorkerTarget } from "@/game/ai/workerTargeting";
 import { CARGO_KEYS, emptyCargo } from "@/game/factories";
+import type { SteerCommand, WorkerController } from "@/game/control";
 import { computeDerived } from "@/game/selectors";
 import type { SimTraceCtx } from "@/game/trace";
 import { pickEnemyTargetMulti } from "@/game/targeting";
@@ -196,7 +198,117 @@ export function edgePush(x: number, y: number) {
   };
 }
 
-export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
+/**
+ * Neural-worker harness: move a worker by an external steering command instead of the
+ * scripted AI. Keeps the physics (speed mods, enemy-body blocking, bounds) and the passive
+ * kit (tar, sprint, banking, heal), and drops the decision layer (targeting, evade, nudges).
+ * Mining is by proximity: the nearest node in contact range becomes the worker's target.
+ */
+function steerWorker(
+  state: GameState,
+  agent: Agent,
+  command: SteerCommand,
+  liveEnemies: Enemy[],
+  combatEnemies: Enemy[]
+) {
+  const bolting = agent.dodgeTicks > 0 || agent.shieldHitTicks > 0;
+  const blockScale = bolting ? 1 : measureWorkerEnemyBlocking(agent, liveEnemies).speedScale;
+  const mag = Math.hypot(command.dx, command.dy);
+  const throttle = mag > 1e-6 && Number.isFinite(command.throttle) ? clamp(command.throttle, 0, 1) : 0;
+  const veteranBonus = 1 + agent.veteranRank * 0.05;
+  const sprintMult = agent.kind === "runner" && agent.sprintTicks > 0 ? WORKER_ABILITIES.sprintSpeedMult : 1;
+  const dodgeMult = agent.dodgeTicks > 0 ? WORKER_DEFENSE.dodge.speedMult : 1;
+  const step =
+    agent.speed *
+    agent.speedMod *
+    WORKER.traversingSpeed *
+    veteranBonus *
+    sprintMult *
+    dodgeMult *
+    blockScale *
+    throttle;
+  const moving = throttle > 0;
+  if (moving) {
+    const ux = command.dx / mag;
+    const uy = command.dy / mag;
+    agent.x = clamp(agent.x + ux * step, 20, WORLD_W - 20);
+    agent.y = clamp(agent.y + uy * step, 50, WORLD_H - 32);
+    agent.tx = clamp(agent.x + ux * 84, 20, WORLD_W - 20);
+    agent.ty = clamp(agent.y + uy * 84, 50, WORLD_H - 32);
+  } else {
+    agent.tx = agent.x;
+    agent.ty = agent.y;
+  }
+  agent.evadeTicks = 0;
+  agent.spookedTicks = 0;
+
+  let nearest: (typeof state.nodes)[number] | null = null;
+  let nearestD = Infinity;
+  for (const node of state.nodes) {
+    const d = dist(agent.x, agent.y, node.x, node.y);
+    if (d < Math.max(MINING.contactRadiusMin, node.size * MINING.contactRadiusRatio) && d < nearestD) {
+      nearest = node;
+      nearestD = d;
+    }
+  }
+  agent.target = nearest ? nearest.id : null;
+
+  const threatened = combatEnemies.some(
+    (enemy) => dist(enemy.x, enemy.y, agent.x, agent.y) < EVADE_ENTER_RADIUS
+  );
+  if (threatened) {
+    tryDropTar(state, agent);
+    if (
+      agent.kind === "runner" &&
+      agent.sprintCooldown === 0 &&
+      agent.panic > WORKER_ABILITIES.sprintPanicThreshold
+    ) {
+      agent.sprintTicks = WORKER_ABILITIES.sprintDurationTicks;
+      agent.sprintCooldown = WORKER_ABILITIES.sprintCooldownTicks;
+    }
+  }
+  if (agent.cargoLoad > 0 && dist(agent.x, agent.y, agent.homeX, agent.homeY) <= HAULING.depositRadius) {
+    bankCargo(state, agent);
+  }
+
+  const working = nearest !== null && agent.cargoLoad < HAULING.capacity[agent.kind];
+  agent.swing = working ? (agent.swing + 1) % 24 : 0;
+  agent.task = working
+    ? (WORK_TASKS[agent.kind] ?? "Working")
+    : agent.cargoLoad > 0
+      ? "Hauling"
+      : "Traversing";
+  // The deltas are signed (calm work lowers panic). The scripted branches subtract them, which pins
+  // panic at 100; the steered branch applies them as written.
+  agent.panic = clamp(
+    agent.panic +
+      (threatened
+        ? WORKER.panicDelta.evadingWithThreat
+        : working
+          ? WORKER.panicDelta.working
+          : WORKER.panicDelta.traversing),
+    0,
+    100
+  );
+  agent.hp = clamp(
+    agent.hp +
+      (working ? WORKER.healRate.working : WORKER.healRate.traversing) +
+      state.upgrades.shield * (working ? WORKER.healRate.workingShield : WORKER.healRate.traversingShield),
+    0,
+    agent.maxHp
+  );
+  agent.damageTicks = Math.max(0, agent.damageTicks - 1);
+  if (agent.kind === "miner") {
+    agent.overclockTicks =
+      working && !moving && agent.damageTicks === 0
+        ? Math.min(WORKER_ABILITIES.overclockThresholdTicks, agent.overclockTicks + 1)
+        : 0;
+  }
+}
+
+// `control` is the opt-in neural-worker harness hook (see `@/game/control`). Undefined on the
+// production path, so the scripted AI below runs unchanged.
+export function stepWorkers(state: GameState, ctx?: SimTraceCtx, control?: WorkerController) {
   if (!state.nodes.length) return;
   const liveEnemies = state.enemies.filter((enemy) => enemy.hp > 0);
   const combatEnemies = liveEnemies.filter((enemy) => enemy.role !== "corruptor");
@@ -265,6 +377,12 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     if (agent.shieldHitTicks > 0) agent.shieldHitTicks -= 1;
 
     updateThreatMemory(agent, combatEnemies);
+
+    const command = control?.(state, agent);
+    if (command) {
+      steerWorker(state, agent, command, liveEnemies, combatEnemies);
+      return;
+    }
 
     // 3.1.0: cadence offset is hashed from the stable `agent.id` instead of
     // the array index. When workers die, reboot, or are reordered the array

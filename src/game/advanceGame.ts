@@ -21,6 +21,7 @@ import { stepWorkerCorruption } from "@/game/subsystems/workerCorruption";
 import { stepTurrets } from "@/game/subsystems/turrets";
 import { stepWorkerSlots } from "@/game/subsystems/workers";
 import { stepEnemyShields } from "@/game/subsystems/enemyShields";
+import type { WorkerController } from "@/game/control";
 import type { SimTraceCtx } from "@/game/trace";
 import type { GameState } from "@/game/types";
 
@@ -28,7 +29,9 @@ import type { GameState } from "@/game/types";
 // to the two steps that reach an instrumented fn — stepWorkers + stepAutobuy — and
 // is undefined on the production path (useGameLoop passes nothing), so behavior is
 // byte-identical when tracing is off.
-export function advanceGame(prev: GameState, ctx?: SimTraceCtx): GameState {
+// `control` is the opt-in neural-worker harness hook, forwarded only to stepWorkers. The game
+// loop never passes it, so play is byte-identical with or without it.
+export function advanceGame(prev: GameState, ctx?: SimTraceCtx, control?: WorkerController): GameState {
   const state = cloneGameState(prev);
   state.timers.tick = (state.timers.tick + 1) % TICK_WRAP;
   state.timers.auto += 1;
@@ -74,7 +77,7 @@ export function advanceGame(prev: GameState, ctx?: SimTraceCtx): GameState {
   stepWorkerSlots(state);
   stepSpawns(state);
   stepWardenSpawn(state);
-  stepWorkers(state, ctx);
+  stepWorkers(state, ctx, control);
   stepTourist(state);
   stepLostDrone(state);
   stepEnemies(state);
