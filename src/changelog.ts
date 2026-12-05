@@ -16,6 +16,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.20.3",
+    badge: "One at a Time",
+    summary: "Coming back with sound on no longer greets your first click with every missed sound at once.",
+    sections: [
+      {
+        title: "Fix",
+        items: [
+          "A browser keeps a page silent until you click or press a key. If sound was on from an earlier visit, the sounds for everything that happened before that first click were saved up and all played together, much louder than the game is meant to be. Now those are skipped, and you hear only what happens from then on.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.20.2",
     badge: "On the Way",
     summary: "The Next line now tells you when a worker you paid for will actually show up.",

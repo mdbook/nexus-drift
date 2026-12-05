@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canPlay,
+  createSoundPlayer,
   loadSoundPref,
   MASTER_GAIN,
   SOUND_GAP_MS,
+  SOUND_STALE_MS,
   soundCue,
   SOUNDS,
   type SoundName,
@@ -74,5 +76,82 @@ describe("sound recipes", () => {
       }
       expect(Math.max(...notes.map((note) => note.at + note.dur))).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe("sound before the first click", () => {
+  // The browser keeps audio asleep until a click or key press. Its clock stands still
+  // meanwhile, so anything queued then would all sound at the same instant on waking.
+  function sleepingAudio() {
+    const wake: (() => void)[] = [];
+    let oscillators = 0;
+    const param = () => ({
+      setValueAtTime: () => {},
+      linearRampToValueAtTime: () => {},
+      exponentialRampToValueAtTime: () => {},
+    });
+    const node = { connect: () => node };
+    class FakeAudioContext {
+      state = "suspended";
+      currentTime = 0;
+      destination = {};
+      resume() {
+        return new Promise<void>((resolve) =>
+          wake.push(() => {
+            this.state = "running";
+            resolve();
+          })
+        );
+      }
+      createOscillator() {
+        oscillators += 1;
+        return { type: "sine", frequency: param(), connect: () => node, start: () => {}, stop: () => {} };
+      }
+      createGain() {
+        return { gain: param(), connect: () => node };
+      }
+    }
+    vi.stubGlobal("window", { AudioContext: FakeAudioContext });
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    return {
+      at: (ms: number) => clock.mockReturnValue(ms),
+      wakeUp: async () => {
+        for (const fn of wake.splice(0)) fn();
+        await Promise.resolve();
+        await Promise.resolve();
+      },
+      count: () => oscillators,
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("drops the cues that piled up while audio was asleep", async () => {
+    const audio = sleepingAudio();
+    const player = createSoundPlayer();
+    for (const ms of [0, 1000, 2000]) {
+      audio.at(ms);
+      player.play("lost");
+    }
+    expect(audio.count()).toBe(0);
+    audio.at(60_000);
+    await audio.wakeUp();
+    expect(audio.count()).toBe(0);
+
+    // Awake now: the next cue plays as usual.
+    player.play("lost");
+    expect(audio.count()).toBe(SOUNDS.lost.length);
+  });
+
+  it("still plays the cue for the click that wakes audio up", async () => {
+    const audio = sleepingAudio();
+    const player = createSoundPlayer();
+    player.play("buy");
+    audio.at(SOUND_STALE_MS / 2);
+    await audio.wakeUp();
+    expect(audio.count()).toBe(SOUNDS.buy.length);
   });
 });

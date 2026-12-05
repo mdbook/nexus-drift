@@ -95,6 +95,9 @@ export function canPlay(
   return same === undefined || now - same >= SOUND_GAP_MS.same;
 }
 
+/** A cue asked for while audio was still asleep is dropped once it is this old. */
+export const SOUND_STALE_MS = 400;
+
 const SOUND_PREF_KEY = "nexusDriftSound";
 
 /** Off unless the player turned it on. Its own key, so a new game keeps the choice. */
@@ -139,7 +142,22 @@ export function createSoundPlayer(): SoundPlayer {
   const play = (name: SoundName) => {
     const ctx = ensure();
     if (!ctx) return;
-    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+    if (ctx.state !== "running") {
+      // A context that is not running keeps its clock still, so every cue queued now would
+      // sound together at the first click. Wake it, and play only if it wakes while the cue is news.
+      const asked = performance.now();
+      void ctx
+        .resume()
+        .then(() => {
+          if (performance.now() - asked <= SOUND_STALE_MS) schedule(ctx, name);
+        })
+        .catch(() => {});
+      return;
+    }
+    schedule(ctx, name);
+  };
+
+  const schedule = (ctx: AudioContext, name: SoundName) => {
     const now = performance.now();
     if (!canPlay(name, now, last)) return;
     last.at = now;
