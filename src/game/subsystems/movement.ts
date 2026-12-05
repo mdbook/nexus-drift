@@ -199,6 +199,30 @@ export function edgePush(x: number, y: number) {
 }
 
 /**
+ * The speed multiplier the scripted AI would get for this move: its evade speed when heading
+ * away from an enemy inside the evade radius, else its recovering / damaged / travel speed.
+ * Without it a steered worker flees at travel speed and fast chasers run it down.
+ */
+function steerPace(agent: Agent, command: SteerCommand, combatEnemies: Enemy[]): number {
+  let threat: Enemy | null = null;
+  let threatD = EVADE_ENTER_RADIUS;
+  for (const enemy of combatEnemies) {
+    const d = dist(enemy.x, enemy.y, agent.x, agent.y);
+    if (d < threatD) {
+      threat = enemy;
+      threatD = d;
+    }
+  }
+  if (threat && command.dx * (threat.x - agent.x) + command.dy * (threat.y - agent.y) < 0)
+    return (
+      WORKER.evadeSpeedBase + Math.min(WORKER.evadeSpeedPanicCap, agent.panic / WORKER.evadePanicDivisor)
+    );
+  if (agent.damageTicks > 0)
+    return agent.hp < agent.maxHp * WORKER.recoveryHpThreshold ? WORKER.recoverySpeed : WORKER.damagedSpeed;
+  return WORKER.traversingSpeed;
+}
+
+/**
  * Neural-worker harness: move a worker by an external steering command instead of the
  * scripted AI. Keeps the physics (speed mods, enemy-body blocking, bounds) and the passive
  * kit (tar, sprint, banking, heal), and drops the decision layer (targeting, evade, nudges).
@@ -221,7 +245,7 @@ function steerWorker(
   const step =
     agent.speed *
     agent.speedMod *
-    WORKER.traversingSpeed *
+    steerPace(agent, command, combatEnemies) *
     veteranBonus *
     sprintMult *
     dodgeMult *

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { advanceGame } from "@/game/advanceGame";
 import { killWorker } from "@/game/subsystems/combat";
-import { createInitialGameState } from "@/game/factories";
+import { createInitialGameState, spawnEnemy } from "@/game/factories";
 import type { GameState } from "@/game/types";
 import { NeuralWorkerEnv } from "@/sim/neural/env";
 import { OBS_DIM } from "@/sim/neural/observe";
@@ -23,6 +23,32 @@ describe("worker controller hook neutrality", () => {
     });
     expect(calls).toBeGreaterThan(0);
     expect(JSON.stringify(passive)).toBe(JSON.stringify(run(600)));
+  });
+});
+
+describe("steered worker pace", () => {
+  // One tick of a steered miner heading west, optionally with a mite just east of it.
+  const westStep = (withMite: boolean) => {
+    const state = createInitialGameState(7);
+    const miner = state.agents.find((a) => a.active && a.kind === "miner")!;
+    miner.x = 600;
+    miner.y = 400;
+    if (withMite) {
+      const mite = spawnEnemy(state.rng, state.nextEnemyId++, 0, "mite", state.timers.tick);
+      mite.x = miner.x + 45;
+      mite.y = miner.y;
+      state.enemies.push(mite);
+    }
+    const next = advanceGame(state, undefined, (_s, a) =>
+      a.id === miner.id ? { dx: -1, dy: 0, throttle: 1 } : null
+    );
+    return 600 - next.agents.find((a) => a.id === miner.id)!.x;
+  };
+
+  it("flees at the scripted evade speed, not travel speed", () => {
+    const calm = westStep(false);
+    expect(calm).toBeGreaterThan(0);
+    expect(westStep(true)).toBeGreaterThan(calm * 1.1);
   });
 });
 

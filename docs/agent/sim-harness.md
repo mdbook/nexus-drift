@@ -136,7 +136,7 @@ A research harness for training a neural net to steer one worker (long-term goal
 - **`snapshots.ts`.** Saves full `GameState`s from scripted headless runs at chosen ticks into a JSONL start pool, so episodes begin mid-game.
 - **`policy.ts` / `eval.ts`.** `mlpAct` runs an exported `policy.json` (MLP actor plus observation normalizer) in TypeScript, returning the mean action or, for a discrete policy with an `actions` table, the argmax entry; `policyController` wraps it as a `WorkerController`. `eval.ts` plays each start state once with the policy and once with the scripted AI over the same ticks and prints packs banked, deaths and damage.
 
-`src/sim/__tests__/neuralEnv.test.ts` covers a null-returning controller staying byte-identical to no controller, fixed-size deterministic observations, steering along the commanded heading, mining and banking for reward, goal-progress shaping (positive toward the nearest node, negative away, charged back when a death sends the worker home), scripted action labels, and the TypeScript MLP forward pass (continuous and discrete argmax).
+`src/sim/__tests__/neuralEnv.test.ts` covers a null-returning controller staying byte-identical to no controller, fixed-size deterministic observations, steering along the commanded heading, mining and banking for reward, goal-progress shaping (positive toward the nearest node, negative away, charged back when a death sends the worker home), steered flee speed matching the scripted evade speed, scripted action labels, and the TypeScript MLP forward pass (continuous and discrete argmax).
 
 ## Execution route
 
