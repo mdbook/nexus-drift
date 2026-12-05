@@ -6,7 +6,7 @@ Nothing here touches the game. The browser build never loads a policy.
 
 ## Setup
 
-You need Node.js 20+ (with `npm ci` done in the repo root) and Python 3.10+. [uv](https://docs.astral.sh/uv/) is the quickest way to get the venv:
+You need Node.js 20+ (with `npm ci` done in the repo root) and Python 3.10+. Linux, macOS and Windows all work (on Windows, `train\.venv\Scripts\python` stands in for `train/.venv/bin/python`). No GPU needed: the sim is the bottleneck. [uv](https://docs.astral.sh/uv/) is the quickest way to get the venv:
 
 ```bash
 uv venv train/.venv --python 3.11

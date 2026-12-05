@@ -17,7 +17,8 @@ class NodeVecEnv:
         self.per = envs_per_proc
         self.procs = [
             subprocess.Popen(
-                ["npx", "tsx", "src/sim/neural/server.ts"],
+                # node + tsx's CLI directly: works on Windows (where npx is a .cmd) and skips the npm exec wrapper.
+                ["node", "node_modules/tsx/dist/cli.mjs", "src/sim/neural/server.ts"],
                 cwd=REPO,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
