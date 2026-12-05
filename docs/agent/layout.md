@@ -156,7 +156,9 @@ One row in the upgrade card, between the defender tiles and the upgrade tiles: `
 - While any upgrade is still tier-gated, the goal is the lowest `minTier` above the current tier. It names the first two upgrades that tier opens (the hover text lists all of them) and the bar is the director score's progress from the current tier to that one.
 - Once every gate is open, the goal is prestige. The bar is the scarcer of gold / `PRESTIGE.goldGate` and gems / `PRESTIGE.gemsGate`, and the text names what is in the way: Autobuy off, the bank, too many hostiles, or corrupted nodes.
 
-A new kind of goal (a worker slot, an achievement) is a new branch in that function; the row needs no change. The middle text truncates on narrow screens, so keep titles short.
+- 4.20.2: a worker that is paid for (upgrade level 3 or 6) but still waits on the sector level (10 or 22) is a second candidate: `Sector 10 sends out your second miner`, bar measured from the previous slot gate. It takes the line only while its percentage is higher than the tier or prestige goal's, so the row always shows the closer of the two. Two waiting kinds are both named, three read as "crew". The kind to upgrade mapping is `WORKER_SLOT_UPGRADE` in `subsystems/workers.ts`, shared with `stepWorkerSlots`.
+
+A new kind of goal (an achievement, a turret slot) is a new candidate in that function; the row needs no change. The middle text truncates on narrow screens, so keep titles short.
 
 ## Sound Switch (Header)
 
