@@ -29,13 +29,14 @@ const RIG_CHIPS = [
   [0.5, 0.87],
 ] as const;
 
-/** Strider legs, right side: hip, resting foot, and the two bone lengths. `bend` picks the knee's side. */
+/** Strider legs, right side: hip mount, resting foot, and the two strut lengths. `bend` picks the knee's side. */
 const STRIDER_LEGS = [
-  { hip: [4, -4], foot: [12, -12.5], upper: 7.6, lower: 7.8, bend: 1, tuck: 2.5 },
-  { hip: [4, 4], foot: [12.5, 12.5], upper: 7.4, lower: 8.4, bend: -1, tuck: -2.5 },
+  { hip: [5.6, -4.6], foot: [13.2, -12.8], upper: 7.4, lower: 7.8, bend: 1, tuck: 3 },
+  { hip: [5.6, 4.6], foot: [13.6, 12.8], upper: 7.4, lower: 8.2, bend: -1, tuck: -3 },
 ] as const;
+const STRIDER_CHASSIS = "M-4,-9.8H4L6,-6.6V6.6L3.6,9.8H-3.6L-6,6.6V-6.6Z";
 /** Ground one full step cycle covers, and how far a foot reaches either side of rest. */
-const STRIDE = { length: 13, reach: 3.6, planted: 0.6 };
+const STRIDE = { length: 11, reach: 3, planted: 0.6 };
 
 const SAUCER_LIGHTS = Array.from({ length: 6 }, (_, i) => {
   const a = Math.PI / 6 + (i * TAU) / 6;
@@ -202,12 +203,15 @@ export function WorkerBody({
   }
 
   if (kind === "runner") {
-    // Strider. Its legs step off the ground it covers, in diagonal pairs. At a node it
-    // crouches and an arm reaches out, pinches a piece off and carries it back to the pod.
+    // Strider: a walking machine. Four jointed strut legs step off the ground it covers, in
+    // diagonal pairs. At a node it squats, and a telescoping boom reaches out, clamps a piece
+    // and draws it back into the cargo bay.
     const phase = pose.travel / STRIDE.length;
-    const sway = still ? 0 : 0.6 * Math.sin(TAU * phase) + 0.35 * drift(0.05) * (1 - work);
+    const sway = still ? 0 : 0.35 * Math.sin(TAU * phase) * (1 - work);
     const reach = STRIDE.reach * (1 + 0.35 * rush);
-    let legs = "";
+    let upper = "";
+    let lower = "";
+    let knees = "";
     let feet = "";
     for (const side of [1, -1]) {
       STRIDER_LEGS.forEach((leg, i) => {
@@ -215,79 +219,70 @@ export function WorkerBody({
         const u = phase + (side * leg.bend > 0 ? 0 : 0.5) + i * 0.04;
         const step = still ? 0 : stepAt(u);
         const lifted =
-          frac(u) > STRIDE.planted
+          !still && frac(u) > STRIDE.planted
             ? Math.sin((Math.PI * (frac(u) - STRIDE.planted)) / (1 - STRIDE.planted))
             : 0;
         const hx = leg.hip[0] + sway * side;
-        const fx = leg.foot[0] + 1.5 * work - (still ? 0 : 1.2 * lifted);
+        const fx = leg.foot[0] + 1.5 * work - 1.2 * lifted;
         const fy = leg.foot[1] + leg.tuck * work + reach * step;
         const [kx, ky] = joint(hx, leg.hip[1], fx, fy, leg.upper, leg.lower, leg.bend);
-        legs += `M${n(side * hx)},${leg.hip[1]}L${n(side * kx)},${n(ky)}L${n(side * fx)},${n(fy)}`;
-        feet += circlePath(side * fx, fy, 1.7);
+        upper += `M${n(side * hx)},${leg.hip[1]}L${n(side * kx)},${n(ky)}`;
+        lower += `M${n(side * kx)},${n(ky)}L${n(side * fx)},${n(fy)}`;
+        knees += circlePath(side * kx, ky, 1.5);
+        // A lifted foot pad is drawn a touch smaller: it is off the ground.
+        const pad = 1.9 - 0.4 * lifted;
+        feet += `M${n(side * fx - pad)},${n(fy - pad)}h${n(2 * pad)}v${n(2 * pad)}h${n(-2 * pad)}Z`;
       });
     }
     const grab = still ? { out: 0, shut: 0 } : grabAt(cycle);
     const tipY = -9.5 - 1.5 * work - 13 * grab.out * work;
-    // The arm's bones grow with its reach, so the elbow keeps one soft bend and never sticks out folded.
-    const bone = 0.54 * (-8.5 - tipY);
-    const [ex, ey] = joint(0, -8.5, 0, tipY, bone, bone, 1);
-    const spread = 0.75 - 0.6 * grab.shut;
-    const claw = [-1, 1]
-      .map(
-        (s) =>
-          `M0,${n(tipY)}l${n(3.4 * Math.sin(s * spread) * work)},${n(-3.4 * Math.cos(s * spread) * work)}`
-      )
+    // The boom is two stages: the outer sleeve stops halfway and the inner rod carries on.
+    const sleeveY = Math.max(tipY, -9.5 - 7.5 * work);
+    const gape = (2.6 - 2 * grab.shut) * work;
+    const jaws = [-1, 1]
+      .map((s) => `M0,${n(tipY)}h${n(s * gape)}v${n(-3.2 * work)}h${n(-s * Math.min(gape, 1.1))}`)
       .join("");
     const holding = work > 0.9 && grab.shut > 0.5 && cycle < 0.9;
+    const filled = clamp01(load);
     return (
       <>
-        <path
-          d={legs}
-          fill="none"
-          stroke={outline}
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <path d={lower} fill="none" stroke={outline} strokeWidth="1.4" />
+        <path d={upper} fill="none" stroke={outline} strokeWidth="2.6" />
+        <path d={knees} fill={PAD} stroke={outline} strokeWidth="1" />
         <path d={feet} fill={accent} />
         {rush > 0.02 && (
           <path
-            d={`M-2.6,11v${n(7 * rush)}M2.6,11v${n(5 * rush)}`}
+            d={`M-2.6,10.5v${n(7 * rush)}M2.6,10.5v${n(5 * rush)}`}
             stroke={accent}
             strokeWidth="1.2"
-            strokeLinecap="round"
             opacity={n2(0.7 * rush)}
           />
         )}
         {work > 0.02 && (
           <>
-            <path
-              d={`M0,-8.5L${n(ex)},${n(ey)}L0,${n(tipY)}`}
-              fill="none"
-              stroke={outline}
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path d={claw} stroke={accent} strokeWidth="1.8" strokeLinecap="round" />
+            <path d={`M0,-8.5V${n(tipY)}`} stroke={outline} strokeWidth="1.2" />
+            <path d={`M0,-8.5V${n(sleeveY)}`} stroke={outline} strokeWidth="2.8" />
+            <path d={jaws} fill="none" stroke={accent} strokeWidth="1.5" strokeLinejoin="miter" />
             {holding && (
-              <circle cy={n(tipY - 2.4)} r="1.5" fill={loadColor ?? accent} opacity={n2(grab.shut)} />
+              <rect x="-1.3" y={n(tipY - 2.9)} width="2.6" height="2.6" fill={loadColor ?? accent} />
             )}
           </>
         )}
-        <g
-          transform={`translate(${n2(sway)} 0)${rush > 0.02 ? ` scale(${n2(1 - 0.04 * rush)} ${n2(1 + 0.06 * rush)})` : ""}`}
-        >
-          <ellipse rx="6" ry="9.5" {...body} strokeWidth="1.5" />
-          <path
-            d="M-3.9,-4 Q0,-8.6 3.9,-4"
-            fill="none"
-            stroke={accent}
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <circle cy="3.6" r="2.6" fill={DARK} opacity="0.6" />
-          {load > 0 && <circle cy="3.6" r={n(2.2 * Math.sqrt(clamp01(load)))} fill={loadColor ?? accent} />}
+        <g transform={sway ? `translate(${n2(sway)} 0)` : undefined}>
+          <path d={STRIDER_CHASSIS} {...body} strokeLinejoin="miter" strokeWidth="1.5" />
+          <rect x="-3.8" y="-7.6" width="7.6" height="2.4" fill={accent} />
+          <path d="M-6,-2.4H6" stroke={outline} strokeWidth="0.9" opacity="0.5" />
+          <rect x="-3.4" y="0.2" width="6.8" height="6.8" fill={DARK} opacity="0.65" />
+          {filled > 0 && (
+            <rect
+              x="-3.4"
+              y={n2(7 - 6.8 * filled)}
+              width="6.8"
+              height={n2(6.8 * filled)}
+              fill={loadColor ?? accent}
+            />
+          )}
+          <rect x="-3.4" y="0.2" width="6.8" height="6.8" fill="none" stroke={accent} strokeWidth="0.9" />
         </g>
       </>
     );
