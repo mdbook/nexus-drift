@@ -31,11 +31,11 @@ const RIG_CHIPS = [
 
 /** Strider legs, right side: hip, resting foot, and the two bone lengths. `bend` picks the knee's side. */
 const STRIDER_LEGS = [
-  { hip: [4, -4], foot: [13.5, -15.5], upper: 7.9, lower: 7.6, bend: 1, tuck: 3 },
-  { hip: [4, 4], foot: [14.5, 15], upper: 7.4, lower: 8.5, bend: -1, tuck: -3 },
+  { hip: [4, -4], foot: [12, -12.5], upper: 7.6, lower: 7.8, bend: 1, tuck: 2.5 },
+  { hip: [4, 4], foot: [12.5, 12.5], upper: 7.4, lower: 8.4, bend: -1, tuck: -2.5 },
 ] as const;
 /** Ground one full step cycle covers, and how far a foot reaches either side of rest. */
-const STRIDE = { length: 15, reach: 4.5, planted: 0.6 };
+const STRIDE = { length: 13, reach: 3.6, planted: 0.6 };
 
 const SAUCER_LIGHTS = Array.from({ length: 6 }, (_, i) => {
   const a = Math.PI / 6 + (i * TAU) / 6;
@@ -223,12 +223,14 @@ export function WorkerBody({
         const fy = leg.foot[1] + leg.tuck * work + reach * step;
         const [kx, ky] = joint(hx, leg.hip[1], fx, fy, leg.upper, leg.lower, leg.bend);
         legs += `M${n(side * hx)},${leg.hip[1]}L${n(side * kx)},${n(ky)}L${n(side * fx)},${n(fy)}`;
-        feet += circlePath(side * fx, fy, 1.3);
+        feet += circlePath(side * fx, fy, 1.7);
       });
     }
     const grab = still ? { out: 0, shut: 0 } : grabAt(cycle);
     const tipY = -9.5 - 1.5 * work - 13 * grab.out * work;
-    const [ex, ey] = joint(0, -8.5, 0, tipY, 7.5 * work, 7.5 * work, 1);
+    // The arm's bones grow with its reach, so the elbow keeps one soft bend and never sticks out folded.
+    const bone = 0.54 * (-8.5 - tipY);
+    const [ex, ey] = joint(0, -8.5, 0, tipY, bone, bone, 1);
     const spread = 0.75 - 0.6 * grab.shut;
     const claw = [-1, 1]
       .map(
@@ -243,7 +245,7 @@ export function WorkerBody({
           d={legs}
           fill="none"
           stroke={outline}
-          strokeWidth="1.5"
+          strokeWidth="1.7"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -309,7 +311,7 @@ export function WorkerBody({
       {work > 0.02 && (
         <>
           <path
-            d={`M-1.8,-12.5L-5.6,${n(-12.5 - reach)}H5.6L1.8,-12.5Z`}
+            d={`M-1.8,-12.5L${n(-1.8 - 3.8 * work)},${n(-12.5 - reach)}H${n(1.8 + 3.8 * work)}L1.8,-12.5Z`}
             fill={accent}
             stroke={accent}
             strokeOpacity="0.45"
