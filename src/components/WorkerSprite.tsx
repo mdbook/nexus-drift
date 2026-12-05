@@ -1,5 +1,6 @@
 import type { WorkerKind } from "@/game/types";
 import { ease } from "@/lib/enemyMotion";
+import { STRIDE, frac, grabAt, stepAt } from "@/lib/workerMotion";
 import type { WorkerPose } from "@/lib/workerHeading";
 
 const DARK = "#0b0f17";
@@ -10,7 +11,6 @@ const GROOVE = "#7a5a00";
 const n = (value: number) => Math.round(value * 10) / 10;
 const n2 = (value: number) => Math.round(value * 100) / 100;
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
-const frac = (value: number) => value - Math.floor(value);
 const TAU = 2 * Math.PI;
 const circlePath = (cx: number, cy: number, r: number) =>
   `M${n(cx - r)},${n(cy)}a${n(r)},${n(r)} 0 1,0 ${n(2 * r)},0a${n(r)},${n(r)} 0 1,0 ${n(-2 * r)},0`;
@@ -35,8 +35,6 @@ const STRIDER_LEGS = [
   { hip: [5.6, 4.6], foot: [13.6, 12.8], upper: 7.4, lower: 8.2, bend: -1, tuck: -3 },
 ] as const;
 const STRIDER_CHASSIS = "M-4,-9.8H4L6,-6.6V6.6L3.6,9.8H-3.6L-6,6.6V-6.6Z";
-/** Ground one full step cycle covers, and how far a foot reaches either side of rest. */
-const STRIDE = { length: 11, reach: 3, planted: 0.6 };
 
 const SAUCER_LIGHTS = Array.from({ length: 6 }, (_, i) => {
   const a = Math.PI / 6 + (i * TAU) / 6;
@@ -52,29 +50,6 @@ function joint(ax: number, ay: number, bx: number, by: number, upper: number, lo
   const at = Math.atan2(dy, dx) + bend * open;
   return [ax + upper * Math.cos(at), ay + upper * Math.sin(at)] as const;
 }
-
-/**
- * Where a foot is in its step, -1 reaching forward to 1 trailing behind. It
- * stays planted for `STRIDE.planted` of the cycle while the body passes over
- * it, then swings forward. Both halves start and end with no speed.
- */
-export function stepAt(phase: number): number {
-  const u = frac(phase);
-  const { planted } = STRIDE;
-  return u < planted
-    ? -Math.cos((Math.PI * u) / planted)
-    : Math.cos((Math.PI * (u - planted)) / (1 - planted));
-}
-
-/** The runner's grab, `at` running 0..1 over one work cycle: how far the arm is out, and how shut the claw is. */
-export function grabAt(at: number): { out: number; shut: number } {
-  const out = at < 0.35 ? ease(at / 0.35) : at < 0.5 ? 1 : at < 0.9 ? 1 - ease((at - 0.5) / 0.4) : 0;
-  const shut =
-    at < 0.33 ? 0 : at < 0.45 ? ease((at - 0.33) / 0.12) : at < 0.9 ? 1 : 1 - ease((at - 0.9) / 0.1);
-  return { out, shut };
-}
-
-export const REST_POSE: WorkerPose = { deg: 0, travel: 0, work: 0, rush: 0, spin: 0 };
 
 export type WorkerBodyProps = {
   kind: WorkerKind;
