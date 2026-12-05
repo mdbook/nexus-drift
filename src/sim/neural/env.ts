@@ -73,6 +73,8 @@ export class NeuralWorkerEnv {
   private ticks = 0;
   private command: SteerCommand = { dx: 0, dy: 0, throttle: 0 };
   private memory: EnemyMemory = new Map();
+  /** Goal distance on the last live tick; a reboot's teleport home is charged against it. */
+  private aliveDist: number | null = null;
   private readonly control: WorkerController = (_state, agent) =>
     agent.id === this.agentId ? this.command : null;
 
@@ -84,6 +86,7 @@ export class NeuralWorkerEnv {
     this.ticks = 0;
     this.command = { dx: 0, dy: 0, throttle: 0 };
     this.memory = new Map();
+    this.aliveDist = null;
     if (opts.start !== undefined) {
       this.state = migrateGameState(opts.start as Parameters<typeof migrateGameState>[0]);
     } else {
@@ -158,6 +161,10 @@ export class NeuralWorkerEnv {
       const goal1 = goalOf(this.state, after);
       if (goal0.key === goal1.key && !rebooting0 && after.rebootTicks === 0 && !after.corrupted)
         info.progress += (goal0.dist - goal1.dist) / OBS_RANGE;
+      // A reboot sends the worker home: charge back the ground it lost, or dying and walking out again farms the shaping.
+      if (rebooting0 && after.rebootTicks === 0 && this.aliveDist !== null)
+        info.progress += (this.aliveDist - goal1.dist) / OBS_RANGE;
+      if (after.rebootTicks === 0 && !after.corrupted) this.aliveDist = goal1.dist;
     }
     return info;
   }

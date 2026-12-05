@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceGame } from "@/game/advanceGame";
+import { killWorker } from "@/game/subsystems/combat";
 import { createInitialGameState } from "@/game/factories";
 import type { GameState } from "@/game/types";
 import { NeuralWorkerEnv } from "@/sim/neural/env";
@@ -98,6 +99,26 @@ describe("NeuralWorkerEnv", () => {
     const away = env.step([-bx, -by, 1]);
     expect(away.info.progress).toBeLessThan(0);
     expect(env.step([0, 0, 0]).info.progress).toBeCloseTo(0, 1);
+  });
+
+  it("charges the shaping back when a death sends the worker home", () => {
+    const env = new NeuralWorkerEnv();
+    env.reset({ seed: 5, enemies: false });
+    let out = 0;
+    for (let i = 0; i < 5; i++) {
+      const a = env.agent;
+      const node = env.state.nodes.reduce((best, n) =>
+        Math.hypot(n.x - a.x, n.y - a.y) < Math.hypot(best.x - a.x, best.y - a.y) ? n : best
+      );
+      out += env.step([node.x - a.x, node.y - a.y, 1]).info.progress;
+    }
+    expect(out).toBeGreaterThan(0.03);
+    expect(env.agent.cargoLoad).toBe(0);
+    killWorker(env.state, env.agent);
+    let back = 0;
+    for (let i = 0; i < 500 && env.agent.rebootTicks > 0; i++) back += env.step([0, 0, 0]).info.progress;
+    expect(env.agent.rebootTicks).toBe(0);
+    expect(out + back).toBeCloseTo(0, 2);
   });
 
   it("labels scripted moves as unit headings with throttle in [0, 1]", () => {
