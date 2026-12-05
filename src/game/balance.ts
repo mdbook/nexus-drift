@@ -922,8 +922,11 @@ export const WORKER_SLOTS_BY_UPGRADE: Record<WorkerKind, number[]> = {
 // for hours even after the deadlock is unblocked. Pulling them in lets a second
 // miner/runner/drone land in the first ~30-40 min and a third by the first
 // prestige window. (Still AND-gated by WORKER_SLOTS_BY_UPGRADE: upgrade L3 / L6.)
+// 4.21.0: 2nd crew slot 10 -> 6. Sector 10 lands near minute 60, not the 30-40
+// promised above, while the upgrade is bought by minute 3-10. Sector 6 lands
+// near minute 30. The 3rd slot stays at 22.
 export const WORKER_SLOTS_BY_LEVEL = [
-  1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3,
+  1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3,
 ] as const;
 
 // 4.1 economy-deadlock fix: the slot-unlock surcharge on the miner/drill/bot

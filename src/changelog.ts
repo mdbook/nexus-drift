@@ -16,6 +16,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.21.0",
+    badge: "Second Shift",
+    summary: "Your second miner, runner and drone show up about half an hour sooner.",
+    sections: [
+      {
+        title: "Balance",
+        items: [
+          "A second worker needs the upgrade at level 3 and a sector level. That sector level was 10, which takes about an hour to reach, while the upgrade is usually bought in the first ten minutes. It is now sector 6, around the half hour mark.",
+          "The third worker still needs upgrade level 6 and sector 22.",
+          "Tested over 16 runs: the colony earns, builds and loses workers at the same pace as before, and the first prestige lands at the same time. You simply get company on the field sooner.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.20.4",
     badge: "Short Notice",
     summary: "On a phone with little room, pop-up notices are smaller and stop covering the screen.",

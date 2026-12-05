@@ -79,14 +79,14 @@ describe("nextGoal", () => {
   it("shows a paid-for worker that is waiting on the sector level", () => {
     const state = createInitialGameState(1);
     state.upgrades.miner = 3;
-    state.level = 5;
+    state.level = 3;
     const derived = at(0, 0);
     state.xp = derived.targetXp / 2;
     const goal = nextGoal(state, derived);
-    expect(goal.title).toBe("Sector 10");
+    expect(goal.title).toBe("Sector 6");
     expect(goal.detail).toBe("sends out your second miner");
-    expect(goal.full).toContain("is paid for and deploys at sector level 10");
-    expect(goal.pct).toBeCloseTo(55);
+    expect(goal.full).toContain("is paid for and deploys at sector level 6");
+    expect(goal.pct).toBeCloseTo((3.5 / 6) * 100);
   });
 
   it("names every waiting kind, and the third worker once the second is out", () => {
@@ -99,7 +99,7 @@ describe("nextGoal", () => {
     expect(nextGoal(state, at(0, 0)).detail).toBe("sends out your second crew");
 
     state.upgrades.miner = 6;
-    state.level = 16;
+    state.level = 14;
     state.xp = 0;
     const third = nextGoal(state, at(0, 0));
     expect(third.title).toBe("Sector 22");
