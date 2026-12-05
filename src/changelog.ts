@@ -16,6 +16,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.20.1",
+    badge: "Clean Kill",
+    summary: "An enemy finished off by the Shock Prod no longer gets one last hit in.",
+    sections: [
+      {
+        title: "Fix",
+        items: [
+          "When a Shock Prod jolt killed an enemy, that enemy still hit the worker on the same beat, or used up the worker's dodge or shield. Now a dead enemy does nothing.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.20.0",
     badge: "Soft Spoken",
     summary: "Optional sound: a few quiet cues, off until you turn them on.",
