@@ -281,9 +281,22 @@ On the shot that drops the worker's HP to ≤ 0:
 
 Worker reboot parks the agent at homeX/homeY, skips all sim logic, and restores HP to maxHp when the counter hits 0. The admin `clearCorruptedWorkers` command uses the same maxHp restoration path.
 
+## Worker Sprites
+
+**Source files:** `src/components/WorkerSprite.tsx` (`WorkerBody`), `src/lib/workerHeading.ts` (`WorkerHeadingTracker`, `WorkerPose`), `src/lib/workerMotion.ts` (`stepAt`, `grabAt`, `STRIDE`, `REST_POSE`), the agents block in `src/components/FieldSvg.tsx`, accent colours in `AGENT_STYLE` (`src/game/data.ts`).
+**Tests:** `src/components/WorkerSprite.test.tsx`, `src/lib/workerHeading.test.ts`.
+
+Each kind has its own body, drawn around 0,0 facing up (about 13 px radius; the strider's legs reach about 16 px). `FieldSvg` places it with `translate(x y) rotate(deg)`; rings, bars, labels, veteran marks and click targets stay outside that group so they never turn. Only the drone bobs vertically. Hull is `#1b446e` with a `#9fe3ff` outline, and the corrupted, rebooting and damaged states swap in their own colours. The accent (`AGENT_STYLE`) is the job colour: drill, visor, lens.
+
+- **Miner (rig):** a hex hull on two outrigger pads with a drill nose. At a node the pads spread, the rig sets up and the drill pushes in and recoils on the 24 tick `swing` cycle, throwing chips as it bites. Tread marks roll with ground covered, and the drill grooves turn with `spin`.
+- **Runner (strider):** a chassis on four jointed strut legs that step off the ground covered (`travel`, diagonal pairs, feet planted while the body passes over). Rush lengthens the stride. At a node it squats and a telescoping boom reaches out, clamps a piece and draws it into the cargo bay (`grabAt`).
+- **Drone (saucer):** a round hull with a scanner ring and rim lights that chase round as it drifts. At a node all the lights come on, the ring spins up and a beam draws pieces in through the nose.
+
+`WorkerHeadingTracker.update(agents, t, snap)` runs once per render and returns a `WorkerPose` per active worker: `deg` (looks along its travel, and at its node while it works there), `travel` (ground covered; a jump over `SNAP_DISTANCE` adds nothing), `work` (0 to 1 over 14 ticks when the task is done at a node), `rush` (0 to 1 over 10 ticks while sprinting or evading) and `spin` (only runs forward, faster while working). `snap` skips the easing for reduced motion. The sprite also reads `swing` (minus the frame lag), pack `load` with the colour of its main cargo, and a per-worker clock offset so workers do not move in step. With reduced motion every body holds its rest pose. The pack-fill bar under each worker is still drawn by `FieldSvg`.
+
 ## Corruption Visual
 
-In `FieldSvg.tsx`, corrupted workers render with a purple body fill (`rgba(120,40,180,0.55)`) and a pulsing void-purple outer ring. Shake amplitude scales with `corruptionTicks` (up to 3 px). While a warden is mid-attach (`corruptingTicks > 0`), a dashed amber warning ring scales with attach progress. Rebooting workers render at 45% opacity.
+In `FieldSvg.tsx`, corrupted workers render with a purple hull fill (`rgba(120,40,180,0.55)`) and a pulsing void-purple outer ring. Shake amplitude scales with `corruptionTicks` (up to 3 px). While a warden is mid-attach (`corruptingTicks > 0`), a dashed amber warning ring scales with attach progress. Rebooting workers render at 45% opacity.
 
 ## Related Stats
 

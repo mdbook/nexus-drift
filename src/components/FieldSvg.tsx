@@ -25,6 +25,8 @@ import {
 } from "@/game/balance";
 import { cloakAlpha } from "@/lib/enemyCloak";
 import { HeadingTracker } from "@/lib/enemyHeading";
+import { WorkerHeadingTracker } from "@/lib/workerHeading";
+import { REST_POSE } from "@/lib/workerMotion";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
 import { useValueStore, type ValueStore } from "@/lib/valueStore";
 import { AGENT_STYLE, ENEMY_STYLE, NODE_STYLE } from "@/game/data";
@@ -32,6 +34,7 @@ import type { DerivedState, GameState } from "@/game/types";
 import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
 import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
+import { WorkerBody } from "@/components/WorkerSprite";
 import { isPriorityMarked, isSuggestionHonored } from "@/game/interactions";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { useCoarsePointer } from "@/hooks/useCoarsePointer";
@@ -63,21 +66,6 @@ function despawnAlpha(currentTick: number, spawnTick: number, despawnAt: number)
   const remaining = lifespan - elapsed;
   if (remaining > DESPAWN_WARN_TICKS) return 1;
   return clamp(remaining / DESPAWN_WARN_TICKS, 0, 1);
-}
-
-/**
- * SVG hex polygon points helper. Hoisted to module scope so the allocation
- * doesn't happen per-worker per-render — the per-agent loop runs O(agents)
- * times every tick.
- */
-function hexPoints(cx: number, cy: number, r: number): string {
-  let out = "";
-  for (let i = 0; i < 6; i++) {
-    const a = (Math.PI / 3) * i - Math.PI / 6;
-    out += `${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`;
-    if (i < 5) out += " ";
-  }
-  return out;
 }
 
 /** Viewport coordinates for anchoring an inspect popover next to the click. */
@@ -1123,7 +1111,9 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
   const frameClock = game.timers.frame ?? game.timers.tick;
   const frameLag = game.timers.tick - frameClock;
   const [headings] = useState(() => new HeadingTracker());
+  const [workerHeadings] = useState(() => new WorkerHeadingTracker());
   const poses = headings.update(game, frameClock, Boolean(prefersReducedMotion));
+  const workerPoses = workerHeadings.update(game.agents, frameClock, Boolean(prefersReducedMotion));
   // Every tick clones the turrets, so key the list by its values: the city memos
   // below then hold until a turret is actually added.
   const turretXsKey = game.turrets
@@ -2252,7 +2242,11 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
       {game.agents
         .filter((agent) => agent.active)
         .map((agent) => {
-          const bob = prefersReducedMotion ? 0 : Math.sin((game.timers.tick + agent.id * 8) / 7) * 2;
+          // Only the drone hovers; miners and runners stay on the ground.
+          const bob =
+            prefersReducedMotion || agent.kind !== "drone"
+              ? 0
+              : Math.sin((game.timers.tick + agent.id * 8) / 7) * 2;
           const shieldActive = game.upgrades.shield > 0;
           const panicOpacity = clamp(agent.panic / 100, 0, 1) * 0.22;
           const dotColor = AGENT_STYLE[agent.kind];
@@ -2273,24 +2267,26 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
             agent.corruptingTicks > 0 && !isCorrupted
               ? agent.corruptingTicks / 210 // WARDEN.attachTicks
               : 0;
-          // Override body colours when corrupted or rebooting.
-          const bodyFill = isCorrupted
-            ? "rgba(120,40,180,0.55)"
+          // Override hull colours when corrupted, rebooting or damaged.
+          // Solid fills: a see-through hull would show the legs and treads drawn under it.
+          const hullFill = isCorrupted
+            ? "#4a2370"
             : isRebooting
-              ? "rgba(60,60,90,0.45)"
+              ? "#2a2c44"
               : damaged
-                ? "rgba(255,130,130,0.32)"
-                : "rgba(40,110,180,0.50)";
-          const bodyStroke = isCorrupted
+                ? "#5c2f3d"
+                : "#1b446e";
+          const hullStroke = isCorrupted
             ? "rgba(192,132,252,0.85)"
             : isRebooting
               ? "rgba(140,140,180,0.55)"
               : damaged
                 ? "rgba(255,150,150,0.75)"
-                : "rgba(120,220,255,0.80)";
-
-          // hexagon points helper — module-hoisted (hexPoints) to avoid per-render closure allocation.
-          const hex = hexPoints;
+                : "#9fe3ff";
+          const pose = workerPoses.get(agent.id) ?? REST_POSE;
+          const mainCargo = CARGO_KEYS.reduce((best, key) =>
+            agent.cargo[key] > agent.cargo[best] ? key : best
+          );
 
           // 4.1.0 Fix 1(c) / 4.4.2 honest line: while a worker carries an active
           // `kind: "node"` suggestion, surface a cue to the target node so the
@@ -2530,14 +2526,11 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                 !isRebooting &&
                 (() => {
                   const fill = clamp(agent.cargoLoad / HAULING.capacity[agent.kind], 0, 1);
-                  const main = CARGO_KEYS.reduce((best, key) =>
-                    agent.cargo[key] > agent.cargo[best] ? key : best
-                  );
                   return (
                     <g pointerEvents="none">
                       <rect
                         x={agent.x - 10}
-                        y={agent.y + 15}
+                        y={agent.y + 19}
                         width="20"
                         height="4"
                         rx="2"
@@ -2547,11 +2540,11 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                       />
                       <rect
                         x={agent.x - 10}
-                        y={agent.y + 15}
+                        y={agent.y + 19}
                         width={(20 * fill).toFixed(1)}
                         height="4"
                         rx="2"
-                        fill={NODE_STYLE[main].core}
+                        fill={NODE_STYLE[mainCargo].core}
                       />
                     </g>
                   );
@@ -2567,12 +2560,16 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                     opacity="0.8"
                   />
                 ))}
+              {/* Panic: a thin red ring, no filled disc behind the sprite. */}
               {panicOpacity > 0 && (
                 <circle
                   cx={agent.x}
                   cy={agent.y + bob}
-                  r={20 + agent.panic * 0.04}
-                  fill={`rgba(255, 120, 120, ${panicOpacity})`}
+                  r={22 + agent.panic * 0.04}
+                  fill="none"
+                  stroke={`rgba(255, 120, 120, ${(panicOpacity * 3).toFixed(2)})`}
+                  strokeWidth="1.5"
+                  strokeDasharray="3 5"
                 />
               )}
               {shieldActive && (
@@ -2585,275 +2582,21 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                   strokeWidth="2"
                 />
               )}
-              <circle
-                cx={agent.x}
-                cy={agent.y + bob}
-                r="22"
-                fill="rgba(80,200,255,0.08)"
-                stroke="rgba(80,200,255,0.18)"
-                strokeWidth="1"
-              />
-
-              {agent.kind === "miner" &&
-                (() => {
-                  // 3.2.1 — swing goes 0-23 then wraps. The previous curve was
-                  // `sin(πt)^0.55`, which left a non-zero residual at t≈1 and
-                  // snapped to 0 at the wrap, causing a one-tick visual gap.
-                  // The cosine form `(½(1−cos(2πt)))^0.55` (equivalent to
-                  // `sin(πt)²` raised to 0.55) lands smoothly with zero
-                  // derivative at both t=0 and t=1, so the arm rests cleanly
-                  // through the wraparound. Apex stays at t=0.5 (swing=12).
-                  // Gate on active-mining task (not on swing>0) — the wrap
-                  // hits swing=0 every cycle, so a swing-based gate strobes
-                  // the arm. Task changes only at state boundaries.
-                  const isMining = agent.task === "Mining" || agent.task === "Purging residue";
-                  if (!isMining) {
-                    return (
-                      <>
-                        <polygon
-                          points={hex(agent.x, agent.y + bob, 13)}
-                          fill={bodyFill}
-                          stroke={bodyStroke}
-                          strokeWidth="2"
-                        />
-                        <circle cx={agent.x} cy={agent.y + bob} r="5" fill={dotColor} />
-                      </>
-                    );
-                  }
-                  const swingT = agent.swing / 24;
-                  const swingProgress = Math.pow(0.5 * (1 - Math.cos(swingT * 2 * Math.PI)), 0.55);
-                  // arm pivots from right shoulder, sweeps from raised (-2.0 rad) to strike (-0.35 rad)
-                  const pickAngle = -2.0 + swingProgress * 1.65;
-                  const shoulderX = agent.x + 7;
-                  const shoulderY = agent.y + bob - 4;
-                  const armLen = 17;
-                  const tipX = shoulderX + Math.cos(pickAngle) * armLen;
-                  const tipY = shoulderY + Math.sin(pickAngle) * armLen;
-                  // pickaxe head — small cross perpendicular to arm
-                  const headAngle = pickAngle + Math.PI / 2;
-                  const h1x = tipX + Math.cos(headAngle) * 5;
-                  const h1y = tipY + Math.sin(headAngle) * 5;
-                  const h2x = tipX - Math.cos(headAngle) * 3;
-                  const h2y = tipY - Math.sin(headAngle) * 3;
-                  const isStriking = swingProgress > 0.88;
-                  return (
-                    // hexagon — sturdy, industrial
-                    <>
-                      <polygon
-                        points={hex(agent.x, agent.y + bob, 13)}
-                        fill={bodyFill}
-                        stroke={bodyStroke}
-                        strokeWidth="2"
-                      />
-                      <circle cx={agent.x} cy={agent.y + bob} r="5" fill={dotColor} />
-                      {/* arm — always rendered so wraparound doesn't blink */}
-                      <line
-                        x1={shoulderX}
-                        y1={shoulderY}
-                        x2={tipX}
-                        y2={tipY}
-                        stroke="rgba(160,235,255,0.90)"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                      />
-                      {/* pickaxe head */}
-                      <line
-                        x1={h1x}
-                        y1={h1y}
-                        x2={h2x}
-                        y2={h2y}
-                        stroke={dotColor}
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                      />
-                      {/* impact spark at strike */}
-                      {isStriking && (
-                        <circle
-                          cx={tipX}
-                          cy={tipY}
-                          r="4"
-                          fill="none"
-                          stroke={dotColor}
-                          strokeWidth="1.2"
-                          opacity="0.85"
-                        />
-                      )}
-                    </>
-                  );
-                })()}
-
-              {agent.kind === "runner" &&
-                (() => {
-                  const tdx = agent.tx - agent.x;
-                  const tdy = agent.ty - agent.y;
-                  const td = Math.hypot(tdx, tdy) || 1;
-                  const towardX = tdx / td;
-                  const towardY = tdy / td;
-                  const tailX = -towardX;
-                  const tailY = -towardY;
-                  const perpX = -tailY;
-                  const perpY = tailX;
-
-                  // jointed arm sweeps in an arc perpendicular to travel direction
-                  // upper arm is fixed; forearm hinges at elbow to sweep toward node
-                  const swingT = agent.swing / 24;
-                  // sweep: 0 = arm folded back, 1 = arm fully extended scooping inward
-                  const sweep = agent.swing > 0 ? Math.pow(Math.sin(swingT * Math.PI), 0.6) : 0;
-                  const upperLen = 9;
-                  const foreLen = 9;
-                  // shoulder: offset perpendicular to travel so the arm swings from the side
-                  const shoulderX = agent.x + perpX * 10;
-                  const shoulderY = agent.y + bob + perpY * 10;
-                  // elbow: upper arm points outward from shoulder
-                  const elbowX = shoulderX + perpX * upperLen;
-                  const elbowY = shoulderY + perpY * upperLen;
-                  // forearm hinges from elbow, sweeping from outward toward the node
-                  const foreAngle = Math.atan2(towardY, towardX) + (1 - sweep) * (Math.PI * 0.7);
-                  const tipX = elbowX + Math.cos(foreAngle) * foreLen;
-                  const tipY = elbowY + Math.sin(foreAngle) * foreLen;
-                  // pincher: two prongs angled inward (closing), gap closes as sweep increases
-                  const clawOpen = (1 - sweep) * 5 + 1;
-                  const clawAngle = foreAngle + Math.PI * 0.5;
-                  const p1x = tipX + Math.cos(clawAngle + 0.5) * clawOpen;
-                  const p1y = tipY + Math.sin(clawAngle + 0.5) * clawOpen;
-                  const p2x = tipX + Math.cos(clawAngle - 0.5) * clawOpen;
-                  const p2y = tipY + Math.sin(clawAngle - 0.5) * clawOpen;
-
-                  return (
-                    <>
-                      <path
-                        d={`M ${agent.x} ${agent.y + bob - 11} L ${agent.x + 15} ${agent.y + bob} L ${agent.x} ${agent.y + bob + 11} L ${agent.x - 15} ${agent.y + bob} Z`}
-                        fill={bodyFill}
-                        stroke={bodyStroke}
-                        strokeWidth="2"
-                      />
-                      <circle cx={agent.x} cy={agent.y + bob} r="5" fill={dotColor} />
-                      {/* speed streaks trailing opposite to movement */}
-                      <line
-                        x1={agent.x + perpX * 4}
-                        y1={agent.y + bob + perpY * 4}
-                        x2={agent.x + tailX * 20 + perpX * 4}
-                        y2={agent.y + bob + tailY * 20 + perpY * 4}
-                        stroke={dotColor}
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        opacity="0.60"
-                      />
-                      <line
-                        x1={agent.x - perpX * 4}
-                        y1={agent.y + bob - perpY * 4}
-                        x2={agent.x + tailX * 14 - perpX * 4}
-                        y2={agent.y + bob + tailY * 14 - perpY * 4}
-                        stroke={dotColor}
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        opacity="0.35"
-                      />
-                      {/* jointed grabber arm */}
-                      {agent.swing > 0 && (
-                        <>
-                          <line
-                            x1={shoulderX}
-                            y1={shoulderY}
-                            x2={elbowX}
-                            y2={elbowY}
-                            stroke="rgba(160,235,255,0.80)"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                          />
-                          <line
-                            x1={elbowX}
-                            y1={elbowY}
-                            x2={tipX}
-                            y2={tipY}
-                            stroke="rgba(160,235,255,0.80)"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                          />
-                          <line
-                            x1={tipX}
-                            y1={tipY}
-                            x2={p1x}
-                            y2={p1y}
-                            stroke={dotColor}
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                          />
-                          <line
-                            x1={tipX}
-                            y1={tipY}
-                            x2={p2x}
-                            y2={p2y}
-                            stroke={dotColor}
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                          />
-                        </>
-                      )}
-                    </>
-                  );
-                })()}
-
-              {agent.kind === "drone" &&
-                (() => {
-                  const swingT = agent.swing / 24;
-                  // tractor beam toward node
-                  const tdx = agent.tx - agent.x;
-                  const tdy = agent.ty - agent.y;
-                  const td = Math.hypot(tdx, tdy) || 1;
-                  const beamDirX = tdx / td;
-                  const beamDirY = tdy / td;
-                  const beamLen = agent.swing > 0 ? 18 + Math.sin(swingT * Math.PI * 4) * 4 : 0;
-                  const beamOpacity = agent.swing > 0 ? 0.25 + Math.sin(swingT * Math.PI * 2) * 0.15 : 0;
-                  // particle rides up the beam toward drone
-                  const particleT = 1 - (swingT % 0.5) * 2; // 1→0 twice per cycle
-                  const particleX = agent.x + beamDirX * beamLen * particleT;
-                  const particleY = agent.y + bob + beamDirY * beamLen * particleT;
-                  // orbit ring rotation from swing
-                  const orbitAngle = (agent.swing / 24) * Math.PI * 2;
-
-                  return (
-                    <>
-                      {/* tractor beam */}
-                      {agent.swing > 0 && (
-                        <>
-                          <line
-                            x1={agent.x}
-                            y1={agent.y + bob}
-                            x2={agent.x + beamDirX * beamLen}
-                            y2={agent.y + bob + beamDirY * beamLen}
-                            stroke={dotColor}
-                            strokeWidth="3"
-                            strokeLinecap="round"
-                            opacity={beamOpacity}
-                          />
-                          <circle cx={particleX} cy={particleY} r="2.5" fill={dotColor} opacity="0.85" />
-                        </>
-                      )}
-                      <circle
-                        cx={agent.x}
-                        cy={agent.y + bob}
-                        r="13"
-                        fill={bodyFill}
-                        stroke={bodyStroke}
-                        strokeWidth="2"
-                      />
-                      {/* rotating orbit ring */}
-                      <ellipse
-                        cx={agent.x}
-                        cy={agent.y + bob}
-                        rx="19"
-                        ry="5"
-                        fill="none"
-                        stroke={dotColor}
-                        strokeWidth="1.2"
-                        opacity="0.55"
-                        transform={`rotate(${(orbitAngle * 180) / Math.PI}, ${agent.x}, ${agent.y + bob})`}
-                      />
-                      <circle cx={agent.x} cy={agent.y + bob} r="5" fill={dotColor} />
-                    </>
-                  );
-                })()}
+              {/* 4.23 - the body is a sprite (WorkerSprite), turned to face where the worker is heading. */}
+              <g transform={`translate(${agent.x} ${agent.y + bob}) rotate(${pose.deg.toFixed(1)})`}>
+                <WorkerBody
+                  kind={agent.kind}
+                  hull={hullFill}
+                  outline={hullStroke}
+                  accent={dotColor}
+                  pose={pose}
+                  t={frameClock + agent.id * 7}
+                  swing={Math.max(0, agent.swing - frameLag)}
+                  load={clamp(agent.cargoLoad / HAULING.capacity[agent.kind], 0, 1)}
+                  loadColor={NODE_STYLE[mainCargo].core}
+                  still={Boolean(prefersReducedMotion)}
+                />
+              </g>
             </g>
           );
         })}

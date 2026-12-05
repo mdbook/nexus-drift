@@ -16,6 +16,32 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.23.0",
+    badge: "New Crew",
+    summary: "The three workers are redrawn as proper machines, and each one shows what it is doing.",
+    sections: [
+      {
+        title: "Workers",
+        items: [
+          "The miner is a drill rig. It plants its outriggers at a node, spins the drill up and leans into the rock, and chips fly off.",
+          "The runner is a four-legged walking machine with bright cyan feet. Its legs step with the ground it covers, and at a node it squats and reaches out with a clamp arm to pull pieces into its cargo bay.",
+          "The drone is a saucer. Its rim lights chase round as it flies, and at a node it draws pieces up through a beam.",
+          "All three turn to face where they are going, and face their node while they work.",
+          "You can see how full a worker is on the worker itself: the bay fills up as it loads.",
+          "A sprinting runner, or any worker running from a threat, leans into it and leaves short streaks behind.",
+        ],
+      },
+      {
+        title: "Cleaner field",
+        items: [
+          "The blue disc behind every worker is gone. Workers share one dark blue hull, so they never read as enemies, and the job colour sits on the tool.",
+          "A panicking worker shows a thin red ring now, not a pink disc.",
+          "Only the drone hovers. Miners and runners stay on the ground.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.22.0",
     badge: "New Faces",
     summary: "Every enemy has its own look and its own way of moving. No more circles with antennae.",
