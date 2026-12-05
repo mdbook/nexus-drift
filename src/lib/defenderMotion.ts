@@ -45,6 +45,10 @@ export function gemFacet(
 }
 
 /** Paints for the defender sprites. They live here so the sprite file only exports components. */
+export const TURRET_PAINT = { hull: "#1b446e", outline: "#9fe3ff", accent: "#a0ebff" };
+export const SILO_PAINT = { hull: "#1b446e", outline: "#9fe3ff", accent: "#ff9a3c" };
+export const SCOUT_PAINT = { hull: "#1b446e", outline: "#9fe3ff", accent: "#78ffd2" };
+
 /** The four colours a sentinel is cut from. */
 export type GemPaint = { lite: string; mid: string; shade: string; edge: string };
 export const SENTINEL_PAINT: GemPaint = {

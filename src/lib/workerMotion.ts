@@ -27,4 +27,8 @@ export function grabAt(at: number): { out: number; shut: number } {
   return { out, shut };
 }
 
+/** A healthy worker's hull and outline. The field swaps them when it is hurt, rebooting or corrupted. */
+export const WORKER_HULL = "#1b446e";
+export const WORKER_OUTLINE = "#9fe3ff";
+
 export const REST_POSE: WorkerPose = { deg: 0, travel: 0, work: 0, rush: 0, spin: 0 };
