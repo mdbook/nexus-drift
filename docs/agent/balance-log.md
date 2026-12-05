@@ -958,3 +958,49 @@ Same 16 seeds, 40 minutes, autobuy on All, against 4.20.1.
 | workers lost @ 8 h              | 23 / 19                                   | 23 / 24                                   |
 
 No stall. A feel change for the first hour, neutral for the economy.
+
+## 4.22.0: Nexus Pulse
+
+A sink for the cores and flux pile ([workers.md](workers.md), Nexus Pulse). Over
+8.3 hours cores reached 610 to 660 by hour 4 to 4.5 and were then wiped by the
+first prestige, and flux sat at its soft cap (200) from hour 1. The pulse is a
+Tier 4 ability paid only in cores and flux: 40 cores + 60 flux at level 1
+(growth 1.5, 5 levels), then 15 cores + 30 flux per use, a 30 s cooldown, 40
+damage to every combat enemy (+25 per level) and 20 corruption knocked off every
+node (+10 per level). Auto fires at 8 or more combat enemies when the bank
+covers the next purchase's cores and flux after paying.
+
+Two things found while tuning. The first cut reserved the sum of every open
+upgrade's next cores and flux cost (what the Trade Post does for its three
+resources). That reaches 800 flux against a bank that tops out near 250, and
+Auto never fired (0 uses in 8.3 h on both seeds). The reserve is now the
+cheapest next cost per resource, with flux held to the soft cap less one use,
+because Pack Shield level 7 costs 256 flux and can never be afforded.
+
+The key is in `WORKER_DEFENSE_KEYS` and not in `DEFENSE.score`, so it does not
+move the director score or the defense ratio.
+
+**8.3 hour check** (seeds 1 / 7, against 4.21.0; core upgrades exclude worker
+gear and the pulse; snapshots every 30 min, so first prestige is a 30 min bin):
+
+| metric                          | 4.21.0 (1 / 7)                            | 4.22.0 (1 / 7)                            |
+| ------------------------------- | ----------------------------------------- | ----------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h | 38 / 98 / 179 / 242, 40 / 101 / 172 / 234 | 38 / 98 / 173 / 230, 40 / 101 / 181 / 242 |
+| lowest colony hp, any step      | 91 / 91                                   | 91 / 99                                   |
+| first prestige                  | just before 4.5 h / just before 5 h       | just before 5 h / just before 4.5 h       |
+| prestige count @ 8 h            | 79 / 69                                   | 72 / 82                                   |
+| workers lost @ 8 h              | 23 / 24                                   | 22 / 22                                   |
+| pulses fired by 8.3 h           | 0 / 0                                     | 78 / 70                                   |
+| pulse level @ 8 h               | 0 / 0                                     | 1 / 2                                     |
+
+Banked at each half hour from hour 2, cores / flux, 4.21.0 against 4.22.0:
+
+- Cores: 4.21.0 climbs to 658 (seed 1, hour 4) and 610 (seed 7, hour 4.5).
+  4.22.0 stays under 50 on both seeds the whole run.
+- Flux: 4.21.0 sits at 190 to 210 until the prestige. 4.22.0 swings between
+  about 40 and 207 as the pulse spends it and kills refill it.
+
+The first prestige moved a bin each way (later on seed 1, earlier on seed 7),
+which is the spread between seeds, not a trend. Workers lost and core upgrades
+are inside the noise. The 16 seed, 40 minute set is unchanged from 4.21.0 (the
+pulse opens at Tier 4, about 1.5 h in): 8.9 workers lost, 25.8 core upgrades.
