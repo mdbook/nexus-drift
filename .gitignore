@@ -4,3 +4,7 @@ dist
 *.log
 .claude/
 public/version
+train/data/
+train/runs/
+train/.venv/
+__pycache__/
