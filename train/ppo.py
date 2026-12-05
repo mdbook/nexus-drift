@@ -41,6 +41,7 @@ def main() -> None:
     p.add_argument("--ent", type=float, default=0.0)
     p.add_argument("--vf", type=float, default=0.5)
     p.add_argument("--save-every", type=int, default=25)
+    p.add_argument("--discrete", action="store_true", help="8 headings + stand still instead of continuous steering")
     p.add_argument("--reward", default=None, help='JSON overrides for REWARD in env.ts, e.g. \'{"progress": 5}\'')
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out", default="train/runs/ppo")
@@ -55,11 +56,12 @@ def main() -> None:
     if a.reward:
         opts["reward"] = json.loads(a.reward)
     env = NodeVecEnv(a.procs, a.envs, a.pool, opts, seed=a.seed)
-    model = ActorCritic(env.obs_dim)
+    ck = torch.load(a.init, weights_only=False) if a.init else None
+    discrete = ck.get("discrete", False) if ck else a.discrete
+    model = ActorCritic(env.obs_dim, discrete=discrete)
     norm = RunningNorm(env.obs_dim)
     start = 0
-    if a.init:
-        ck = torch.load(a.init, weights_only=False)
+    if ck:
         model.load_state_dict(ck["model"])
         norm.load_state_dict(ck["norm"])
         start = ck.get("update", 0)
@@ -80,7 +82,7 @@ def main() -> None:
             env.set_opts({"enemies": True})  # takes effect as each env resets
         t0 = time.time()
         b_obs = np.zeros((T, N, env.obs_dim), np.float32)
-        b_act = np.zeros((T, N, 3), np.float32)
+        b_act = np.zeros((T, N) if discrete else (T, N, 3), np.float32)
         b_logp = np.zeros((T, N), np.float32)
         b_rew = np.zeros((T, N), np.float32)
         b_val = np.zeros((T + 1, N), np.float32)
@@ -93,10 +95,10 @@ def main() -> None:
                 ot = torch.from_numpy(o)
                 d = model.dist(ot)
                 act = d.sample()
-                b_logp[t] = d.log_prob(act).sum(-1).numpy()
+                b_logp[t] = model.log_prob(d, act).numpy()
                 b_val[t] = model.value(ot).numpy()
             b_obs[t], b_act[t] = o, act.numpy()
-            r = env.step(act.numpy())
+            r = env.step(model.to_env(act.numpy()))
             rew = r["reward"].astype(np.float64)
             tot["reward"] += rew.sum()
             for info in r["info"]:
@@ -131,7 +133,7 @@ def main() -> None:
         ret = adv + b_val[:T]
 
         fo = torch.from_numpy(b_obs.reshape(T * N, -1))
-        fa = torch.from_numpy(b_act.reshape(T * N, 3))
+        fa = torch.from_numpy(b_act.reshape((T * N,) + b_act.shape[2:]))
         flp = torch.from_numpy(b_logp.reshape(-1))
         fadv = torch.from_numpy(adv.reshape(-1))
         fret = torch.from_numpy(ret.reshape(-1))
@@ -140,12 +142,12 @@ def main() -> None:
             for i in range(0, T * N, a.minibatch):
                 mb = perm[i : i + a.minibatch]
                 d = model.dist(fo[mb])
-                logp = d.log_prob(fa[mb]).sum(-1)
+                logp = model.log_prob(d, fa[mb])
                 ratio = (logp - flp[mb]).exp()
                 madv = (fadv[mb] - fadv[mb].mean()) / (fadv[mb].std() + 1e-8)
                 pg = torch.max(-madv * ratio, -madv * ratio.clamp(1 - a.clip, 1 + a.clip)).mean()
                 vloss = ((model.value(fo[mb]) - fret[mb]) ** 2).mean()
-                loss = pg + a.vf * vloss - a.ent * d.entropy().sum(-1).mean()
+                loss = pg + a.vf * vloss - a.ent * model.entropy(d).mean()
                 opt.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 0.5)
@@ -155,13 +157,16 @@ def main() -> None:
         sps = T * N / (time.time() - t0)
         writer.writerow(
             [update, steps, int(not calm), tot["reward"] / (T * N), tot["banked"] * k, tot["deaths"] * k,
-             tot["damage"] * k, float(model.log_std.exp().mean()), round(sps)]
+             tot["damage"] * k, float(model.entropy(d).mean()) if discrete else float(model.log_std.exp().mean()), round(sps)]
         )
         log.flush()
         print(f"u{update} {'calm' if calm else 'enemies'} r/step {tot['reward'] / (T * N):.4f} banked/1k {tot['banked'] * k:.2f} deaths/1k {tot['deaths'] * k:.2f} sps {sps:.0f}", flush=True)
         stop = (out / "STOP").exists()  # touch <out>/STOP to end the run cleanly after this update
         if stop or (update + 1) % a.save_every == 0 or update == start + a.updates - 1:
-            torch.save({"model": model.state_dict(), "norm": norm.state_dict(), "update": update + 1}, out / "ckpt.pt")
+            torch.save(
+                {"model": model.state_dict(), "norm": norm.state_dict(), "update": update + 1, "discrete": discrete},
+                out / "ckpt.pt",
+            )
             export_policy(model, norm, str(out / "policy.json"))
         if stop:
             break

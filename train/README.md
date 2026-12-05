@@ -51,6 +51,6 @@ train/.venv/bin/python train/ppo.py --procs 2 --envs 2 --rollout 32 --updates 3 
 
 ## Knobs
 
-`--procs` Node processes times `--envs` envs each is the batch. The sim is the bottleneck (about 1.5k ticks/s per core, 4 ticks per decision), so set `--procs` near your free core count. `--calm-updates` is how long PPO trains with enemies wiped before switching them on. Reward weights live in `REWARD` in [`env.ts`](../src/sim/neural/env.ts). `ppo.py --reward '{"progress": 5}'` overrides individual weights for one run without editing code. To end a PPO run early, `touch <out>/STOP`: it saves `ckpt.pt` and `policy.json` after the current update and exits. `--help` on either script lists the rest.
+`--procs` Node processes times `--envs` envs each is the batch. The sim is the bottleneck (about 1.5k ticks/s per core, 4 ticks per decision), so set `--procs` near your free core count. `--calm-updates` is how long PPO trains with enemies wiped before switching them on. Reward weights live in `REWARD` in [`env.ts`](../src/sim/neural/env.ts). `ppo.py --discrete` swaps continuous steering for 9 choices (stand still, or full speed toward one of 8 compass headings); `policy.json` then carries the action table and play takes the top logit. `ppo.py --reward '{"progress": 5}'` overrides individual weights for one run without editing code. To end a PPO run early, `touch <out>/STOP`: it saves `ckpt.pt` and `policy.json` after the current update and exits. `--help` on either script lists the rest.
 
 `train/data/` and `train/runs/` are gitignored.

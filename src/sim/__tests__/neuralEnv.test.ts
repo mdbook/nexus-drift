@@ -140,4 +140,20 @@ describe("mlpAct", () => {
     // normalized = [(3-1)/2, -1] = [1, -1]; relu → [1, 0]; out = [1, 0, 0.5]
     expect(mlpAct(weights, [3, -1])).toEqual([1, 0, 0.5]);
   });
+
+  it("takes the argmax logit's entry for a discrete policy", () => {
+    const weights: PolicyWeights = {
+      obsMean: [0],
+      obsStd: [1],
+      layers: [{ w: [[0], [1], [-1]], b: [0.1, 0, 0] }],
+      actions: [
+        [0, 0, 0],
+        [1, 0, 1],
+        [-1, 0, 1],
+      ],
+    };
+    expect(mlpAct(weights, [2])).toEqual([1, 0, 1]);
+    expect(mlpAct(weights, [-2])).toEqual([-1, 0, 1]);
+    expect(mlpAct(weights, [0])).toEqual([0, 0, 0]);
+  });
 });

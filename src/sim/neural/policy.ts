@@ -5,7 +5,7 @@ import { type EnemyMemory, observeWorker } from "@/sim/neural/observe";
 /**
  * A trained steering policy as plain JSON (written by `train/export.py`): a ReLU MLP with
  * the trainer's observation normalizer baked in. `layers[i].w` is [out][in]. The last layer
- * outputs the mean action [dx, dy, throttle]; play uses the mean (no sampling), so a run
+ * outputs the mean action [dx, dy, throttle] (or, with `actions`, one logit per entry); play uses the mean or argmax (no sampling), so a run
  * stays deterministic. Plain multiply-adds and max(): no Math.exp/tanh, which can differ
  * between JS engines.
  */
@@ -13,6 +13,8 @@ export type PolicyWeights = {
   obsMean: number[];
   obsStd: number[];
   layers: { w: number[][]; b: number[] }[];
+  /** Discrete policies: the last layer outputs one logit per entry and play takes the argmax. */
+  actions?: [number, number, number][];
 };
 
 export function mlpAct(weights: PolicyWeights, obs: number[]): [number, number, number] {
@@ -25,6 +27,11 @@ export function mlpAct(weights: PolicyWeights, obs: number[]): [number, number, 
       return last ? sum : Math.max(0, sum);
     });
   });
+  if (weights.actions) {
+    let best = 0;
+    for (let i = 1; i < x.length; i++) if (x[i] > x[best]) best = i;
+    return weights.actions[best];
+  }
   return [x[0], x[1], x[2]];
 }
 
