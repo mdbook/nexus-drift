@@ -252,72 +252,66 @@ export const NODE_STYLE: Record<VisibleResourceKey, NodeVisual> = {
   },
 };
 
-export const ENEMY_STYLE: Record<Exclude<EnemyKind, "corruptor">, EnemyVisual> = {
+export const ENEMY_STYLE: Record<EnemyKind, EnemyVisual> = {
   mite: {
     fill: "rgba(255, 145, 55, 0.88)",
-    glow: "rgba(255, 120, 30, 0.22)",
     stroke: "rgba(255, 230, 180, 0.7)",
     radius: 11,
   },
   raider: {
     fill: "rgba(160, 20, 50, 0.92)",
-    glow: "rgba(200, 30, 60, 0.28)",
     stroke: "rgba(255, 160, 170, 0.75)",
     radius: 20,
   },
   wisp: {
     fill: "rgba(160, 200, 255, 0.92)",
-    glow: "rgba(120, 170, 255, 0.28)",
     stroke: "rgba(210, 230, 255, 0.80)",
     radius: 9,
   },
   rusher: {
     fill: "rgba(255, 214, 64, 0.92)",
-    glow: "rgba(255, 214, 64, 0.24)",
     stroke: "rgba(255, 246, 190, 0.8)",
     radius: 8,
   },
   brute: {
     fill: "rgba(110, 122, 145, 0.92)",
-    glow: "rgba(140, 156, 182, 0.24)",
     stroke: "rgba(224, 232, 246, 0.75)",
     radius: 22,
   },
   sapper: {
     fill: "rgba(255, 82, 119, 0.92)",
-    glow: "rgba(255, 82, 119, 0.24)",
     stroke: "rgba(255, 212, 224, 0.8)",
     radius: 6,
   },
   blight: {
     fill: "rgba(155, 240, 185, 0.88)",
-    glow: "rgba(114, 230, 145, 0.24)",
     stroke: "rgba(228, 255, 236, 0.8)",
     radius: 14,
   },
   leech: {
     fill: "rgba(129, 140, 248, 0.92)",
-    glow: "rgba(129, 140, 248, 0.24)",
     stroke: "rgba(224, 228, 255, 0.8)",
     radius: 12,
   },
   phantom: {
     fill: "rgba(226, 232, 240, 0.9)",
-    glow: "rgba(226, 232, 240, 0.2)",
     stroke: "rgba(255, 255, 255, 0.8)",
     radius: 13,
   },
   zapper: {
     fill: "rgba(180, 80, 255, 0.88)",
-    glow: "rgba(160, 60, 240, 0.28)",
     stroke: "rgba(230, 200, 255, 0.80)",
     radius: 10,
   },
   warden: {
     fill: "rgba(96, 40, 150, 0.78)",
-    glow: "rgba(150, 70, 220, 0.34)",
     stroke: "rgba(210, 170, 255, 0.82)",
     radius: 16,
+  },
+  corruptor: {
+    fill: "rgba(172, 92, 255, 0.9)",
+    stroke: "rgba(240, 190, 255, 0.8)",
+    radius: 12,
   },
 };
 

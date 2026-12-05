@@ -21,6 +21,15 @@ describe("interpolateField", () => {
     expect(mid.agents[1]).toBe(next.agents[1]);
   });
 
+  it("stamps the blended frame's instant as a fractional tick, on its copy only", () => {
+    const prev = createInitialGameState(5);
+    const next = advanceGame(prev);
+    const mid = interpolateField(prev, next, 0.25);
+    expect(mid.timers.frame).toBeCloseTo(next.timers.tick - 0.75, 6);
+    expect(mid.timers.tick).toBe(next.timers.tick);
+    expect(next.timers.frame).toBeUndefined();
+  });
+
   it("returns the newer tick untouched at alpha 1 or for the same state", () => {
     const prev = createInitialGameState(5);
     const next = advanceGame(prev);
