@@ -307,13 +307,15 @@ export const ENERGY_BEAT = 64;
 const WIND = 10;
 const RUN = 13;
 /**
- * The energy core's turn through one beat, in sixths of a circle: it winds back
- * a little, is let go like a spring, overshoots and settles one face further on.
+ * The energy core's swell through one beat, 0 at rest: it draws in a little,
+ * is let go like a spring and swells past 1, then sinks back to rest. It never
+ * turns, it only breathes out with each stroke.
  */
-export const coreTurn = (at: number) => {
-  if (at < WIND) return -0.2 * ease(at / WIND);
+export const corePulse = (at: number) => {
+  if (at < WIND) return -0.25 * ease(at / WIND);
   const x = at - WIND;
-  return 1 - 1.2 * Math.exp(-0.45 * x) * (Math.cos(0.6 * x) + 0.75 * Math.sin(0.6 * x));
+  const sprung = 1 - 1.25 * Math.exp(-0.45 * x) * (Math.cos(0.6 * x) + 0.75 * Math.sin(0.6 * x));
+  return sprung * (1 - ease((x - 5) / 34));
 };
 /** The loose chips' drift for the same beat, -1 pulled in to 1 thrown out: drawn in on the wind, then swinging to rest. */
 export const chipSwing = (at: number) => {
@@ -342,8 +344,8 @@ export type NodeFxProps = NodeBodyProps & {
 
 /**
  * The moving part of a node, drawn over NodeBody around 0,0. Gold and gems
- * catch the light now and then. Energy is alive: the core winds back and snaps
- * a face round, that stroke sends a charge racing down each live crack, the
+ * catch the light now and then. Energy is alive: the core draws in and swells,
+ * that stroke sends a charge racing down each live crack, the
  * charge sparks off the rim, loose chips of shell are drawn in and thrown out,
  * and between strokes a stray arc jumps from crack to crack.
  */
@@ -375,7 +377,7 @@ export function NodeFx({ kind, size: s, seed, pieces, blighted, t, still }: Node
   const beats = (t + seed * 23) / ENERGY_BEAT;
   const round = Math.floor(beats);
   const at = still ? ENERGY_BEAT - 1 : frac(beats) * ENERGY_BEAT;
-  const turnDeg = still ? 0 : (round + coreTurn(at)) * 60;
+  const pulse = still ? 0 : corePulse(at);
   const width = Math.max(1.6, s * 0.075);
   const liveCracks = cracks.slice(0, pieces);
   const swing = still ? 0 : chipSwing(at);
@@ -420,9 +422,9 @@ export function NodeFx({ kind, size: s, seed, pieces, blighted, t, still }: Node
           );
         })}
 
-      {/* The core: a faceted hexagon that steps round, under a fixed collar. */}
+      {/* The core: a faceted hexagon that swells with each stroke, in a fixed collar. */}
       <polygon points={hexagon(coreR * 1.32, Math.PI / 6)} fill={PIT} stroke={tone.shade} strokeWidth="1.2" />
-      <g transform={`rotate(${n(turnDeg)})`}>
+      <g transform={`scale(${n2(1 + 0.2 * pulse)})`}>
         <polygon points={hexagon(coreR, 0)} fill={tone.mid} />
         {[0, 2, 4].map((i) => (
           <polygon
@@ -431,7 +433,7 @@ export function NodeFx({ kind, size: s, seed, pieces, blighted, t, still }: Node
             fill={tone.lite}
           />
         ))}
-        <polygon points={hexagon(coreR * 0.42, Math.PI / 6)} fill={tone.out} />
+        <polygon points={hexagon(coreR * (0.42 + 0.3 * Math.max(0, pulse)), Math.PI / 6)} fill={tone.out} />
         <polygon
           points={hexagon(coreR, 0)}
           fill="none"

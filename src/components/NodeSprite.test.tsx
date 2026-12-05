@@ -6,7 +6,7 @@ import {
   NodeBody,
   NodeFx,
   chipSwing,
-  coreTurn,
+  corePulse,
   nodePieces,
 } from "@/components/NodeSprite";
 import type { VisibleResourceKey } from "@/game/types";
@@ -77,20 +77,19 @@ describe("NodeFx", () => {
 });
 
 describe("energy beat curves", () => {
-  it("turn one face per beat and start and end at rest, with no jump at the release", () => {
-    expect(coreTurn(0)).toBeCloseTo(0, 6);
-    expect(coreTurn(ENERGY_BEAT)).toBeCloseTo(1, 3);
-    expect(chipSwing(0)).toBeCloseTo(0, 6);
-    expect(Math.abs(chipSwing(ENERGY_BEAT))).toBeLessThan(0.01);
-    for (const curve of [coreTurn, chipSwing])
+  it("start and end each beat at rest, with no jump at the release", () => {
+    for (const curve of [corePulse, chipSwing]) {
+      expect(curve(0)).toBeCloseTo(0, 6);
+      expect(Math.abs(curve(ENERGY_BEAT))).toBeLessThan(0.01);
       for (let at = 0.25; at < ENERGY_BEAT; at += 0.25)
         expect(Math.abs(curve(at) - curve(at - 0.25))).toBeLessThan(0.12);
+    }
   });
 
-  it("winds back before it snaps forward and overshoots", () => {
-    expect(coreTurn(9)).toBeLessThan(0);
+  it("draws the core in before it swells past full", () => {
+    expect(corePulse(9)).toBeLessThan(0);
     let peak = 0;
-    for (let at = 10; at < 30; at += 0.25) peak = Math.max(peak, coreTurn(at));
+    for (let at = 10; at < 30; at += 0.25) peak = Math.max(peak, corePulse(at));
     expect(peak).toBeGreaterThan(1);
   });
 });

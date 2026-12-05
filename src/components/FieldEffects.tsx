@@ -4,18 +4,7 @@
  * Flat fills and strokes only, fills first and the outline last.
  */
 
-import {
-  ARRIVE,
-  FLASH_END,
-  JITTERS,
-  MUZZLE,
-  boltPath,
-  clamp01,
-  easeOut,
-  n,
-  rand,
-  slugAt,
-} from "@/lib/fieldEffectMath";
+import { ARRIVE, FLASH_END, MUZZLE, boltShape, easeOut, n, rand, slugAt } from "@/lib/fieldEffectMath";
 
 const TAU = 2 * Math.PI;
 
@@ -180,37 +169,49 @@ export function TurretShot({ x1, y1, x2, y2, progress }: TurretShotProps) {
 
 // ---- zapper bolt ---------------------------------------------------------------------------
 
-const BOLT = { core: "#fde047", edge: "#7a5b00", tip: "#fff6b0" };
+const BOLT = { core: "#fde047", edge: "#7a5b00", hot: "#fffbe0" };
 export type ZapperBoltProps = {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
   id: number;
-  /** Ticks left and the full life, so the bolt can crackle then fade. Fractions are fine. */
+  /** Ticks left and the full life. Fractions are fine, and make it smoother. */
   life: number;
   maxLife: number;
   /** Hold one shape (reduced motion). */
   still: boolean;
 };
 
-/** A jagged yellow bolt with a fork, re-jittering a few times over its life and fading at the end. */
+/**
+ * A zapper's bolt: a jagged yellow channel that creeps out of the zapper,
+ * writhes its way across, lands with one bright swell and drains into what it
+ * hit. It moves a little on every frame and never swaps one shape for another.
+ */
 export function ZapperBolt({ x1, y1, x2, y2, id, life, maxLife, still }: ZapperBoltProps) {
-  const progress = clamp01(1 - life / maxLife);
-  const shape = still ? 0 : Math.min(JITTERS - 1, Math.floor(progress * JITTERS));
-  const { main, fork } = boltPath(x1, y1, x2, y2, id, shape);
-  const fade = progress > 0.75 ? clamp01((1 - progress) / 0.25) : 1;
+  const age = still ? maxLife * 0.8 : Math.max(0, maxLife - life);
+  const { main, forks, tip, reach, surge, drain } = boltShape(x1, y1, x2, y2, id, age, maxLife);
   const stroke = { fill: "none", strokeLinejoin: "miter" as const, strokeLinecap: "round" as const };
+  const landed = reach >= 1;
+  const star = landed ? Math.max(surge, 1 - drain) * (0.75 + 0.6 * surge) : 0.55 + 0.25 * Math.sin(age * 1.3);
   return (
-    <g opacity={n(fade * 100) / 100}>
-      <path d={main} stroke={BOLT.edge} strokeWidth="4.2" {...stroke} />
-      <path d={fork} stroke={BOLT.core} strokeWidth="1.3" {...stroke} />
-      <path d={main} stroke={BOLT.core} strokeWidth="2.2" {...stroke} />
-      <path
-        d={STAR4(5, 1.8)}
-        fill={BOLT.tip}
-        transform={`translate(${n(x2)} ${n(y2)}) rotate(${n(shape * 30)})`}
-      />
+    <g>
+      {main && <path d={main} stroke={BOLT.edge} strokeWidth={n(3.8 + 2.6 * surge)} {...stroke} />}
+      {forks.map((fork, i) => (
+        <path key={i} d={fork} stroke={BOLT.core} strokeWidth="1.3" {...stroke} />
+      ))}
+      {main && <path d={main} stroke={BOLT.core} strokeWidth={n(2 + 1.8 * surge)} {...stroke} />}
+      {main && <path d={main} stroke={BOLT.hot} strokeWidth={n(0.7 + 1.1 * surge)} {...stroke} />}
+      {(main || landed) && star > 0.02 && (
+        <path
+          d={STAR4(6, 1.9)}
+          fill={BOLT.hot}
+          stroke={BOLT.core}
+          strokeWidth="0.8"
+          strokeLinejoin="round"
+          transform={`translate(${n(tip[0])} ${n(tip[1])}) rotate(${n(age * 14)}) scale(${n(star * 100) / 100})`}
+        />
+      )}
     </g>
   );
 }

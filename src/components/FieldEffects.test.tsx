@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LostDroneBody, TarSplat, TouristBody, TurretShot, ZapperBolt } from "@/components/FieldEffects";
-import { boltPath, slugAt } from "@/lib/fieldEffectMath";
+import { boltShape, slugAt } from "@/lib/fieldEffectMath";
 
 const svg = (node: React.ReactNode) => renderToStaticMarkup(<svg>{node}</svg>);
 const shot = (progress: number) => svg(<TurretShot x1={0} y1={0} x2={100} y2={0} progress={progress} />);
@@ -14,9 +14,28 @@ describe("field effects", () => {
     expect(bolt(7, 20)).not.toBe(bolt(8, 20));
   });
 
-  it("re-jitters the bolt over its life, but not when still", () => {
-    expect(boltPath(0, 0, 80, 40, 7, 0).main).not.toBe(boltPath(0, 0, 80, 40, 7, 2).main);
-    expect(bolt(7, 20, true)).toBe(bolt(7, 4, true).replace(/opacity="[\d.]+"/, 'opacity="1"'));
+  it("moves the bolt a little every frame instead of swapping shapes, and holds it when still", () => {
+    const tipAt = (age: number) => boltShape(0, 0, 80, 40, 7, age, 22).tip;
+    for (let age = 0.25; age <= 22; age += 0.25) {
+      const [ax, ay] = tipAt(age - 0.25);
+      const [bx, by] = tipAt(age);
+      expect(Math.hypot(bx - ax, by - ay), `age ${age}`).toBeLessThan(6);
+    }
+    expect(bolt(7, 20, true)).toBe(bolt(7, 4, true));
+  });
+
+  it("creeps the bolt out of the zapper, lands it on the target and drains it away", () => {
+    const start = boltShape(0, 0, 80, 40, 7, 0, 22);
+    expect(start.main).toBe("");
+    expect(start.tip).toEqual([0, 0]);
+    const landed = boltShape(0, 0, 80, 40, 7, 18, 22);
+    expect(landed.reach).toBe(1);
+    expect(landed.tip[0]).toBeCloseTo(80, 5);
+    expect(landed.tip[1]).toBeCloseTo(40, 5);
+    expect(landed.surge).toBeGreaterThan(0.5);
+    const gone = boltShape(0, 0, 80, 40, 7, 22, 22);
+    expect(gone.main).toBe("");
+    expect(gone.surge).toBe(0);
   });
 
   it("starts the slug at the gun and ends it at the target", () => {
@@ -38,8 +57,8 @@ describe("field effects", () => {
       shot(0),
       shot(0.4),
       shot(1),
-      bolt(3, 22),
-      bolt(3, 0),
+      bolt(3, 14),
+      bolt(3, 3),
       svg(<TouristBody squished={false} />),
       svg(<TouristBody squished />),
       svg(<LostDroneBody lit />),
