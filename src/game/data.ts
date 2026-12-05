@@ -317,6 +317,6 @@ export const ENEMY_STYLE: Record<EnemyKind, EnemyVisual> = {
 
 export const AGENT_STYLE: Record<WorkerKind, string> = {
   miner: "rgba(255, 210, 80, 1.0)",
-  runner: "rgba(100, 200, 255, 1.0)",
+  runner: "rgba(34, 240, 255, 1.0)",
   drone: "rgba(120, 255, 190, 1.0)",
 };
