@@ -196,12 +196,12 @@ export function ZapperBolt({ x1, y1, x2, y2, id, life, maxLife, still }: ZapperB
   const star = landed ? Math.max(surge, 1 - drain) * (0.75 + 0.6 * surge) : 0.55 + 0.25 * Math.sin(age * 1.3);
   return (
     <g>
-      {main && <path d={main} stroke={BOLT.edge} strokeWidth={n(3.8 + 2.6 * surge)} {...stroke} />}
+      {main && <path d={main} stroke={BOLT.edge} strokeWidth={n(3 + 2.2 * surge)} {...stroke} />}
       {forks.map((fork, i) => (
-        <path key={i} d={fork} stroke={BOLT.core} strokeWidth="1.3" {...stroke} />
+        <path key={i} d={fork} stroke={BOLT.core} strokeWidth="1.1" {...stroke} />
       ))}
-      {main && <path d={main} stroke={BOLT.core} strokeWidth={n(2 + 1.8 * surge)} {...stroke} />}
-      {main && <path d={main} stroke={BOLT.hot} strokeWidth={n(0.7 + 1.1 * surge)} {...stroke} />}
+      {main && <path d={main} stroke={BOLT.core} strokeWidth={n(1.5 + 1.5 * surge)} {...stroke} />}
+      {main && <path d={main} stroke={BOLT.hot} strokeWidth={n(0.5 + 0.9 * surge)} {...stroke} />}
       {(main || landed) && star > 0.02 && (
         <path
           d={STAR4(6, 1.9)}
