@@ -158,6 +158,10 @@ One row in the upgrade card, between the defender tiles and the upgrade tiles: `
 
 A new kind of goal (a worker slot, an achievement) is a new branch in that function; the row needs no change. The middle text truncates on narrow screens, so keep titles short.
 
+## Sound Switch (Header)
+
+A text button after New Game and Tour in `HeaderControls` (`App.tsx`): "Sound off" / "Sound on", `aria-pressed`, brighter when on. On phones the words give way to a speaker icon (`VolumeX` / `Volume2`), because the words push the Source link onto a third header row at 375 px and under. See `src/lib/sound.ts` in [architecture.md](architecture.md).
+
 ## Ability Controls (`AbilityControl`)
 
 `src/components/AbilityControl.tsx` is the one control for anything the player can fire by hand or leave on Auto: a use button that counts down in seconds while the ability recharges (and can show a `detail`, such as what using it would bring) and an Auto switch beside it. `SmokeControl` (on the field) and `TradeControl` (bottom row of the Economy card, shown once the Trade Post is bought) are thin wrappers that supply icon, labels and hover text. A new ability with a cooldown gets a wrapper, not a new button style. The Trade row wraps onto two lines in narrow columns (a phone held sideways) instead of squeezing the button text.

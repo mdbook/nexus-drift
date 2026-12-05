@@ -16,6 +16,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.20.0",
+    badge: "Soft Spoken",
+    summary: "Optional sound: a few quiet cues, off until you turn them on.",
+    sections: [
+      {
+        title: "Sound",
+        items: [
+          "The game can now make sound. It is off by default: turn it on with Sound beside New Game and Tour (a speaker icon on phones). Your choice is remembered, and a new game keeps it.",
+          "Eight short, quiet cues: buying an upgrade, selling a shipment, throwing a Smoke Bomb, an achievement, a new enemy type, a new threat tier, a prestige, and a worker lost.",
+          "Things the colony does on its own (autobuy, auto shipments, auto smoke) stay silent, and cues never stack up at fast speeds.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.19.0",
     badge: "Fair Trade",
     summary: "A Trade Post sells the ore, gems and energy you are not using for gold.",

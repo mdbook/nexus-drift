@@ -24,6 +24,8 @@ import {
   ShieldHalf,
   Cloud,
   Wind,
+  Volume2,
+  VolumeX,
   Zap,
 } from "lucide-react";
 import { Background } from "@/components/Background";
@@ -100,6 +102,7 @@ import { useGameLoop } from "@/hooks/useGameLoop";
 import { sellSurplusByHand } from "@/game/subsystems/trade";
 import { smokeTarget, throwSmoke } from "@/game/subsystems/workerDefense";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
+import { useSound } from "@/hooks/useSound";
 import { INITIAL_MANUAL_OVERRIDE_SEQUENCE, recordManualOverrideClick } from "@/lib/manualOverride";
 
 function useAdminPanel() {
@@ -238,13 +241,18 @@ function HeaderControls({
   speedOptions,
   onNewGame,
   onTour,
+  soundOn,
+  onToggleSound,
 }: {
   speed: number;
   setSpeed: (value: number) => void;
   speedOptions: readonly number[];
   onNewGame: () => void;
   onTour: () => void;
+  soundOn: boolean;
+  onToggleSound: () => void;
 }) {
+  const SoundIcon = soundOn ? Volume2 : VolumeX;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-3 phone:order-3 phone:mt-0 phone:gap-2">
       <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1 phone:px-1 phone:py-0.5">
@@ -259,6 +267,21 @@ function HeaderControls({
         onClick={onTour}
       >
         Tour
+      </button>
+      <button
+        type="button"
+        aria-pressed={soundOn}
+        aria-label="Sound"
+        title={soundOn ? "Sound is on. Click to turn it off" : "Quiet sound cues. Off by default"}
+        className={cn(
+          "text-xs transition-colors",
+          soundOn ? "text-white/75 hover:text-white" : "text-white/40 hover:text-white/75"
+        )}
+        onClick={onToggleSound}
+      >
+        <span className="phone:hidden">{soundOn ? "Sound on" : "Sound off"}</span>
+        {/* Phones have no room for the words beside the Source link. */}
+        <SoundIcon className="hidden h-4 w-4 phone:block" />
       </button>
     </div>
   );
@@ -566,6 +589,8 @@ export default function App() {
     showPreviewBanner,
     refreshForUpdate,
   } = useVersionCheck(CURRENT_VERSION);
+  const sound = useSound(uiGame, uiDerived);
+  const playSound = sound.play;
   const konamiRef = useRef<string[]>([]);
   const driftRef = useRef("");
   const versionTapTimestamps = useRef<number[]>([]);
@@ -811,6 +836,7 @@ export default function App() {
   // memoized Sidebar from re-rendering on unrelated state churn.
   const onPurchase = useCallback(
     (key: UpgradeKey) => {
+      let bought = false;
       mutateGame((next) => {
         const result = purchaseUpgrade(next, key, {
           log: (label, level) => `Operator purchased ${label} v${level}.`,
@@ -818,9 +844,11 @@ export default function App() {
         // 4.0 — first-manual-purchase signal. Clean origin flag (only manual
         // buys reach here); autobuy's byte-identical path never calls this.
         if (result.ok) recordManualPurchase(next);
+        bought = result.ok;
       });
+      if (bought) playSound("buy");
     },
-    [mutateGame]
+    [mutateGame, playSound]
   );
 
   const onToggleAuto = useCallback(
@@ -843,10 +871,12 @@ export default function App() {
 
   // 4.16 - Smoke Bomb: the field button and its Auto switch.
   const onThrowSmoke = useCallback(() => {
+    let thrown = false;
     mutateGame((next) => {
-      throwSmoke(next);
+      thrown = throwSmoke(next);
     });
-  }, [mutateGame]);
+    if (thrown) playSound("smoke");
+  }, [mutateGame, playSound]);
   const onToggleSmokeAuto = useCallback(() => {
     mutateGame((next) => {
       next.smokeAuto = !next.smokeAuto;
@@ -856,10 +886,12 @@ export default function App() {
 
   // 4.19 - Trade Post: the sell button in the economy card and its Auto switch.
   const onSellSurplus = useCallback(() => {
+    let sold = false;
     mutateGame((next) => {
-      sellSurplusByHand(next);
+      sold = sellSurplusByHand(next);
     });
-  }, [mutateGame]);
+    if (sold) playSound("sell");
+  }, [mutateGame, playSound]);
   const onToggleTradeAuto = useCallback(() => {
     mutateGame((next) => {
       next.tradeAuto = !next.tradeAuto;
@@ -1049,6 +1081,8 @@ export default function App() {
               window.location.reload();
             }}
             onTour={openTour}
+            soundOn={sound.enabled}
+            onToggleSound={sound.toggle}
           />
         </div>
 

@@ -19,7 +19,7 @@ npm run format:check
 
 ## Test Coverage
 
-443 tests total across:
+452 tests total across:
 
 - `src/game/__tests__/advanceGame.test.ts` (152) — simulation invariants, subsystem behavior, achievement edge cases, projectile behavior, corruption linger, worker-slot gating/costs, surround-pressure combat, save/load round-trip, turret/scout/sentinel/city HP, multi-class enemy targeting, missile silo subsystem, worker class abilities, worker corruption + warden parasite latch, warden kill credit, sentinel cleanse, worker reboot, `stepWardenSpawn` gates, `xpForLevel` curve pin, `archiveLog` routing/cap/migration.
 - `src/game/__tests__/aiBehavior.test.ts` (30) — worker path safety, commitment, flee-direction retargeting, crowded-node avoidance, archetype targeting, brute target stability, squad bucketing, sentinel intercept priority, scout finish-bias, sticky retarget threshold, ambusher dash, ghost reposition, group dispersal, threat-field path weighting, spook memory.
@@ -46,6 +46,7 @@ npm run format:check
 - `src/lib/mobileTabs.test.ts` (1) — `onTabs`: a panel is hidden on phones unless the open tab is one of its tabs.
 - `src/lib/tourPlacement.test.ts` (5) — tour coach-card placement: below the target, flipped above near the bottom edge, inside a screen-filling target, beside a tall target it would mostly hide (phone held sideways), always clamped into the viewport; the outline box as the union of a target's children.
 - `src/lib/logView.test.ts` (4) — activity-log redraw check: a cloned log in the same second is unchanged; a new second, a new entry (also at the length cap) or a longer archive is a change.
+- `src/lib/sound.test.ts` (9) — 4.20.0 sound: silence when nothing went up, the matching cue per kind of news, one cue when several things happen at once (biggest first), a prestige plays its own cue and the tier falling back is not news, off until turned on, pacing (first cue plays, a cue on top of another is dropped, the same cue is held back longer), and every recipe is quiet and under a second.
 - `src/lib/valueStore.test.ts` (3) — the per-frame value store behind the field: notifies on a new value, stays quiet on the same value, stops after unsubscribe.
 - `src/lib/versionCheck.test.ts` (7) — flat-version parsing, preview-version generation, semver comparison, `/version` fetch handling.
 - `src/lib/leadGesture.test.ts` (4) — `shouldEnterLeadMode` press-and-hold threshold: distinguishes a quick tap (suggest/inspect) from a hold-drag (lead) by time/displacement, plus the 4.5.0 de-twitch assertion (the old 150ms/8px tap stays a tap; thresholds are now 350ms/14px).

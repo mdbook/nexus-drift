@@ -6,7 +6,7 @@
 
 ## Save Slot
 
-Autosaves to `localStorage["nexusDriftSave"]` every 30 seconds, plus a flush whenever the tab is hidden or closed (`visibilitychange` → hidden and `pagehide` in `useGameLoop`). New Game goes through `clearSavedState()`, which removes the save and drops any later save on that page so the close-flush during the reload cannot write the wiped run back. Saves carry a `schemaVersion` field (currently `13`).
+Autosaves to `localStorage["nexusDriftSave"]` every 30 seconds, plus a flush whenever the tab is hidden or closed (`visibilitychange` → hidden and `pagehide` in `useGameLoop`). New Game goes through `clearSavedState()`, which removes the save and drops any later save on that page so the close-flush during the reload cannot write the wiped run back. Saves carry a `schemaVersion` field (currently `13`). The sound switch (4.20.0) is its own key, `localStorage["nexusDriftSound"]` (`"on"` / `"off"`, missing means off), so wiping the save does not touch it.
 
 `migrateGameState()` in `factories.ts` always stamps `SCHEMA_VERSION` on the returned state and handles older saves gracefully via defensive `?? defaultValue` fallbacks for every backfillable field.
 
