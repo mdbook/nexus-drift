@@ -335,6 +335,9 @@ export const MISSILE_GOLD: MissilePaint = {
   flame: "#ffe650",
 };
 
+/** Drawn at this fraction of the shape's own size, so it does not crowd the enemies it chases. */
+const MISSILE_SCALE = 0.82;
+
 export type MissileBodyProps = {
   paint: MissilePaint;
   /** Ticks since it left the silo. It comes up out of the hatch, so it starts small. */
@@ -349,13 +352,13 @@ export type MissileBodyProps = {
  * across the band shows it rolling.
  */
 export function MissileBody({ paint, age, t, still }: MissileBodyProps) {
-  const rise = still ? 1 : 0.55 + 0.45 * ease(age / 9);
+  const rise = MISSILE_SCALE * (still ? 1 : 0.55 + 0.45 * ease(age / 9));
   const burn = still ? 0.5 : (Math.sin(t * 1.9) + 0.6 * Math.sin(t * 4.3 + 1)) / 1.6;
   const flame = 6.5 + 2.6 * burn;
   const roll = still ? 0 : 1.5 * Math.sin(t * 0.45);
   const wake = still ? 0 : ease(age / 6);
   return (
-    <g transform={rise < 1 ? `scale(${n2(rise)})` : undefined}>
+    <g transform={`scale(${n2(rise)})`}>
       {wake > 0 && (
         <path
           d={`M0,${n(8 + flame)}V${n(8 + flame + 16 * wake)}`}
