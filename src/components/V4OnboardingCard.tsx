@@ -24,7 +24,7 @@ export function V4OnboardingCard({ onDismiss, onTour }: { onDismiss: () => void;
       />
       <Card className={`${PANEL_CLASS} relative w-full max-w-md border-cyan-300/20 bg-slate-950/95 p-5`}>
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 shrink-0 rounded-2xl border border-cyan-300/25 bg-cyan-300/10 p-2">
+          <div className="mt-0.5 shrink-0 rounded border border-cyan-300/25 bg-cyan-300/10 p-2">
             <MousePointerClick className="h-5 w-5 text-cyan-100" />
           </div>
           <div className="min-w-0">
@@ -50,14 +50,14 @@ export function V4OnboardingCard({ onDismiss, onTour }: { onDismiss: () => void;
           <button
             type="button"
             onClick={onTour}
-            className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium uppercase tracking-[0.18em] text-white/65 transition hover:bg-white/10 hover:text-white/85"
+            className="flex-1 rounded border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium uppercase tracking-[0.18em] text-white/65 transition hover:bg-white/10 hover:text-white/85"
           >
             Take the tour
           </button>
           <button
             type="button"
             onClick={onDismiss}
-            className="flex-1 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-xs font-medium uppercase tracking-[0.18em] text-cyan-100 transition-colors hover:bg-cyan-300/20"
+            className="flex-1 rounded border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-xs font-medium uppercase tracking-[0.18em] text-cyan-100 transition-colors hover:bg-cyan-300/20"
           >
             Got it
           </button>

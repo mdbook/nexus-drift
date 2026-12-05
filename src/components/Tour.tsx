@@ -107,7 +107,7 @@ export function Tour({
       {box && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-40 rounded-[28px] border-2 border-cyan-300/80"
+          className="pointer-events-none fixed z-40 rounded-lg border-2 border-cyan-300/80"
           style={{
             left: box.left - PAD,
             top: box.top - PAD,
@@ -120,7 +120,7 @@ export function Tour({
         ref={cardRef}
         role="dialog"
         aria-label={`Tour, step ${index + 1} of ${STEPS.length}: ${step.title}`}
-        className="fixed z-50 rounded-2xl border border-cyan-300/30 bg-slate-950/95 p-4 shadow-hud"
+        className="fixed z-50 rounded-lg border border-cyan-300/30 bg-slate-950/95 p-4 shadow-hud"
         style={{
           width: `min(${CARD_WIDTH}px, calc(100vw - 16px))`,
           left: pos?.left ?? 8,
@@ -145,7 +145,7 @@ export function Tour({
             {index > 0 && (
               <button
                 type="button"
-                className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-white/65 transition hover:bg-white/10 hover:text-white/85"
+                className="rounded border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-white/65 transition hover:bg-white/10 hover:text-white/85"
                 onClick={() => go(index - 1)}
               >
                 Back
@@ -153,7 +153,7 @@ export function Tour({
             )}
             <button
               type="button"
-              className="rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-cyan-100 transition-colors hover:bg-cyan-300/20"
+              className="rounded border border-cyan-300/30 bg-cyan-300/10 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-cyan-100 transition-colors hover:bg-cyan-300/20"
               onClick={() => (last ? onClose() : go(index + 1))}
             >
               {last ? "Done" : "Next"}

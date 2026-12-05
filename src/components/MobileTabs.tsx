@@ -55,7 +55,7 @@ export function MobileTabBar({
             <span className="relative">
               <Icon className="h-4 w-4" />
               {ready > 0 && (
-                <span className="absolute -right-3.5 -top-1.5 min-w-[16px] rounded-full bg-emerald-300 px-1 text-center text-[9px] font-semibold leading-4 tracking-normal text-emerald-950">
+                <span className="absolute -right-3.5 -top-1.5 min-w-[16px] rounded-sm bg-emerald-300 px-1 text-center text-[9px] font-semibold leading-4 tracking-normal text-emerald-950">
                   {ready}
                 </span>
               )}

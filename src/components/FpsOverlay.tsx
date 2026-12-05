@@ -15,7 +15,7 @@ export function FpsOverlay() {
 
   return (
     <div
-      className="pointer-events-none fixed left-3 top-3 z-[60] select-none rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 font-mono text-[11px] leading-tight text-white/70 shadow-hud backdrop-blur-xl"
+      className="pointer-events-none fixed left-3 top-3 z-[60] select-none rounded-md border border-white/10 bg-slate-950/60 px-3 py-2 font-mono text-[11px] leading-tight text-white/70 shadow-hud backdrop-blur-xl"
       aria-hidden="true"
     >
       <div className="text-[9px] uppercase tracking-[0.28em] text-cyan-100/55">FPS</div>
