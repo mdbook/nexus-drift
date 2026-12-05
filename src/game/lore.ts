@@ -46,7 +46,7 @@ export const LORE_UNLOCKS: Record<string, LoreUnlock> = {
     test: (g) => Boolean(g.achievements.survived_30m),
   },
   "lore-crews": {
-    hint: "Fold the colony once — prestige at least one time.",
+    hint: "Fold the colony once. Prestige at least one time.",
     test: (g) => g.prestige >= 1,
   },
   "lore-recursion": {
@@ -54,7 +54,7 @@ export const LORE_UNLOCKS: Record<string, LoreUnlock> = {
     test: (g) => Boolean(g.achievements.prestige_3),
   },
   "lore-cores": {
-    hint: "Recover your first Core fragment — break a Brute.",
+    hint: "Recover your first Core fragment by breaking a Brute.",
     test: (g) => Boolean(g.achievements.first_core),
   },
   "lore-flux": {
@@ -72,15 +72,15 @@ export const LORE_UNLOCKS: Record<string, LoreUnlock> = {
     test: (g) => Boolean(g.achievements.synthwave),
   },
   "sec-passenger": {
-    hint: "Notice the visitor who doesn't belong on the field.",
+    hint: "Spot the visitor who doesn't belong on the field.",
     test: (g) => Boolean(g.achievements.tourist_spotted),
   },
   "sec-wrk00": {
-    hint: "Recover the drone that was never entered in the manifest.",
+    hint: "Recover the drone that was never in the manifest.",
     test: (g) => g.lostWorkerFound === true,
   },
   "sec-pattern": {
-    hint: "Log every hostile signature in the sector — all twelve.",
+    hint: "Log every hostile signature in the sector. All twelve.",
     test: bestiaryComplete,
   },
   "sec-devnote": {
@@ -88,15 +88,15 @@ export const LORE_UNLOCKS: Record<string, LoreUnlock> = {
     test: (g) => Boolean(g.achievements.release_reader),
   },
   "sec-outbreak": {
-    hint: "Survive a corrupted-worker outbreak and come out the other side.",
+    hint: "Survive a corrupted-worker outbreak.",
     test: (g) => Boolean(g.achievements.void_outbreak),
   },
   "sec-deepwatch": {
-    hint: "Keep the colony alive for four unbroken hours.",
+    hint: "Keep the colony alive for four hours straight.",
     test: (g) => Boolean(g.achievements.survived_4h),
   },
   "sec-null": {
-    hint: "Witness a Null Surge — the moment every turret goes dark at once.",
+    hint: "Witness a Null Surge, when every turret goes dark at once.",
     test: (g) => g.stats.eventsExperienced.includes("null_surge"),
   },
   "sec-starcall": {
