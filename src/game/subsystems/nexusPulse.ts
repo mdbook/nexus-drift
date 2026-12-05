@@ -1,7 +1,7 @@
-import { CORRUPTION, NEXUS_PULSE } from "@/game/balance";
+import { CORRUPTION, FLUX, NEXUS_PULSE } from "@/game/balance";
 import { damageEnemy } from "@/game/enemyUtils";
 import { computeDerived } from "@/game/selectors";
-import { openUpgradeCosts } from "@/game/subsystems/trade";
+import { openUpgradeCostList } from "@/game/subsystems/trade";
 import type { Enemy, GameState } from "@/game/types";
 import { appendLog, canAffordUpgrade } from "@/game/utils";
 
@@ -71,12 +71,31 @@ export function firePulseByHand(state: GameState): boolean {
 }
 
 /**
+ * What Auto keeps back: per resource, the cheapest next level among the open
+ * upgrades that cost it, i.e. the very next thing the player could buy. (The
+ * sum of all of them runs past the flux cap, so Auto would never fire.) Flux is
+ * held to the soft cap less one use: a Pack Shield level can cost more flux than
+ * the bank can ever hold, and a full bank earns nothing, so it is spare.
+ */
+export function pulseReserve(state: GameState, tier: number): { cores: number; flux: number } {
+  const reserve = { cores: 0, flux: 0 };
+  for (const key of ["cores", "flux"] as const) {
+    const costs = openUpgradeCostList(state, tier)
+      .map((cost) => cost[key] ?? 0)
+      .filter((value) => value > 0);
+    reserve[key] = costs.length ? Math.min(...costs) : 0;
+  }
+  reserve.flux = Math.min(reserve.flux, FLUX.softCap - NEXUS_PULSE.useCost.flux);
+  return reserve;
+}
+
+/**
  * Auto's test: enough enemies on the field, and after paying the bank still
- * covers the next cores and flux cost of every upgrade the player could buy.
+ * covers the next cores and flux cost of the upgrade the player could buy next.
  */
 function autoWants(state: GameState): boolean {
   if (pulseTargets(state).length < NEXUS_PULSE.autoMinEnemies) return false;
-  const reserve = openUpgradeCosts(state, computeDerived(state).progression.tier);
+  const reserve = pulseReserve(state, computeDerived(state).progression.tier);
   return (
     state.resources.cores - NEXUS_PULSE.useCost.cores >= reserve.cores &&
     state.resources.flux - NEXUS_PULSE.useCost.flux >= reserve.flux

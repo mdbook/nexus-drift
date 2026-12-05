@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceGame } from "@/game/advanceGame";
-import { NEXUS_PULSE } from "@/game/balance";
+import { FLUX, NEXUS_PULSE } from "@/game/balance";
 import { getUpgradeDef } from "@/game/data";
 import { cloneGameState, createInitialGameState, migrateGameState, spawnEnemy } from "@/game/factories";
 import { purchaseFailReason } from "@/game/purchases";
@@ -10,9 +10,9 @@ import {
   firePulseByHand,
   pulseCorruptionAtLevel,
   pulseDamageAtLevel,
+  pulseReserve,
   stepNexusPulse,
 } from "@/game/subsystems/nexusPulse";
-import { openUpgradeCosts } from "@/game/subsystems/trade";
 import type { EnemyKind, GameState } from "@/game/types";
 
 /** A colony with the Pulse at `level`, a full bank and `crowd` enemies on the field. */
@@ -136,7 +136,7 @@ describe("Nexus Pulse", () => {
   it("Auto keeps the bank above the reserve after paying", () => {
     const state = pulsing(1, NEXUS_PULSE.autoMinEnemies);
     const tier = computeDerived(state).progression.tier;
-    const reserve = openUpgradeCosts(state, tier);
+    const reserve = pulseReserve(state, tier);
     expect(reserve.cores).toBeGreaterThan(0);
     // One use short of clearing the reserve on cores: Auto holds, the button still fires.
     state.resources.cores = reserve.cores + NEXUS_PULSE.useCost.cores - 1;
@@ -147,10 +147,19 @@ describe("Nexus Pulse", () => {
     expect(state.stats.pulseUses).toBe(1);
 
     const flux = pulsing(1, NEXUS_PULSE.autoMinEnemies);
-    flux.resources.flux = openUpgradeCosts(flux, tier).flux + NEXUS_PULSE.useCost.flux - 1;
+    flux.resources.flux = pulseReserve(flux, tier).flux + NEXUS_PULSE.useCost.flux - 1;
     stepNexusPulse(flux);
     expect(flux.stats.pulseUses).toBe(0);
     expect(firePulse(flux)).toBe(true);
+  });
+
+  it("Auto treats a flux bank at its cap as spare, even when the next upgrade costs more than the cap", () => {
+    const state = pulsing(1, NEXUS_PULSE.autoMinEnemies);
+    state.upgrades.packShield = 6;
+    state.resources.flux = FLUX.softCap;
+    expect(pulseReserve(state, 5).flux).toBeLessThanOrEqual(FLUX.softCap - NEXUS_PULSE.useCost.flux);
+    stepNexusPulse(state);
+    expect(state.stats.pulseUses).toBe(1);
   });
 
   it("is a Tier 4 upgrade that costs no gold", () => {

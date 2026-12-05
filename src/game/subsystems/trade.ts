@@ -28,14 +28,22 @@ export function tradeReserve(state: GameState, tier: number): Record<TradeKey, n
   return { ore: open.ore, gems: PRESTIGE.gemsGate + open.gems, energy: open.energy };
 }
 
-/** The next level of every open upgrade (not maxed, tier gate passed), summed per resource. */
-export function openUpgradeCosts(state: GameState, tier: number): Record<ResourceKey, number> {
-  const total: Record<ResourceKey, number> = { gold: 0, ore: 0, gems: 0, energy: 0, cores: 0, flux: 0 };
+/** The next level of every open upgrade (not maxed, tier gate passed). */
+export function openUpgradeCostList(state: GameState, tier: number): Partial<Record<ResourceKey, number>>[] {
+  const costs: Partial<Record<ResourceKey, number>>[] = [];
   for (const def of upgradeDefs) {
     const level = state.upgrades[def.key];
     if (def.maxLevel !== undefined && level >= def.maxLevel) continue;
     if (level === 0 && (def.minTier ?? 0) > tier) continue;
-    const cost = nextUpgradeCost(def, level);
+    costs.push(nextUpgradeCost(def, level));
+  }
+  return costs;
+}
+
+/** The costs above summed per resource. */
+export function openUpgradeCosts(state: GameState, tier: number): Record<ResourceKey, number> {
+  const total: Record<ResourceKey, number> = { gold: 0, ore: 0, gems: 0, energy: 0, cores: 0, flux: 0 };
+  for (const cost of openUpgradeCostList(state, tier)) {
     for (const key of Object.keys(total) as ResourceKey[]) total[key] += cost[key] ?? 0;
   }
   return total;
