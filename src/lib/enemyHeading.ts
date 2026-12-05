@@ -32,11 +32,11 @@ type Entry = EnemyPose & {
 // movement.ts steers leeches and city attackers at this fixed home anchor.
 const HOME = { x: 500, y: 490, r: 0 };
 /** A unit must travel this far before its direction of travel is trusted. */
-const MOVE_EPSILON = 1;
+export const MOVE_EPSILON = 1;
 /** Same snap rule as interpolateField: a jump this large is a teleport. */
-const SNAP_DISTANCE = 40;
+export const SNAP_DISTANCE = 40;
 /** Time constant of a turn, in ticks. */
-const TURN_TICKS = 4;
+export const TURN_TICKS = 4;
 const CONTACT_REACH = 16;
 /** Leech body: gap from each segment to the one in front, head first. */
 const LEECH_LINKS = [9, 8, 7, 6, 5];
@@ -69,9 +69,9 @@ function reachOf(enemy: Enemy): number {
   return CONTACT_REACH;
 }
 
-const toDeg = (dx: number, dy: number) => (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+export const toDeg = (dx: number, dy: number) => (Math.atan2(dy, dx) * 180) / Math.PI + 90;
 /** Shortest signed turn from `from` to `to`, in degrees. */
-const turn = (from: number, to: number) => ((((to - from + 180) % 360) + 360) % 360) - 180;
+export const turn = (from: number, to: number) => ((((to - from + 180) % 360) + 360) % 360) - 180;
 
 /**
  * Moves a leech's body like a snake. The head weaves from side to side as it
