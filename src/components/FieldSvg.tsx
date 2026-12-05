@@ -26,6 +26,7 @@ import {
 import { cloakAlpha } from "@/lib/enemyCloak";
 import { HeadingTracker } from "@/lib/enemyHeading";
 import { WorkerHeadingTracker } from "@/lib/workerHeading";
+import { DefenderPoseTracker, angleToDeg, type DefenderPoses } from "@/lib/defenderPose";
 import { REST_POSE } from "@/lib/workerMotion";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
 import { useValueStore, type ValueStore } from "@/lib/valueStore";
@@ -35,6 +36,8 @@ import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
 import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
 import { WorkerBody } from "@/components/WorkerSprite";
+import { MISSILE_GOLD, MISSILE_PAINT, SENTINEL_PAINT, SENTINEL_RETREAT } from "@/lib/defenderMotion";
+import { MissileBody, ScoutBody, SentinelBody, SiloBody, TurretBody } from "@/components/DefenderSprite";
 import { isPriorityMarked, isSuggestionHonored } from "@/game/interactions";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { useCoarsePointer } from "@/hooks/useCoarsePointer";
@@ -658,38 +661,41 @@ function onSvgActivate(event: ReactKeyboardEvent<SVGElement>, handler?: () => vo
   handler();
 }
 
-type FieldStructuresProps = {
+type FieldDefendersProps = {
   turrets: GameState["turrets"];
   missileSilos: GameState["missileSilos"];
-  nodes: GameState["nodes"];
+  poses: DefenderPoses;
   tick: number;
+  /** The frame clock, a fractional tick. */
+  t: number;
   activeTurrets: number;
   missileLauncherLevel: number;
   lowFxMode: boolean;
-  coarsePointer: boolean;
   prefersReducedMotion: boolean;
-  onNodeClick?: (nodeId: number) => void;
-  onPulse: (x: number, y: number, startTick: number) => void;
 };
 
+const TURRET_PAINT = { hull: "#1b446e", outline: "#9fe3ff", accent: "#a0ebff" };
+const TURRET_BROKEN_PAINT = { hull: "#3c2832", outline: "#b85a5a", accent: "#b45050" };
+const SILO_PAINT = { hull: "#1b446e", outline: "#9fe3ff", accent: "#ff9a3c" };
+const SCOUT_PAINT = { hull: "#1b446e", outline: "#9fe3ff", accent: "#78ffd2" };
+const SCOUT_RETREAT_PAINT = { hull: "#7c3a1a", outline: "#ffb478", accent: "#ffb478" };
+
 /**
- * Turrets, silos and nodes. They only change on a sim tick, so the frames drawn
- * between ticks (which move units alone) skip this whole group.
+ * Turrets and silos. Their bodies animate between sim ticks (aim easing,
+ * recoil, the silo doors), so unlike `FieldStructures` this group redraws
+ * every frame; it is only a handful of units. Nodes stay in the memoised group.
  */
-const FieldStructures = memo(function FieldStructures({
+function FieldDefenders({
   turrets,
   missileSilos,
-  nodes,
+  poses,
   tick,
+  t,
   activeTurrets,
   missileLauncherLevel,
   lowFxMode,
-  coarsePointer,
   prefersReducedMotion,
-  onNodeClick,
-  onPulse,
-}: FieldStructuresProps) {
-  const nodeInteractive = Boolean(onNodeClick);
+}: FieldDefendersProps) {
   return (
     <>
       {turrets.map((turret, index) => {
@@ -723,6 +729,7 @@ const FieldStructures = memo(function FieldStructures({
           : turretDisabled
             ? "grayscale(1)"
             : undefined;
+        const pose = poses.turrets.get(turret.id);
         return (
           <g key={turret.id} style={groupFilter ? { filter: groupFilter } : undefined}>
             {!turretBroken && (
@@ -746,31 +753,24 @@ const FieldStructures = memo(function FieldStructures({
               />
             )}
             {damageFlash > 0 && (
-              <circle cx={turret.x} cy={turret.y} r="24" fill={`rgba(255,80,80,${damageFlash.toFixed(2)})`} />
+              <circle
+                cx={turret.x}
+                cy={turret.y}
+                r="24"
+                fill="none"
+                stroke={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                strokeWidth="2"
+              />
             )}
-            <circle
-              cx={turret.x}
-              cy={turret.y}
-              r="22"
-              fill={turretBroken ? "rgba(90,40,40,0.28)" : "rgba(80,200,255,0.10)"}
-            />
-            <circle
-              cx={turret.x}
-              cy={turret.y}
-              r="14"
-              fill={turretBroken ? "rgba(60,40,50,0.72)" : "rgba(40,120,200,0.55)"}
-              stroke={turretBroken ? "rgba(220,90,90,0.7)" : "rgba(120,220,255,0.75)"}
-              strokeWidth="2"
-            />
-            <line
-              x1={turret.x}
-              y1={turret.y}
-              x2={turret.x + Math.cos(turret.angle) * 21}
-              y2={turret.y + Math.sin(turret.angle) * 21}
-              stroke={turretBroken ? "rgba(180,80,80,0.6)" : "rgba(160,235,255,0.95)"}
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
+            <g transform={`translate(${turret.x} ${turret.y})`}>
+              <TurretBody
+                {...(turretBroken ? TURRET_BROKEN_PAINT : TURRET_PAINT)}
+                aim={pose?.aim ?? angleToDeg(turret.angle)}
+                sinceShot={pose?.sinceShot ?? 1000}
+                t={t}
+                still={turretBroken || prefersReducedMotion}
+              />
+            </g>
             {turretBroken && !lowFxMode && (
               <>
                 <line
@@ -795,7 +795,7 @@ const FieldStructures = memo(function FieldStructures({
               <>
                 <rect
                   x={turret.x - 16}
-                  y={turret.y + 26}
+                  y={turret.y + 29}
                   rx="2"
                   ry="2"
                   width="32"
@@ -804,7 +804,7 @@ const FieldStructures = memo(function FieldStructures({
                 />
                 <rect
                   x={turret.x - 16}
-                  y={turret.y + 26}
+                  y={turret.y + 29}
                   rx="2"
                   ry="2"
                   width={32 * hpPct}
@@ -817,20 +817,10 @@ const FieldStructures = memo(function FieldStructures({
         );
       })}
 
-      {/* 3.0.0 Step 5 — missile silo pylons */}
+      {/* 3.0.0 Step 5 — missile silos. The body reads everything off the cooldown. */}
       {missileSilos.map((silo) => {
         const siloAlpha = silo.active ? 1 : 0.22;
-        const cooldownRatio = silo.active
-          ? Math.max(0, 1 - silo.cooldown / MISSILE_SILO.fireIntervalTicks)
-          : 0;
-        // Charge-up pulse: ring brightens as the shot approaches ready.
-        const chargePulse = silo.active && silo.cooldown <= 60 ? 0.35 + (1 - silo.cooldown / 60) * 0.55 : 0;
-        // Brief flash after launch: cooldown resets to fireIntervalTicks,
-        // so a very high cooldown means a shot just left.
-        const launchFlash =
-          silo.active && silo.cooldown > MISSILE_SILO.fireIntervalTicks - 8
-            ? (MISSILE_SILO.fireIntervalTicks - (MISSILE_SILO.fireIntervalTicks - silo.cooldown)) / 8
-            : 0;
+        const pose = poses.silos.get(silo.id);
         return (
           <g key={silo.id} opacity={siloAlpha}>
             {/* Range ring — only when active. 3.1.3: silo range now scales
@@ -846,70 +836,48 @@ const FieldStructures = memo(function FieldStructures({
                 strokeDasharray="12 16"
               />
             )}
-            {/* Launch flash overlay */}
-            {launchFlash > 0 && (
-              <circle cx={silo.x} cy={silo.y} r="20" fill={`rgba(255,140,30,${launchFlash.toFixed(2)})`} />
-            )}
-            {/* Charge ring */}
-            {chargePulse > 0 && !lowFxMode && (
-              <circle
-                cx={silo.x}
-                cy={silo.y}
-                r="18"
-                fill="none"
-                stroke={`rgba(255,120,20,${chargePulse.toFixed(2)})`}
-                strokeWidth="2"
+            <g transform={`translate(${silo.x} ${silo.y})`}>
+              <SiloBody
+                {...SILO_PAINT}
+                aim={pose?.aim ?? angleToDeg(silo.angle)}
+                cooldown={silo.active ? silo.cooldown : MISSILE_SILO.fireIntervalTicks}
+                interval={MISSILE_SILO.fireIntervalTicks}
+                still={!silo.active || prefersReducedMotion}
               />
-            )}
-            {/* Pylon body */}
-            <rect
-              x={silo.x - 6}
-              y={silo.y - 20}
-              width="12"
-              height="22"
-              rx="2"
-              ry="2"
-              fill={silo.active ? "rgba(200,80,20,0.75)" : "rgba(100,60,40,0.40)"}
-              stroke={silo.active ? "rgba(255,160,60,0.80)" : "rgba(160,100,60,0.40)"}
-              strokeWidth="1.5"
-            />
-            {/* Barrel pointing at angle */}
-            <line
-              x1={silo.x}
-              y1={silo.y - 12}
-              x2={silo.x + Math.cos(silo.angle) * 18}
-              y2={silo.y - 12 + Math.sin(silo.angle) * 18}
-              stroke={silo.active ? "rgba(255,180,80,0.95)" : "rgba(160,100,60,0.40)"}
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            {/* Cooldown / charge bar below */}
-            {silo.active && (
-              <>
-                <rect
-                  x={silo.x - 8}
-                  y={silo.y + 4}
-                  rx="1"
-                  ry="1"
-                  width="16"
-                  height="2"
-                  fill="rgba(0,0,0,0.45)"
-                />
-                <rect
-                  x={silo.x - 8}
-                  y={silo.y + 4}
-                  rx="1"
-                  ry="1"
-                  width={16 * cooldownRatio}
-                  height="2"
-                  fill={cooldownRatio > 0.9 ? "rgba(255,200,60,0.95)" : "rgba(255,110,20,0.80)"}
-                />
-              </>
-            )}
+            </g>
           </g>
         );
       })}
+    </>
+  );
+}
 
+type FieldStructuresProps = {
+  nodes: GameState["nodes"];
+  tick: number;
+  lowFxMode: boolean;
+  coarsePointer: boolean;
+  prefersReducedMotion: boolean;
+  onNodeClick?: (nodeId: number) => void;
+  onPulse: (x: number, y: number, startTick: number) => void;
+};
+
+/**
+ * Nodes. They only change on a sim tick, so the frames drawn between ticks
+ * (which move units alone) skip this whole group.
+ */
+const FieldStructures = memo(function FieldStructures({
+  nodes,
+  tick,
+  lowFxMode,
+  coarsePointer,
+  prefersReducedMotion,
+  onNodeClick,
+  onPulse,
+}: FieldStructuresProps) {
+  const nodeInteractive = Boolean(onNodeClick);
+  return (
+    <>
       {nodes.map((node) => {
         const style = NODE_STYLE[node.kind];
         const hpPct = clamp((node.hp / node.maxHp) * 100, 0, 100);
@@ -1114,6 +1082,8 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
   const [workerHeadings] = useState(() => new WorkerHeadingTracker());
   const poses = headings.update(game, frameClock, Boolean(prefersReducedMotion));
   const workerPoses = workerHeadings.update(game.agents, frameClock, Boolean(prefersReducedMotion));
+  const [defenderTracker] = useState(() => new DefenderPoseTracker());
+  const defenderPoses = defenderTracker.update(game, frameClock, Boolean(prefersReducedMotion));
   // Every tick clones the turrets, so key the list by its values: the city memos
   // below then hold until a turret is actually added.
   const turretXsKey = game.turrets
@@ -1534,7 +1504,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
               cx={scout.homeX}
               cy={scout.homeY + 12}
               r="18"
-              fill={live ? "rgba(208,168,255,0.12)" : "rgba(255,255,255,0.04)"}
+              fill="none"
               stroke={live ? "rgba(235,210,255,0.35)" : "rgba(255,255,255,0.08)"}
             />
           </g>
@@ -1563,13 +1533,21 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         </g>
       ))}
 
-      <FieldStructures
+      <FieldDefenders
         turrets={game.turrets}
         missileSilos={game.missileSilos}
-        nodes={game.nodes}
+        poses={defenderPoses}
         tick={game.timers.tick}
+        t={frameClock}
         activeTurrets={derived.activeTurrets}
         missileLauncherLevel={game.upgrades.missileLauncher}
+        lowFxMode={lowFxMode}
+        prefersReducedMotion={Boolean(prefersReducedMotion)}
+      />
+
+      <FieldStructures
+        nodes={game.nodes}
+        tick={game.timers.tick}
         lowFxMode={lowFxMode}
         coarsePointer={coarsePointer}
         prefersReducedMotion={Boolean(prefersReducedMotion)}
@@ -1584,12 +1562,10 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           const opacity = isFrozen ? 1 : Math.min(1, projectile.life / 12);
           const missileInteractive =
             Boolean(interactions?.onProjectileClick) && game.missileClickCooldown === 0 && !isFrozen;
-          const goldFill = "#ffd700";
-          const goldAccent = "#ffec6e";
           return (
             <g
               key={projectile.id}
-              transform={`translate(${projectile.x1},${projectile.y1}) rotate(${angle})`}
+              transform={`translate(${projectile.x1},${projectile.y1}) rotate(${angle + 90})`}
               opacity={opacity}
               role={missileInteractive ? "button" : undefined}
               tabIndex={missileInteractive ? 0 : undefined}
@@ -1607,31 +1583,12 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
               {missileInteractive && (
                 <rect x={-5.5} y={-5} width="11.5" height="10" fill="rgba(0,0,0,0.001)" />
               )}
-              {isFrozen ? (
-                <>
-                  {/* gold nose cone */}
-                  <polygon points="6,0 3,-2.5 3,2.5" fill={goldFill} />
-                  {/* gold body */}
-                  <rect x={-2} y={-2.5} width={5} height={5} rx={1} fill={goldFill} />
-                  {/* gold fins */}
-                  <polygon points="-2,-2.5 -5,-5 -3,-2.5" fill={goldAccent} />
-                  <polygon points="-2,2.5 -5,5 -3,2.5" fill={goldAccent} />
-                  {/* shimmer */}
-                  <polygon points="-2,-1.5 -5.5,0 -2,1.5" fill="rgba(255,230,80,0.85)" />
-                </>
-              ) : (
-                <>
-                  {/* nose cone — red tip */}
-                  <polygon points="6,0 3,-2.5 3,2.5" fill="#e53e3e" />
-                  {/* body — white/grey */}
-                  <rect x={-2} y={-2.5} width={5} height={5} rx={1} fill="#d1d5db" />
-                  {/* fins — red */}
-                  <polygon points="-2,-2.5 -5,-5 -3,-2.5" fill="#e53e3e" />
-                  <polygon points="-2,2.5 -5,5 -3,2.5" fill="#e53e3e" />
-                  {/* engine fire — orange */}
-                  <polygon points="-2,-1.5 -5.5,0 -2,1.5" fill="rgba(255,140,0,0.9)" />
-                </>
-              )}
+              <MissileBody
+                paint={isFrozen ? MISSILE_GOLD : MISSILE_PAINT}
+                age={projectile.maxLife - projectile.life}
+                t={frameClock}
+                still={Boolean(prefersReducedMotion)}
+              />
             </g>
           );
         }
@@ -2056,9 +2013,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         const hpPct = scout.maxHp > 0 ? clamp(scout.hp / scout.maxHp, 0, 1) : 1;
         const showHpBar = hpPct < 1 - 1e-3;
         const damageFlash = scout.damageTicks > 0 ? Math.min(0.85, scout.damageTicks / 12) : 0;
-        const bodyStroke = retreating ? "rgba(255,180,120,0.6)" : "rgba(120,220,255,0.42)";
-        const hullFill = retreating ? "rgba(255,180,120,0.18)" : "rgba(160,235,255,0.86)";
-        const beamStroke = retreating ? "rgba(255,180,120,0.7)" : "rgba(120,220,255,0.90)";
+        const scoutPose = defenderPoses.scouts.get(scout.id);
 
         return (
           <g key={scout.id}>
@@ -2077,39 +2032,26 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                 cx={scout.x}
                 cy={scout.y + bob}
                 r="18"
-                fill={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                fill="none"
+                stroke={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                strokeWidth="2"
               />
             )}
-            <circle
-              cx={scout.x}
-              cy={scout.y + bob}
-              r="16"
-              fill="rgba(80,200,255,0.10)"
-              stroke={bodyStroke}
-              strokeWidth="1.1"
-            />
-            <path
-              d={`M ${scout.x} ${scout.y + bob - 8} L ${scout.x + 5.5} ${scout.y + bob + 1.5} L ${scout.x} ${scout.y + bob + 8} L ${scout.x - 5.5} ${scout.y + bob + 1.5} Z`}
-              fill={hullFill}
-              stroke="rgba(210,248,255,0.82)"
-              strokeWidth="1"
-              opacity="0.94"
-            />
-            <circle cx={scout.x} cy={scout.y + bob - 0.5} r="3" fill="rgba(120,255,210,0.6)" />
-            <line
-              x1={scout.x}
-              y1={scout.y + bob}
-              x2={scout.x + Math.cos(scout.angle) * 18}
-              y2={scout.y + bob + Math.sin(scout.angle) * 18}
-              stroke={beamStroke}
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
+            <g
+              transform={`translate(${scout.x} ${scout.y + bob}) rotate(${scoutPose?.deg ?? angleToDeg(scout.angle)})`}
+            >
+              <ScoutBody
+                {...(retreating ? SCOUT_RETREAT_PAINT : SCOUT_PAINT)}
+                alert={scoutPose?.alert ?? 0}
+                t={frameClock + scout.id * 7}
+                still={Boolean(prefersReducedMotion)}
+              />
+            </g>
             {showHpBar && (
               <>
                 <rect
                   x={scout.x - 14}
-                  y={scout.y + bob + 14}
+                  y={scout.y + bob + 16}
                   rx="2"
                   ry="2"
                   width="28"
@@ -2118,7 +2060,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                 />
                 <rect
                   x={scout.x - 14}
-                  y={scout.y + bob + 14}
+                  y={scout.y + bob + 16}
                   rx="2"
                   ry="2"
                   width={28 * hpPct}
@@ -2142,19 +2084,10 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         if (rebooting) return null;
 
         const retreating = sentinel.retreating;
-        const pulse = Math.sin(sentinel.pulse) * 0.15 + 0.85;
-        const size = 9;
-        const points = [
-          `${sentinel.x},${sentinel.y - size}`,
-          `${sentinel.x + size * 0.7},${sentinel.y}`,
-          `${sentinel.x},${sentinel.y + size}`,
-          `${sentinel.x - size * 0.7},${sentinel.y}`,
-        ].join(" ");
         const hpPct = sentinel.maxHp > 0 ? clamp(sentinel.hp / sentinel.maxHp, 0, 1) : 1;
         const showHpBar = hpPct < 1 - 1e-3;
         const damageFlash = sentinel.damageTicks > 0 ? Math.min(0.85, sentinel.damageTicks / 12) : 0;
-        const bodyFill = retreating ? "#c2410c" : "#fbbf24";
-        const bodyStroke = retreating ? "#7c2d12" : "#f59e0b";
+        const sentinelPose = defenderPoses.sentinels.get(sentinel.id);
 
         return (
           <g key={sentinel.id}>
@@ -2162,35 +2095,40 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
               <circle
                 cx={sentinel.x}
                 cy={sentinel.y}
-                r="14"
-                fill={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                r="16"
+                fill="none"
+                stroke={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                strokeWidth="2"
               />
             )}
-            <g transform={`rotate(${(sentinel.angle * 180) / Math.PI + 90}, ${sentinel.x}, ${sentinel.y})`}>
-              {sentinel.task === "Engaging" && (
-                <circle
-                  cx={sentinel.x}
-                  cy={sentinel.y}
-                  r={SENTINEL.rangeBase}
-                  fill="none"
-                  stroke="#fbbf24"
-                  strokeWidth="0.4"
-                  opacity="0.15"
-                />
-              )}
-              <polygon
-                points={points}
-                fill={bodyFill}
-                opacity={pulse}
-                stroke={bodyStroke}
-                strokeWidth="1.5"
+            {sentinel.task === "Engaging" && (
+              <circle
+                cx={sentinel.x}
+                cy={sentinel.y}
+                r={SENTINEL.rangeBase}
+                fill="none"
+                stroke="#fbbf24"
+                strokeWidth="0.4"
+                opacity="0.15"
+              />
+            )}
+            <g
+              transform={`translate(${sentinel.x} ${sentinel.y}) rotate(${sentinelPose?.deg ?? angleToDeg(sentinel.angle)})`}
+            >
+              <SentinelBody
+                paint={retreating ? SENTINEL_RETREAT : SENTINEL_PAINT}
+                deg={sentinelPose?.deg ?? angleToDeg(sentinel.angle)}
+                sinceStrike={sentinelPose?.sinceStrike ?? 1000}
+                rush={sentinelPose?.rush ?? 0}
+                t={frameClock + sentinel.id * 7}
+                still={Boolean(prefersReducedMotion)}
               />
             </g>
             {showHpBar && (
               <>
                 <rect
                   x={sentinel.x - 14}
-                  y={sentinel.y + 12}
+                  y={sentinel.y + 17}
                   rx="2"
                   ry="2"
                   width="28"
@@ -2199,7 +2137,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                 />
                 <rect
                   x={sentinel.x - 14}
-                  y={sentinel.y + 12}
+                  y={sentinel.y + 17}
                   rx="2"
                   ry="2"
                   width={28 * hpPct}
