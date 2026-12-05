@@ -134,38 +134,49 @@ Homing missiles steer only toward their original live target. Launched missiles 
 
 ## Enemy Sprites (4.22.0)
 
-**Source files:** `src/components/EnemySprite.tsx` (`EnemyBody`, `EnemyWreck`), `src/lib/enemyHeading.ts` (`HeadingTracker`), the enemy block in `src/components/FieldSvg.tsx`, colours and radii in `ENEMY_STYLE` (`src/game/data.ts`, every kind including `corruptor`).
-**Tests:** `src/components/EnemySprite.test.tsx`, `src/lib/enemyHeading.test.ts`.
+**Source files:** `src/components/EnemySprite.tsx` (`EnemyBody`, `WardenGrip`, `EnemyWreck`), `src/lib/enemyHeading.ts` (`HeadingTracker`), `src/lib/enemyCloak.ts` (`phantomSolid`, `cloakAlpha`), `src/lib/enemyMotion.ts` (`ease`, `rusherChop`, `RUSHER_CHOP_TICKS`), the enemy block and the `WardenGrip` block in `src/components/FieldSvg.tsx`, colours and radii in `ENEMY_STYLE` (`src/game/data.ts`, every kind including `corruptor`).
+**Tests:** `src/components/EnemySprite.test.tsx`, `src/lib/enemyHeading.test.ts`, `src/lib/enemyCloak.test.ts`.
 
-Every kind has its own body, drawn around 0,0 facing up. `FieldSvg` places it with `translate(x y) rotate(deg) scale(s)`; bars, the shield ring, the sapper blast ring, the wisp trail and the hit halo stay outside that group so they never turn. Before 4.22 eight of the twelve kinds were one circle with antennae inside a red disc, and blights drew as corruptors.
+Every kind has its own body, drawn around 0,0 facing up. `FieldSvg` places it with `translate(x y) rotate(deg) scale(s)`; bars, the shield ring, the sapper blast ring, the wisp trail and the hit halo stay outside that group so they never turn. A latched warden also gets `WardenGrip`, which `FieldSvg` draws in its own pass after the workers so the claws and tentacles lie over the host. Before 4.22 eight of the twelve kinds were one circle with antennae inside a red disc, and blights drew as corruptors.
 
 Rules for this code:
 
 - **Presentation only.** Poses are read off fields the sim already keeps. Nothing here writes to game state, and the same enemy at the same clock draws the same frame. Do not add sim fields for a pose that existing ones can express.
 - **Flat.** Fills and strokes, no glow disc, no threat disc, no filters.
-- **Few nodes.** The whole swarm redraws every display frame, so each body is three to six elements. Merge mirrored parts into one path (`M... M...`) before adding an element.
+- **Few nodes.** The whole swarm redraws every display frame, so each body is three to six elements (the leech chain is eight). Merge mirrored parts into one path (`M... M...`) before adding an element.
+- **Smooth attack curves.** Attack motion follows smooth speed curves (`ease`, springs, sines), never straight-line pieces stitched together, so nothing starts, stops or turns with a jolt. A test pins the rusher chop: its speed never jumps, including where one cycle meets the next.
+- **Clean joins.** A part that meets a body (the raider plates run right up to the shell, the wisp fins are rooted on the hull) is drawn under an outline that is drawn last, so the outline closes the join. Inner details stay inside the body's outline and never cross it.
+- **The phantom never pulses.** It only banks and slashes; its cloak is the dots, not a size or opacity throb.
 - **Reduced motion** (`still`) holds one rest pose and snaps the heading. A test pins this.
 
-| Kind      | Moving                            | In reach of its target (`near`)                                         | Read from                      |
-| --------- | --------------------------------- | ----------------------------------------------------------------------- | ------------------------------ |
-| mite      | wing tips beat, body wags         | jabs forward                                                            | pose                           |
-| raider    | horns flex slowly                 | horns snap shut, head butt                                              | pose                           |
-| wisp      | side fins flutter, slit blinks    | jabs forward                                                            | pose, `trail`                  |
-| rusher    | blades work open and shut         | blades chop fast                                                        | pose                           |
-| brute     | footfall dip + ring, visor sweeps | visor turns red                                                         | pose                           |
-| sapper    | spikes turn, fuse blinks slowly   | fuse blinks faster; in the dash the spikes fan out and strobe           | `dashTicks`                    |
-| blight    | pods swell in turn, core turns    | pods pump, core spins up, a dashed ring of rot turns                    | `corruptTicks`                 |
-| leech     | body crawls in a wave             | mouth gapes, gulps travel down the body (inside `leech.drainRadius`)    | pose                           |
-| phantom   | glides with a flex                | stabs; broken outline while cloaked, flicker before, swell after        | `cloakTicks`, `isCloaked`      |
-| zapper    | arc flickers between two shells   | shells pull apart and the arc thickens with charge, clap shut on firing | `fireCooldown`                 |
-| warden    | three claws circle the ring       | claws clamp and the eye throbs while latched; broken ring while cloaked | `latchedWorkerId`, `isCloaked` |
-| corruptor | rolls, thorns breathe, hooks flex | hooks bite down, core throbs, roots grow into the node                  | `corruptTicks`                 |
+| Kind      | Moving                                                                                                | In reach of its target (`near`)                                                                                          | Read from                      |
+| --------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| mite      | wing tips beat, body wags                                                                             | jabs forward                                                                                                             | pose                           |
+| raider    | horns flex slowly; three armour plates down its back slide over each other as it walks                | horns snap shut with a head butt; on each snap the plates bunch forward and their edges arch and brighten                | pose                           |
+| wisp      | fins rooted on the hull and drawn under it flutter, slit blinks a little                              | jabs forward                                                                                                             | pose, `trail`                  |
+| rusher    | blades work open and shut                                                                             | one smooth chop from `rusherChop` every 28 ticks: eased wind-up, blades spring shut and overshoot a touch, eased release | pose                           |
+| brute     | footfall dip + ring, visor sweeps                                                                     | visor turns red                                                                                                          | pose                           |
+| sapper    | spikes turn, fuse blinks slowly                                                                       | fuse blinks faster; in the dash the spikes fan out and strobe                                                            | `dashTicks`                    |
+| blight    | pods swell in turn around a turning four-point star                                                   | on a node the star spins up, the frame heaves and it spits spores forward                                                | `corruptTicks`                 |
+| leech     | a chain of segments that crawls like a snake (`pose.spine`)                                           | mouth gapes, gulps travel down the body (inside `leech.drainRadius`)                                                     | pose                           |
+| phantom   | holds its shape and only banks                                                                        | slashes side to side; to cloak it comes apart into 16 dots tail first that drift off and thin out, then gathers again    | `cloakTicks` (`phantomSolid`)  |
+| zapper    | two slim crescents joined by an arc that runs tip, orb, tip                                           | crescents pull apart, the arc thickens and the orb swells with charge; they clap shut on the shot                        | `fireCooldown`                 |
+| warden    | three claws circle the ring; dashed ring while cloaked                                                | claws clench. Latched: stops turning and its ring opens to wrap around the host, and `WardenGrip` holds on               | `latchedWorkerId`, `isCloaked` |
+| corruptor | irregular organic motion: mixed sines, each thorn and hook on its own phase, twitches, heartbeat core | hooks bite, body heaves, heartbeat core beats faster, three roots creep into the rock                                    | `corruptTicks`                 |
+
+`WardenGrip` (latched warden only, above the workers): three short claws bite in from the ring, three tentacles pinned at the ring and on the host ripple along their length between those two fixed ends, motes of energy run up each tentacle from the host to the ring, and the eye sits out on the ring and swells as it feeds.
 
 All kinds: white fill and a small flinch while `flash` is set, grow in over the spawn fade, and break in two on death. `EnemyWreck` draws the body twice, each copy cut to one half by the shared `enemy-half-l` / `enemy-half-r` clip paths in the field's `<defs>`, and tumbles the halves apart with five shards over `DEATH_FADE_TICKS`. Low-FX devices keep the plain fade.
 
 ### Heading
 
 The sim stores no facing. `HeadingTracker` (held in `FieldSvgInner` state, one per field) reads it off the drawn positions each frame: an enemy faces its direction of travel once it has moved 1 world unit from its last anchor, and faces its target while `near` (zapper: firing range, leech: drain radius, corruptor / blight: on the node, others: contact). Turns ease with a 4 tick time constant. A latched warden and a wreck keep the facing they had. Jumps over 40 units are teleports and do not set a direction. Calling `update` twice for the same frame changes nothing, which is what makes it safe to call during render.
+
+For a leech it also returns `pose.spine`: the head and five body segments as x,y pairs in the body's turned space. The head weaves from side to side by distance travelled (3 units each way, once per 30 units of ground), and each segment is dragged behind the one in front on a fixed-length link (9, 8, 7, 6, 5), so the body follows the head's path and bends through turns. Standing still it holds its shape; reduced motion drops the weave; a teleport lays the body out straight again.
+
+### Cloak
+
+`cloakAlpha` sets the whole enemy group's opacity. A cloaked warden drops straight to 0.2 and its ring turns dashed; latched, it is uncloaked and solid. A phantom does not blink: `phantomSolid` takes it from whole to fully broken up over the last 18 ticks before its cloak closes and back over 10 ticks after, and `cloakAlpha` eases it to 0.5 in step, so the cloud of dots stays readable. Both are drawing only; the sim's `isCloaked` still flips on a single tick.
 
 ### Animation clock
 

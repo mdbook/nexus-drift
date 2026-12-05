@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { EnemyBody, EnemyWreck, RUSHER_CHOP_TICKS, WardenGrip, rusherChop } from "@/components/EnemySprite";
+import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
+import { RUSHER_CHOP_TICKS, rusherChop } from "@/lib/enemyMotion";
 import { ENEMY_STYLE } from "@/game/data";
 import { createInitialGameState, spawnEnemy } from "@/game/factories";
 import type { EnemyKind } from "@/game/types";

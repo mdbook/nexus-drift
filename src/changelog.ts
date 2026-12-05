@@ -23,9 +23,12 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         title: "Enemies",
         items: [
-          "All twelve kinds are redrawn so you can tell them apart at a glance: the mite is a small dart, the raider a horned shell, the brute a riveted hull, the sapper a spiked mine, the zapper two shells with a live arc between them, and so on.",
+          "All twelve kinds are redrawn so you can tell them apart at a glance: the mite is a small dart, the raider a horned shell, the brute a riveted hull, the sapper a spiked mine, the zapper two slim crescents joined by a live arc, and so on.",
           "They turn to face where they are heading, and face their target while they attack.",
-          "Each one moves in its own way and shows what it is doing. Zappers pull apart as a bolt charges and clap shut when it fires. A sapper's fuse blinks faster as it closes in. A corruptor hooks onto a node and grows roots into it. A warden's claws clamp shut on the worker it caught.",
+          "Each one moves in its own way and shows what it is doing. Zappers pull apart as a bolt charges and clap shut when it fires. A sapper's fuse blinks faster as it closes in. A corruptor hooks onto a node and grows roots into it. A warden wraps itself around the worker it caught, and its tentacles hold on while it corrupts it.",
+          "Raiders carry three armour plates down their backs that slide as they walk and bunch up on every bite.",
+          "Leeches crawl like a snake, the body following wherever the head has been.",
+          "Phantoms break into a cloud of dots when they cloak, and gather back together when they show themselves again.",
           "Enemies flinch when hit and break in two when they die.",
           "Blights finally have their own green look. They used to be drawn as corruptors.",
         ],

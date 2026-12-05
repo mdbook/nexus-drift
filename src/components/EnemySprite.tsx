@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ZAPPER } from "@/game/balance";
 import type { Enemy } from "@/game/types";
 import { phantomSolid } from "@/lib/enemyCloak";
+import { RUSHER_CHOP_TICKS, ease, rusherChop } from "@/lib/enemyMotion";
 
 const DARK = "#0b0f17";
 const FLASH = "rgba(255,255,255,0.9)";
@@ -10,11 +11,6 @@ const n = (value: number) => Math.round(value * 10) / 10;
 /** Two decimals, for scales where a tenth is a visible jump. */
 const n2 = (value: number) => Math.round(value * 100) / 100;
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
-/** 0 to 1 with no speed at either end, so a move built from it never starts or stops with a jolt. */
-const ease = (value: number) => {
-  const x = clamp01(value);
-  return x * x * (3 - 2 * x);
-};
 /** Repeatable 0..1 noise, so a spark keeps its shape for the frames it is held. */
 const noise = (a: number, b: number) => {
   const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
@@ -48,20 +44,6 @@ const BLIGHT_PODS = [
 ] as const;
 const BLIGHT_STAR = "M0,-7 Q1.6,-1.6 7,0 Q1.6,1.6 0,7 Q-1.6,1.6 -7,0 Q-1.6,-1.6 0,-7 Z";
 const RUSHER_BLADE = "M2.5,2 Q13,0 5.5,-15 Q7.5,-5 1.5,-3 Z";
-export const RUSHER_CHOP_TICKS = 28;
-/**
- * One rusher chop, `at` running 0..1: -1 is wound back with the blades spread,
- * 1 is slammed shut. The speed never jumps: an eased wind-up, then the blades
- * are let go like a spring (they speed up into the bite, overshoot a touch and
- * settle), then an eased release.
- */
-export const rusherChop = (at: number) => {
-  const wound = 0.42;
-  if (at < wound) return -ease(at / wound);
-  const ticks = (at - wound) * RUSHER_CHOP_TICKS;
-  const spring = 1 - 2 * Math.exp(-0.7 * ticks) * (Math.cos(0.714 * ticks) + 0.98 * Math.sin(0.714 * ticks));
-  return spring * (1 - ease((at - 0.72) / 0.28));
-};
 /** How wide a latched warden opens: its ring has to clear the worker it is wrapped around. */
 const WARDEN_GRIP_R = 21;
 /** A point turned to the warden's `i`th third of a circle (plus `shift` thirds), as "x,y". */
