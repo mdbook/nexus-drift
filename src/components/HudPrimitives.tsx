@@ -162,7 +162,8 @@ export const UpgradeTile = memo(function UpgradeTile({
   return (
     <div
       className={cn(
-        "rounded-3xl border px-3 py-2 transition-colors",
+        // A column, so the buy row can sit on the bottom edge and line up with its neighbours in the grid row.
+        "flex flex-col rounded-3xl border px-3 py-2 transition-colors",
         purchasable ? "border-emerald-300/25 bg-emerald-300/[0.06]" : "border-white/10 bg-white/5"
       )}
     >
@@ -201,7 +202,7 @@ export const UpgradeTile = memo(function UpgradeTile({
         </div>
       </div>
       <div className="mt-1.5 text-[11px] leading-snug text-white/45">{def.effectText}</div>
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.18em]">
+      <div className="mt-auto flex items-center justify-between gap-2 pt-1.5 text-[11px] uppercase tracking-[0.18em]">
         {purchasable ? (
           <button
             type="button"
