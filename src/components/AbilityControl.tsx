@@ -50,8 +50,8 @@ export function AbilityControl({
         className={cn(
           "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-2xl border px-3 text-[11px] font-medium uppercase tracking-[0.16em] transition",
           usable
-            ? "border-slate-200/40 bg-slate-200/20 text-white hover:bg-slate-200/30"
-            : "cursor-not-allowed border-white/10 bg-black/30 text-white/45"
+            ? "border-slate-200/40 bg-slate-700 text-white hover:bg-slate-600"
+            : "cursor-not-allowed border-white/10 bg-slate-950 text-white/45"
         )}
       >
         <Icon className="h-4 w-4" />
@@ -71,8 +71,8 @@ export function AbilityControl({
         className={cn(
           "inline-flex h-9 items-center justify-center rounded-2xl border px-3 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors",
           auto
-            ? "border-emerald-300/30 bg-emerald-300/15 text-emerald-100"
-            : "border-white/10 bg-black/30 text-white/40 hover:text-white/70"
+            ? "border-emerald-300/30 bg-emerald-950 text-emerald-100"
+            : "border-white/10 bg-slate-950 text-white/40 hover:text-white/70"
         )}
       >
         Auto

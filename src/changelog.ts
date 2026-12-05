@@ -16,6 +16,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.25.1",
+    badge: "Solid Buttons",
+    summary: "The Smoke and Pulse buttons no longer let the field show through them.",
+    sections: [
+      {
+        title: "Fix",
+        items: [
+          "The Smoke and Pulse buttons sit on top of the field and were see-through, so a node behind one ran its name into the button text. They are solid now, and so are their Auto switches.",
+          "The Sell button in the Trade Post gets the same solid look so the three match.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.25.0",
     badge: "Nexus Pulse",
     summary: "A new ability that finally gives your spare cores and flux something to do.",
