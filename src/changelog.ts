@@ -16,6 +16,38 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.27.0",
+    badge: "Good Clicks",
+    summary: "Upgrade cards are easier to read, and every tap now shows that it landed.",
+    sections: [
+      {
+        title: "Upgrade cards",
+        items: [
+          "Prices are resource icons in their own colours instead of letters. The part you cannot pay yet is dimmed.",
+          "BUY is a solid button. A wait is a clock, the time left and a thin bar of how much you have saved, so it no longer looks like something to press.",
+          "Levels read 'Lv 14', numbers keep their width, and the buy buttons in a row line up.",
+          "Buttons in the cards are at least 44 px tall on touch screens.",
+        ],
+      },
+      {
+        title: "Click feedback",
+        items: [
+          "Buttons dip and light up while you hold them.",
+          "Buying an upgrade flashes its card green, pops the level and drops in the new price.",
+          "Tapping a card you cannot afford yet shakes the row and flashes the missing prices red.",
+          "Switches pop when they turn on, the autobuy All / None / Custom fill slides across, and ability buttons flash when used.",
+          "With reduced motion on, only the colour changes stay.",
+        ],
+      },
+      {
+        title: "Haptics",
+        items: [
+          "On Android phones, buys, switches and refused taps give a short vibration. A switch in the header turns it off. iPhone browsers do not allow vibration, so nothing happens there.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.26.0",
     badge: "New Ground",
     summary:

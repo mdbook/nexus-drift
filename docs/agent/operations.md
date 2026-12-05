@@ -19,7 +19,7 @@ npm run format:check
 
 ## Test Coverage
 
-548 tests total across:
+564 tests total across:
 
 - `src/game/__tests__/advanceGame.test.ts` (152) — simulation invariants, subsystem behavior, achievement edge cases, projectile behavior, corruption linger, worker-slot gating/costs, surround-pressure combat, save/load round-trip, turret/scout/sentinel/city HP, multi-class enemy targeting, missile silo subsystem, worker class abilities, worker corruption + warden parasite latch, warden kill credit, sentinel cleanse, worker reboot, `stepWardenSpawn` gates, `xpForLevel` curve pin, `archiveLog` routing/cap/migration.
 - `src/game/__tests__/aiBehavior.test.ts` (30) — worker path safety, commitment, flee-direction retargeting, crowded-node avoidance, archetype targeting, brute target stability, squad bucketing, sentinel intercept priority, scout finish-bias, sticky retarget threshold, ambusher dash, ghost reposition, group dispersal, threat-field path weighting, spook memory.
@@ -49,6 +49,9 @@ npm run format:check
 - `src/components/NodeSprite.test.tsx` (8) - resource nodes: pieces only go down as a node is mined, every kind and size draws flat shapes with no broken number, a node keeps its own shape, `still` holds glints and the energy core, charge only runs down live cracks, and the energy beat curves start and end at rest with no jump
 - `src/components/FieldEffects.test.tsx` (7) - shots and small things: the zapper bolt is repeatable per id, moves a little every frame, creeps out, lands and drains; the turret slug starts at the gun and ends at the target; flat fills only
 - `src/components/FieldDistrict.test.tsx` (2) - city: the district markup has no filter or gradient, and fewer windows are lit by day
+- `src/components/Cost.test.tsx` (8) - prices: one icon per part in that resource's colour and no letters, only the short parts are dimmed, only short parts flash red and only after a refused tap, screen reader words, zero parts skipped, `lackingKeys`, and `savedShare` measures the slowest part (full when affordable, empty with no income)
+- `src/components/UpgradeTile.test.tsx` (2) - upgrade card: a live buy is a real button and a wait is a tappable status, and no landing or refusal animation plays on first draw
+- `src/lib/haptics.test.ts` (6) - haptics: each cue's pattern reaches `navigator.vibrate`, a refusal is two ticks, nothing when switched off, under reduced motion or with no vibrate (iPhone Safari), and it never throws
 - `src/lib/interpolateField.test.ts` (6) — per-frame field smoothing: the blended copy carries `timers.frame` while the tick itself stays clean; a moving unit is blended between two ticks while everything else is the newer tick by identity, alpha 1 or the same state returns the newer tick, teleports and newly spawned units snap, and neither tick is mutated; a homing missile head is blended while fixed-line projectiles keep identity.
 - `src/game/__tests__/notifications.test.ts` (4) — unified notification queue idempotence, dismissal, visible-window tick gating, post-expiry promotion.
 - `src/game/__tests__/persistence.test.ts` (12) — empty-store cold start, save→load round-trip, the saved-at stamp round-trip, `clearSavedState` wipe + later-save suppression, malformed-JSON fallback, partial-save guard, v13 autobuy-flag migration (pre-13 → `master="all"`, fresh → `"none"`, explicit v13 choice preserved), and the 4.0 onboarding flag (`state.meta.v4OnboardingSeen` — fresh=false, pre-4.0 migrate=true, stored flag survives save/load).
