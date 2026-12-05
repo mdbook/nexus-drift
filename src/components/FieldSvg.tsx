@@ -2267,12 +2267,13 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
               ? agent.corruptingTicks / 210 // WARDEN.attachTicks
               : 0;
           // Override hull colours when corrupted, rebooting or damaged.
+          // Solid fills: a see-through hull would show the legs and treads drawn under it.
           const hullFill = isCorrupted
-            ? "rgba(120,40,180,0.55)"
+            ? "#4a2370"
             : isRebooting
-              ? "rgba(60,60,90,0.45)"
+              ? "#2a2c44"
               : damaged
-                ? "rgba(255,130,130,0.32)"
+                ? "#5c2f3d"
                 : "#1b446e";
           const hullStroke = isCorrupted
             ? "rgba(192,132,252,0.85)"
@@ -2558,12 +2559,16 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                     opacity="0.8"
                   />
                 ))}
+              {/* Panic: a thin red ring, no filled disc behind the sprite. */}
               {panicOpacity > 0 && (
                 <circle
                   cx={agent.x}
                   cy={agent.y + bob}
-                  r={20 + agent.panic * 0.04}
-                  fill={`rgba(255, 120, 120, ${panicOpacity})`}
+                  r={22 + agent.panic * 0.04}
+                  fill="none"
+                  stroke={`rgba(255, 120, 120, ${(panicOpacity * 3).toFixed(2)})`}
+                  strokeWidth="1.5"
+                  strokeDasharray="3 5"
                 />
               )}
               {shieldActive && (
