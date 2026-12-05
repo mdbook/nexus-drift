@@ -53,11 +53,9 @@ export function ResourcePill({
       <div
         aria-label={label}
         title={label}
-        className="flex items-center gap-1.5 rounded-2xl border border-white/10 bg-slate-950/85 py-1 pl-1 pr-2.5"
+        className="flex items-center gap-1.5 rounded-md border border-white/10 bg-slate-950/85 py-1 pl-2 pr-2.5"
       >
-        <div className="rounded-xl bg-white/[0.08] p-1">
-          <Icon className="h-3.5 w-3.5" style={{ color: tint }} />
-        </div>
+        <Icon className="h-3.5 w-3.5" style={{ color: tint }} />
         <span className="text-sm font-semibold leading-5 text-white">{fmt(value)}</span>
         <span className="text-[11px] font-medium phone:hidden" style={{ color: tint }}>
           {rateText}
@@ -87,6 +85,16 @@ export function ResourcePill({
         </div>
       </div>
     </div>
+  );
+}
+
+/** The on/off mark of an Auto switch: a filled square when on, an empty one when off. */
+export function AutoMark({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("h-1.5 w-1.5 shrink-0", on ? "bg-emerald-300" : "border border-white/35")}
+    />
   );
 }
 
@@ -196,12 +204,11 @@ export const UpgradeTile = memo(function UpgradeTile({
             aria-label={`Toggle autobuy for ${def.label}`}
             title={autoOn ? "Autobuy on (when master is Custom)" : "Autobuy off"}
             className={cn(
-              "inline-flex min-h-[36px] items-center justify-center rounded-full border px-3 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[28px] coarse:min-h-[44px] coarse:min-w-[44px]",
-              autoOn
-                ? "pop-in border-emerald-300/30 bg-emerald-300/15 text-emerald-100"
-                : "border-white/10 bg-white/5 text-white/40 hover:text-white/70"
+              "inline-flex min-h-[36px] items-center gap-1.5 px-1 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[28px] coarse:min-h-[44px] coarse:min-w-[44px]",
+              autoOn ? "pop-in text-emerald-200" : "text-white/40 hover:text-white/70"
             )}
           >
+            <AutoMark on={autoOn} />
             Auto
           </button>
           <div
@@ -235,7 +242,7 @@ export const UpgradeTile = memo(function UpgradeTile({
             aria-label={`Buy ${def.label} for ${costWords(cost)}`}
             className={cn(
               BUY_SLOT,
-              "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-emerald-200/60 bg-emerald-400 px-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-950 transition-colors hover:bg-emerald-300 active:bg-emerald-200",
+              "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded border border-emerald-200/60 bg-emerald-400 px-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-950 transition-colors hover:bg-emerald-300 active:bg-emerald-200",
               landed && "buy-land"
             )}
           >
@@ -260,10 +267,10 @@ export const UpgradeTile = memo(function UpgradeTile({
             {wait && (
               <span
                 aria-hidden
-                className="absolute inset-x-0 bottom-0.5 h-[3px] overflow-hidden rounded-full bg-white/10"
+                className="absolute inset-x-0 bottom-0.5 h-[3px] overflow-hidden bg-white/10"
               >
                 <span
-                  className="block h-full rounded-full bg-sky-300/70 transition-[width] duration-500"
+                  className="block h-full bg-sky-300/70 transition-[width] duration-500"
                   style={{ width: `${Math.round(progress)}%` }}
                 />
               </span>

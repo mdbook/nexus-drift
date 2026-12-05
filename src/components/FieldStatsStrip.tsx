@@ -65,7 +65,7 @@ function Indicator({ label, value, tone, icon: Icon, detail, pulse = false }: In
         ref={triggerRef}
         type="button"
         aria-label={`${label}: ${value}`}
-        className="group flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 md:px-3"
+        className="group flex shrink-0 items-center gap-1.5 rounded px-2 py-1 text-xs transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 md:px-3"
         {...triggerProps}
       >
         <Icon className={cn("h-3 w-3 md:h-3.5 md:w-3.5", style.text)} />

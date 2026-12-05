@@ -182,10 +182,8 @@ function SpeedButton({ value, active, onClick }: { value: number; active: boolea
         onClick={onClick}
         aria-pressed={active}
         aria-label={`${value}× game speed`}
-        className={`rounded-lg border px-2.5 py-1 text-xs transition-colors ${
-          active
-            ? "pop-in border-cyan-200/30 bg-white/12 text-white"
-            : "border-transparent text-white/45 hover:text-white"
+        className={`border-b px-2 py-1 text-xs transition-colors ${
+          active ? "pop-in border-cyan-200/70 text-white" : "border-transparent text-white/45 hover:text-white"
         }`}
         {...triggerProps}
       >
@@ -257,7 +255,7 @@ function HeaderControls({
   const SoundIcon = soundOn ? Volume2 : VolumeX;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-3 phone:order-3 phone:mt-0 phone:gap-2">
-      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/25 px-2 py-1 phone:px-1 phone:py-0.5">
+      <div className="flex items-center gap-1">
         {speedOptions.map((value) => (
           <SpeedButton key={value} value={value} active={speed === value} onClick={() => setSpeed(value)} />
         ))}
@@ -404,11 +402,11 @@ const TOUR_TAB: Record<string, MobileTab | undefined> = {
   autobuy: "upgrades",
 };
 
-const RARITY_BADGE: Record<AchievementRarity, string> = {
-  common: "border-white/15 bg-white/8 text-white/60",
-  uncommon: "border-cyan-400/25 bg-cyan-900/30 text-cyan-200/90",
-  rare: "border-violet-400/30 bg-violet-900/30 text-violet-200/90",
-  legendary: "border-amber-400/35 bg-amber-900/30 text-amber-200/90",
+const RARITY_TEXT: Record<AchievementRarity, string> = {
+  common: "text-white/55",
+  uncommon: "text-cyan-200/90",
+  rare: "text-violet-200/90",
+  legendary: "text-amber-200/90",
 };
 
 /** The row of unlocked achievement badges, newest first. Each badge jumps to its entry in the achievements list. */
@@ -424,7 +422,7 @@ function AchievementRibbon({
   if (ids.length === 0) return null;
   return (
     <div className={cn("flex shrink-0 items-center gap-2 border-b border-white/5 px-4 py-1.5", className)}>
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+      <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto [scrollbar-width:none]">
         {ids.map((id) => {
           const def = ACHIEVEMENT_DEFS.find((entry) => entry.id === id);
           const rarity: AchievementRarity = def?.rarity ?? "common";
@@ -432,7 +430,7 @@ function AchievementRibbon({
             <button
               key={id}
               type="button"
-              className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] transition hover:bg-white/12 hover:text-white ${RARITY_BADGE[rarity]}`}
+              className={`shrink-0 whitespace-nowrap py-0.5 text-[11px] underline-offset-2 transition hover:text-white hover:underline ${RARITY_TEXT[rarity]}`}
               onClick={() => onOpen(id)}
               title={`Jump to ${def?.label ?? id} in achievements`}
               aria-label={`Open achievements and focus ${def?.label ?? id}`}
@@ -460,7 +458,7 @@ function AchievementCount({
     <button
       type="button"
       className={cn(
-        "shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/35 transition hover:bg-white/10 hover:text-white/70",
+        "shrink-0 py-0.5 text-[10px] tabular-nums text-white/35 transition hover:text-white/70",
         className
       )}
       onClick={() => onOpen()}
@@ -1071,7 +1069,7 @@ export default function App() {
                 }
                 openChangelog();
               }}
-              className="rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1 text-[10px] font-medium tracking-[0.28em] text-cyan-100/85 transition hover:border-cyan-200/45 hover:bg-cyan-200/15 hover:text-cyan-50 phone:order-2 phone:ml-auto phone:px-2 phone:tracking-[0.18em]"
+              className="py-1 text-[10px] font-medium tracking-[0.28em] text-cyan-200/85 underline-offset-4 transition hover:text-cyan-50 hover:underline phone:order-2 phone:ml-auto phone:tracking-[0.18em]"
               aria-expanded={changelogOpen}
               aria-haspopup="dialog"
               aria-label={`Open changelog for version ${CURRENT_VERSION}`}
@@ -1080,7 +1078,7 @@ export default function App() {
             </button>
             {isBetaBuild() && (
               <span
-                className="rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-1 text-[9px] font-bold tracking-[0.3em] text-amber-100 phone:order-2 phone:tracking-[0.18em]"
+                className="py-1 text-[9px] font-bold tracking-[0.3em] text-amber-200 phone:order-2 phone:tracking-[0.18em]"
                 aria-label="Development build"
               >
                 BETA
@@ -1090,7 +1088,7 @@ export default function App() {
               href={SOURCE_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-medium tracking-[0.24em] text-white/55 transition hover:border-white/20 hover:bg-white/10 hover:text-white/85 phone:order-4 phone:ml-auto phone:px-2 phone:tracking-[0.16em]"
+              className="inline-flex items-center gap-1 py-1 text-[10px] font-medium tracking-[0.24em] text-white/55 underline-offset-4 transition hover:text-white/85 hover:underline phone:order-4 phone:ml-auto phone:tracking-[0.16em]"
               aria-label="Open Nexus Drift source on GitLab"
             >
               <span className="land:[@media(max-width:739px)]:hidden">Source</span>
@@ -1104,7 +1102,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setWikiOpen(true)}
-                className="mb-1 inline-flex items-center gap-1 rounded-md border border-cyan-300/25 bg-cyan-300/5 px-1.5 py-0.5 text-[9px] font-medium tracking-[0.28em] text-cyan-200/75 uppercase transition hover:border-cyan-200/50 hover:bg-cyan-300/10 hover:text-cyan-100 phone:mb-0"
+                className="mb-1 inline-flex items-center gap-1 py-0.5 text-[9px] font-medium tracking-[0.28em] text-cyan-200/75 uppercase underline-offset-4 transition hover:text-cyan-100 hover:underline phone:mb-0"
                 aria-label="Open field archive"
                 aria-haspopup="dialog"
                 aria-expanded={wikiOpen}
@@ -1155,21 +1153,21 @@ export default function App() {
                 <button
                   type="button"
                   onClick={refreshForUpdate}
-                  className="rounded-xl border border-emerald-100/25 bg-emerald-100/15 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-emerald-50 transition hover:bg-emerald-100/20"
+                  className="rounded-md border border-emerald-100/25 bg-emerald-100/15 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-emerald-50 transition hover:bg-emerald-100/20"
                 >
                   Refresh
                 </button>
                 <button
                   type="button"
                   onClick={dismissForSession}
-                  className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-white/65 transition hover:bg-white/10 hover:text-white/85"
+                  className="rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-white/65 transition hover:bg-white/10 hover:text-white/85"
                 >
                   Close
                 </button>
                 <button
                   type="button"
                   onClick={ignoreVersion}
-                  className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-white/65 transition hover:bg-white/10 hover:text-white/85"
+                  className="rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-white/65 transition hover:bg-white/10 hover:text-white/85"
                 >
                   Don&apos;t Show Again
                 </button>
@@ -1323,7 +1321,7 @@ export default function App() {
                 aria-pressed={fieldFull.full}
                 aria-label={fieldFull.full ? "Leave full screen" : "Full screen field"}
                 title={fieldFull.full ? "Leave full screen (Esc)" : "Full screen"}
-                className="absolute right-[max(0.5rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-20 flex h-9 w-9 items-center justify-center rounded-2xl border border-white/10 bg-black/30 text-white/55 transition hover:bg-black/50 hover:text-white"
+                className="absolute right-[max(0.5rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-20 flex h-9 w-9 items-center justify-center rounded-md border border-white/10 bg-black/30 text-white/55 transition hover:bg-black/50 hover:text-white"
               >
                 {fieldFull.full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               </button>
@@ -1331,7 +1329,7 @@ export default function App() {
             {pickedWorker && (
               <div
                 className={cn(
-                  "absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100",
+                  "absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-md border border-cyan-300/30 bg-slate-950/95 py-1.5 pl-4 pr-1.5 text-xs text-cyan-100",
                   // Full screen: resources run along the top and toasts sit under them on the right, so the chip drops a row
                   // and on a phone moves out of the toasts' way.
                   fieldFull.full
@@ -1345,7 +1343,7 @@ export default function App() {
                 </span>
                 <button
                   type="button"
-                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.16em] text-white/65 transition hover:bg-white/10 hover:text-white"
+                  className="rounded border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.16em] text-white/65 transition hover:bg-white/10 hover:text-white"
                   onClick={() => pickWorker(null)}
                 >
                   Cancel
@@ -1354,9 +1352,7 @@ export default function App() {
             )}
 
             {!landscapePhone && !fieldFull.full && (
-              <div className="absolute bottom-0 left-0 right-0 z-20 rounded-b-[28px] border-t border-white/5">
-                {fieldHud}
-              </div>
+              <div className="absolute bottom-0 left-0 right-0 z-20 border-t border-white/5">{fieldHud}</div>
             )}
           </Card>
 
@@ -1446,7 +1442,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setChangelogOpen(false)}
-                className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] uppercase tracking-[0.24em] text-white/55 transition hover:bg-white/10 hover:text-white"
+                className="rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] uppercase tracking-[0.24em] text-white/55 transition hover:bg-white/10 hover:text-white"
               >
                 Close
               </button>
@@ -1454,13 +1450,10 @@ export default function App() {
 
             <div className="max-h-[calc(min(720px,92vh)-112px)] space-y-4 overflow-y-auto px-5 py-4 md:px-6 md:py-5">
               {CHANGELOG.map((entry) => (
-                <section
-                  key={entry.version}
-                  className="rounded-[28px] border border-white/10 bg-black/20 p-4 md:p-5"
-                >
+                <section key={entry.version} className="border-t border-white/10 pt-4 md:pt-5">
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="text-xl font-semibold text-white md:text-2xl">v{entry.version}</div>
-                    <div className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.24em] text-cyan-100/75">
+                    <div className="text-[10px] uppercase tracking-[0.24em] text-cyan-200/75">
                       {entry.badge}
                     </div>
                   </div>
@@ -1468,7 +1461,7 @@ export default function App() {
 
                   <div className="mt-5 grid gap-3 md:grid-cols-2">
                     {entry.sections.map((section) => (
-                      <div key={section.title} className="rounded-3xl border border-white/10 bg-white/5 p-4">
+                      <div key={section.title} className="border-l border-white/10 pl-4">
                         <div className="text-[11px] uppercase tracking-[0.24em] text-white/40">
                           {section.title}
                         </div>

@@ -195,7 +195,7 @@ function NotificationFrame({
     <div
       // Little height (sideways phone, or upright with the browser bars showing): two lines instead of
       // three, so a full stack of toasts does not cover the screen.
-      className={`relative flex h-[5.5rem] w-full items-start gap-3 rounded-2xl border ${tone.border} ${tone.bg} px-3 py-2.5 land:h-[3.25rem] land:py-2 short:h-[3.25rem] short:py-2`}
+      className={`relative flex h-[5.5rem] w-full items-start gap-3 rounded-md border ${tone.border} ${tone.bg} px-3 py-2.5 land:h-[3.25rem] land:py-2 short:h-[3.25rem] short:py-2`}
       role="status"
       aria-live="polite"
       aria-label={ariaLabel}
@@ -210,7 +210,7 @@ function DismissButton({ onClick, accent }: { onClick: () => void; accent: strin
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 rounded-full bg-white/5 p-1 text-white/40 transition-colors hover:bg-white/10 hover:${accent}`}
+      className={`shrink-0 rounded bg-white/5 p-1 text-white/40 transition-colors hover:bg-white/10 hover:${accent}`}
       aria-label="Dismiss notification"
     >
       <X className="h-3 w-3" />
@@ -295,7 +295,7 @@ function EnemyDiscoveredBody({
               onAction({ kind: "open-wiki", entryId: notification.enemyKind });
               onDismiss();
             }}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border ${tone.border} bg-white/5 px-2 py-0.5 text-[10px] font-medium ${tone.accent} transition-colors hover:bg-white/10`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded border ${tone.border} bg-white/5 px-2 py-0.5 text-[10px] font-medium ${tone.accent} transition-colors hover:bg-white/10`}
           >
             <BookOpen className="h-3 w-3" />
             View archive
