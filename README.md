@@ -73,6 +73,7 @@ The full list is in [docs/features.md](docs/features.md).
 - [docs/development.md](docs/development.md): scripts, tests, the sim harness, Docker, CI
 - [docs/architecture.md](docs/architecture.md): a map of the source tree
 - [docs/known-work.md](docs/known-work.md): deferred follow-ups
+- [train/README.md](train/README.md): a research toy that trains a neural net to steer a worker
 - [docs/agent/INDEX.md](docs/agent/INDEX.md): detailed per-system notes (workers, economy, enemies, persistence, layout)
 
 ## Contributing

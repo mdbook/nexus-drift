@@ -22,6 +22,7 @@ Always start at [`AGENTS.md`](../../AGENTS.md) (procedural rules: docs / commits
 | CI / Docker / GitHub Pages / version banner / commands              | [operations.md](operations.md)                                                           |
 | Core simulation / `advanceGame` / RNG / cloning                     | [architecture.md](architecture.md)                                                       |
 | Headless sim runs / analysis harness / CLI / export                 | [sim-harness.md](sim-harness.md) + [architecture.md](architecture.md)                    |
+| Neural-worker env / trainer / steering hook                         | [sim-harness.md](sim-harness.md) + [workers.md](workers.md) + `train/README.md`          |
 | Project structure / where does X live                               | [architecture.md](architecture.md)                                                       |
 | Cross-cutting save migration concerns                               | [persistence.md](persistence.md)                                                         |
 | Field Archive / codex / lore entries / hidden-entry unlocks         | [archive-lore.md](archive-lore.md) + [events-achievements.md](events-achievements.md)    |
@@ -40,7 +41,7 @@ Always start at [`AGENTS.md`](../../AGENTS.md) (procedural rules: docs / commits
 - [archive-lore.md](archive-lore.md) — Field Archive codex, world-lore layer, hidden-entry unlock logic (derived, no save field)
 - [persistence.md](persistence.md) — save schema versions, migration checklist, entity spawn/death fields
 - [operations.md](operations.md) — local commands, CI, Docker, Pages mirror, beta build, test counts
-- [sim-harness.md](sim-harness.md) — headless sim runner, CLI, deterministic export (read-only analysis tooling)
+- [sim-harness.md](sim-harness.md) — headless sim runner, CLI, deterministic export (read-only analysis tooling), neural-worker RL env
 - [roadmap.md](roadmap.md) — outstanding work
 
 ## Invariant Hot List

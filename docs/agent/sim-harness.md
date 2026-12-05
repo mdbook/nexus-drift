@@ -125,6 +125,19 @@ One `AutobuyTraceRecord` is emitted per autobuy tick (i.e. when the `AUTO_TICK` 
 
 **Behavior-neutrality is proven, not assumed.** `src/sim/__tests__/trace.test.ts` runs a fixed seed with and without a collector and asserts the final `GameState`s (including the `Rng`) are deep-equal, alongside content tests for the autobuy and worker records.
 
+## Neural worker env
+
+A research harness for training a neural net to steer one worker (long-term goal: replace the hand-written worker AI). It lives in `src/sim/neural/`; the Python trainer and its quick start are in [`train/README.md`](../../train/README.md). Nothing here runs in the browser build.
+
+- **Steering hook.** `advanceGame(state, trace?, controller?)` takes an optional `WorkerController` (`src/game/control.ts`), called once per tick for each active, healthy worker. A returned `SteerCommand` (`dx`, `dy` heading, `throttle` 0..1) moves that worker through `steerWorker` in `subsystems/movement.ts`; `null` leaves it on the scripted AI. See [workers.md](workers.md#external-steering-neural-worker-harness). The game loop never passes a controller.
+- **`observe.ts`.** `observeWorker(state, agent, memory)` builds a fixed-length egocentric vector (`OBS_DIM`): 17 self features (HP, cargo, home offset, panic, defense-kit state, kind), the 8 nearest live enemies (offset, velocity, HP, whether it targets this worker, cloak, kind group) and the 6 nearest nodes (offset, HP, corruption, crew already there, kind). Positions are divided by `OBS_RANGE` (400) and clipped to ±1. Pure arithmetic, no rng.
+- **`env.ts`.** `NeuralWorkerEnv` steers the lowest-id active worker of a kind (miner by default). `reset({ start?, seed?, kind?, actionRepeat = 4, episodeTicks = 6000, enemies = true })` starts from a snapshot or a fresh autobuy-on colony; `step([dx, dy, throttle])` holds the command for `actionRepeat` ticks. Reward (`REWARD`): +1 per full pack banked, +0.1 per pack picked up, minus damage as a share of max HP, -2 per death, -3 if corrupted, and a small turn penalty. The episode limit is a truncation, not a terminal. `enemies: false` wipes every enemy each tick (the calm curriculum stage). `stepScripted()` lets the scripted AI drive and labels what it did as an action, for behavior cloning.
+- **`server.ts`.** JSON-lines bridge over stdin/stdout (`config`, `opts`, `reset`, `step`, `scripted`) hosting a batch of envs that auto-reset; `train/envs.py` runs several of these processes.
+- **`snapshots.ts`.** Saves full `GameState`s from scripted headless runs at chosen ticks into a JSONL start pool, so episodes begin mid-game.
+- **`policy.ts` / `eval.ts`.** `mlpAct` runs an exported `policy.json` (MLP actor plus observation normalizer) in TypeScript; `policyController` wraps it as a `WorkerController`. `eval.ts` plays each start state once with the policy and once with the scripted AI over the same ticks and prints packs banked, deaths and damage.
+
+`src/sim/__tests__/neuralEnv.test.ts` covers a null-returning controller staying byte-identical to no controller, fixed-size deterministic observations, steering along the commanded heading, mining and banking for reward, scripted action labels, and the TypeScript MLP forward pass.
+
 ## Execution route
 
 `src/sim/*` and `src/game/*` import each other via the `@/` → `src/` tsconfig path alias. `tsx` (devDependency) resolves that alias automatically from `tsconfig.json`, so `npm run sim` needs no extra wiring. `@types/node` is a devDependency so the CLI (`process`, `node:fs`, `node:util`) typechecks under `tsc --noEmit`. Node's native TS stripping is **not** enough — it does not resolve tsconfig `paths`.

@@ -115,6 +115,10 @@ Mining does not pay the bank. What a worker mines rides in its pack (`Agent.carg
 
 Pack value must keep following the income rate. Do not tie it back to node yield or mining damage: the first cut did, and hauled gold reached 36 times the passive rate by hour 2 ([balance-log.md](balance-log.md), 4.11.0).
 
+## External Steering (neural-worker harness)
+
+`advanceGame` takes an optional third argument, a `WorkerController` (`src/game/control.ts`). In `stepWorkers` it is asked once per tick for each active, healthy worker; a non-null `SteerCommand` hands that worker to `steerWorker` (`subsystems/movement.ts`) instead of the scripted AI. `steerWorker` keeps the physics (speed mods, enemy-body blocking, world bounds) and the passive kit (tar, sprint, banking at the pad, heal) and skips the decision layer (targeting, evade, nudges, lead). Mining is by proximity: the nearest node in contact range becomes the worker's target. The game loop never passes a controller, so play is unchanged. Used only by the research env in [sim-harness.md](sim-harness.md#neural-worker-env).
+
 ## Per-Agent Variance
 
 Each `Agent` carries three float fields seeded at spawn by a deterministic hash of `agent.id`:
