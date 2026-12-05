@@ -1,5 +1,5 @@
 import { ease } from "@/lib/enemyMotion";
-import { gemFacet, recoilAt, slamAt } from "@/lib/defenderMotion";
+import { gemFacet, recoilAt, slamAt, type GemPaint, type MissilePaint } from "@/lib/defenderMotion";
 
 const DARK = "#0b0f17";
 /** Fixed parts that sit on the ground: pads, feet. */
@@ -155,15 +155,6 @@ export function ScoutBody({ hull, outline, accent, alert, t, still }: ScoutBodyP
   );
 }
 
-/** The four colours a sentinel is cut from. */
-export type GemPaint = { lite: string; mid: string; shade: string; edge: string };
-export const SENTINEL_PAINT: GemPaint = {
-  lite: "#fde68a",
-  mid: "#fbbf24",
-  shade: "#b45309",
-  edge: "#f59e0b",
-};
-
 const GEM = { hh: 13, hw: 9.5 };
 /** Each facet: its two outer corners, and which way it faces. */
 const GEM_FACETS = [
@@ -317,23 +308,6 @@ export function SiloBody({ hull, outline, accent, aim, cooldown, interval, still
     </>
   );
 }
-
-export type MissilePaint = { body: string; nose: string; fin: string; edge: string; flame: string };
-export const MISSILE_PAINT: MissilePaint = {
-  body: "#e8eef5",
-  nose: "#ff9a3c",
-  fin: "#1b446e",
-  edge: "#9fe3ff",
-  flame: "#ffb347",
-};
-/** The one the player caught: all gold. */
-export const MISSILE_GOLD: MissilePaint = {
-  body: "#ffd700",
-  nose: "#ffec6e",
-  fin: "#d9a400",
-  edge: "#fff3b0",
-  flame: "#ffe650",
-};
 
 /** Drawn at this fraction of the shape's own size, so it does not crowd the enemies it chases. */
 const MISSILE_SCALE = 0.82;

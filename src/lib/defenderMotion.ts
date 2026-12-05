@@ -43,3 +43,38 @@ export function gemFacet(
   const mix = Math.min(1, Math.abs(facing));
   return `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * mix)).join(",")})`;
 }
+
+/** Paints for the defender sprites. They live here so the sprite file only exports components. */
+/** The four colours a sentinel is cut from. */
+export type GemPaint = { lite: string; mid: string; shade: string; edge: string };
+export const SENTINEL_PAINT: GemPaint = {
+  lite: "#fde68a",
+  mid: "#fbbf24",
+  shade: "#b45309",
+  edge: "#f59e0b",
+};
+
+/** The same gem when it is falling back to heal: a hot burnt orange. */
+export const SENTINEL_RETREAT: GemPaint = {
+  lite: "#fdba74",
+  mid: "#c2410c",
+  shade: "#7c2d12",
+  edge: "#7c2d12",
+};
+
+export type MissilePaint = { body: string; nose: string; fin: string; edge: string; flame: string };
+export const MISSILE_PAINT: MissilePaint = {
+  body: "#e8eef5",
+  nose: "#ff9a3c",
+  fin: "#1b446e",
+  edge: "#9fe3ff",
+  flame: "#ffb347",
+};
+/** The one the player caught: all gold. */
+export const MISSILE_GOLD: MissilePaint = {
+  body: "#ffd700",
+  nose: "#ffec6e",
+  fin: "#d9a400",
+  edge: "#fff3b0",
+  flame: "#ffe650",
+};
