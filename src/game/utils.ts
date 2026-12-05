@@ -120,20 +120,29 @@ export function getUpgradeCostTotal(cost: Partial<Record<ResourceKey, number>>) 
   return Object.values(cost).reduce((sum, value) => sum + (value ?? 0), 0);
 }
 
-export function formatUpgradeCost(cost: Partial<Record<ResourceKey, number>>) {
-  const labels: Record<ResourceKey, string> = {
-    gold: "G",
-    ore: "O",
-    gems: "GM",
-    energy: "E",
-    cores: "C",
-    flux: "F",
-  };
+const COST_ORDER: ResourceKey[] = ["gold", "ore", "gems", "energy", "flux", "cores"];
 
-  return (Object.entries(cost) as Array<[ResourceKey, number | undefined]>)
-    .filter(([, value]) => (value ?? 0) > 0)
-    .map(([key, value]) => `${fmt(value ?? 0)} ${labels[key]}`)
-    .join(" + ");
+/** The parts of a price that are really charged, in a steady order (gold first). */
+export function costParts(cost: Partial<Record<ResourceKey, number>>): Array<[ResourceKey, number]> {
+  return COST_ORDER.flatMap((key) =>
+    (cost[key] ?? 0) > 0 ? [[key, cost[key] ?? 0] as [ResourceKey, number]] : []
+  );
+}
+
+/** A price in words for screen readers and labels: "744 gold and 812 ore". */
+export function costWords(cost: Partial<Record<ResourceKey, number>>): string {
+  const parts = costParts(cost).map(([key, value]) => `${fmt(value)} ${key}`);
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`
+    : parts.join("");
+}
+
+/** The resources a price asks for that the player does not have yet, as a comma list ("gold,ore"). A string so memoized tiles can compare it. */
+export function lackingKeys(cost: Partial<Record<ResourceKey, number>>, resources: ResourceMap): string {
+  return costParts(cost)
+    .filter(([key, value]) => resources[key] < value)
+    .map(([key]) => key)
+    .join(",");
 }
 
 export function makeStars(count: number) {

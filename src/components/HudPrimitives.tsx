@@ -1,8 +1,11 @@
-import { memo, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { memo, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { Clock } from "lucide-react";
+import { Cost } from "@/components/Cost";
 import { Card } from "@/components/ui/card";
 import type { PurchaseFailReason } from "@/game/purchases";
 import type { StatusTone, UpgradeDef, UpgradeKey } from "@/game/types";
-import { fmt } from "@/game/utils";
+import { costWords, fmt, nextUpgradeCost } from "@/game/utils";
+import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/cn";
 
 export function StatusBadge({ tone, children }: { tone: StatusTone; children: ReactNode }) {
@@ -93,11 +96,11 @@ export function StatTile({ label, value, tint }: { label: string; value: string 
 }
 
 /**
- * Buy-button copy + tone for each unpurchasable reason. Tones stay inside the
- * existing HUD vocabulary (§Indicator Conventions): emerald `ready` for a live
- * buy, amber `warn` for a tier gate, cyan `calm` for a hard cap, and the muted
- * white wash for the ordinary "save up" state, which shows the wait until the
- * upgrade is affordable when passive income will get there.
+ * What the buy slot says for each unpurchasable reason. Tones stay inside the existing HUD
+ * vocabulary (§Indicator Conventions): emerald `ready` for a live buy, amber `warn` for a tier
+ * gate, cyan `calm` for a hard cap, and the muted white wash for the ordinary "save up" state,
+ * which shows the wait until the upgrade is affordable when passive income will get there.
+ * Only a live buy is a button; every other state is plain status text.
  */
 function buyState(reason: PurchaseFailReason | undefined, minTier?: number, wait = "") {
   switch (reason) {
@@ -113,16 +116,20 @@ function buyState(reason: PurchaseFailReason | undefined, minTier?: number, wait
       return { label: "Maxed", title: "Fully upgraded", tone: "text-cyan-100/70" };
     case "insufficient":
       return wait
-        ? { label: wait, title: `Affordable in about ${wait}`, tone: "text-white/55" }
-        : { label: "Save up", title: "Not enough resources yet", tone: "text-white/35" };
+        ? { label: wait, title: `Affordable in about ${wait}`, tone: "text-white/60" }
+        : { label: "Save up", title: "Not enough resources yet", tone: "text-white/40" };
   }
 }
+
+/** Row height shared by the buy button and the status that replaces it, so a tile does not jump when it flips. */
+const BUY_SLOT = "min-h-[40px] lg:min-h-[32px] coarse:min-h-[44px]";
 
 /** Memoized: every prop is a primitive or a stable reference, so a tile redraws only when its own readout changes. */
 export const UpgradeTile = memo(function UpgradeTile({
   def,
   level,
-  costText,
+  lacking,
+  progress,
   reason,
   wait,
   autoOn,
@@ -132,8 +139,10 @@ export const UpgradeTile = memo(function UpgradeTile({
 }: {
   def: UpgradeDef;
   level: number;
-  /** Next level's price, already formatted ("22 G"). */
-  costText: string;
+  /** Comma list of the resources the next level's price still needs ("gold,ore"); empty when affordable. */
+  lacking: string;
+  /** How much of the slowest part of the price is saved, 0 to 100. Drawn only while a wait is shown. */
+  progress: number;
   /** Why this tile can't be bought right now; `undefined` means purchasable. */
   reason: PurchaseFailReason | undefined;
   /** Short "time until affordable" label ("45 sec", "3 min"); empty when unknown. */
@@ -146,6 +155,9 @@ export const UpgradeTile = memo(function UpgradeTile({
 }) {
   const purchasable = reason === undefined;
   const buy = buyState(reason, def.minTier, wait);
+  const cost = useMemo(() => nextUpgradeCost(def, level), [def, level]);
+  // The level flashes when it changes under the player, not when the tile first appears.
+  const [firstLevel] = useState(level);
 
   return (
     <div
@@ -169,7 +181,7 @@ export const UpgradeTile = memo(function UpgradeTile({
             aria-label={`Toggle autobuy for ${def.label}`}
             title={autoOn ? "Autobuy on (when master is Custom)" : "Autobuy off"}
             className={cn(
-              "inline-flex min-h-[36px] items-center justify-center rounded-full border px-3 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[28px]",
+              "inline-flex min-h-[36px] items-center justify-center rounded-full border px-3 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[28px] coarse:min-h-[44px] coarse:min-w-[44px]",
               autoOn
                 ? "border-emerald-300/30 bg-emerald-300/15 text-emerald-100"
                 : "border-white/10 bg-white/5 text-white/40 hover:text-white/70"
@@ -177,27 +189,60 @@ export const UpgradeTile = memo(function UpgradeTile({
           >
             Auto
           </button>
-          <div className="text-[10px] uppercase tracking-[0.22em] text-white/40">v{level}</div>
+          <div
+            key={level}
+            className={cn(
+              "min-w-[3ch] text-right text-[11px] tabular-nums text-white/50",
+              level !== firstLevel && "level-flash"
+            )}
+          >
+            Lv {level}
+          </div>
         </div>
       </div>
       <div className="mt-1.5 text-[11px] leading-snug text-white/45">{def.effectText}</div>
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.18em]">
-        <button
-          type="button"
-          onClick={() => onBuy(def.key)}
-          disabled={!purchasable}
-          title={buy.title}
-          aria-label={purchasable ? `Buy ${def.label} for ${costText}` : `${def.label}: ${buy.title}`}
-          className={cn(
-            "inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[32px]",
-            purchasable
-              ? "border-emerald-300/30 bg-emerald-300/15 text-emerald-100 hover:bg-emerald-300/25"
-              : cn("cursor-not-allowed border-white/10 bg-white/5", buy.tone)
-          )}
-        >
-          {buy.label}
-        </button>
-        {reason !== "maxed" && <span className="text-right text-white/55">{costText}</span>}
+        {purchasable ? (
+          <button
+            type="button"
+            onClick={() => onBuy(def.key)}
+            title={buy.title}
+            aria-label={`Buy ${def.label} for ${costWords(cost)}`}
+            className={cn(
+              BUY_SLOT,
+              "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-emerald-200/60 bg-emerald-400 px-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-950 transition-colors hover:bg-emerald-300 active:bg-emerald-200"
+            )}
+          >
+            {buy.label}
+          </button>
+        ) : (
+          // Not a button: no border, no fill. A tap that lands here is refused with a double tick.
+          <div
+            role="status"
+            title={buy.title}
+            onClick={() => haptic("refused")}
+            className={cn(BUY_SLOT, "relative flex shrink-0 items-center font-medium", buy.tone)}
+          >
+            <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+              {wait && <Clock aria-hidden className="h-3 w-3" />}
+              {buy.label}
+            </span>
+            {wait && (
+              <span
+                aria-hidden
+                className="absolute inset-x-0 bottom-0.5 h-[3px] overflow-hidden rounded-full bg-white/10"
+              >
+                <span
+                  className="block h-full rounded-full bg-sky-300/70 transition-[width] duration-500"
+                  style={{ width: `${Math.round(progress)}%` }}
+                />
+              </span>
+            )}
+          </div>
+        )}
+        {reason !== "maxed" && (
+          <Cost cost={cost} lacking={lacking} className="text-[12px] normal-case tracking-normal" />
+        )}
       </div>
     </div>
   );

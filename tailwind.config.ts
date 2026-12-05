@@ -12,6 +12,8 @@ export default {
         phone: { raw: PHONE_QUERY },
         land: { raw: LANDSCAPE_PHONE_QUERY },
         short: { raw: SHORT_PHONE_QUERY },
+        // A touch screen: every pressable thing grows to the 44 px minimum. Listed last so it wins at any width.
+        coarse: { raw: "(pointer: coarse)" },
       },
       boxShadow: {
         hud: "0 24px 80px rgba(0, 0, 0, 0.38)",

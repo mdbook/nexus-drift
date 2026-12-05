@@ -2,6 +2,7 @@ import { memo, type ComponentType } from "react";
 import { AlertTriangle, Bot, TrendingUp } from "lucide-react";
 import { ActivityLog } from "@/components/ActivityLog";
 import { onTabs, type MobileTab } from "@/lib/mobileTabs";
+import { Cost } from "@/components/Cost";
 import { StatTile, UpgradeTile } from "@/components/HudPrimitives";
 import { TradeControl } from "@/components/TradeControl";
 import { Card } from "@/components/ui/card";
@@ -11,9 +12,15 @@ import { idleModeButtonClass, idleModeDotClass, isIdleModeActive } from "@/compo
 import { TICK_MS } from "@/game/constants";
 import { nextGoal } from "@/game/nextGoal";
 import { tradeOffer } from "@/game/subsystems/trade";
-import { formatWait, purchaseFailReason, secondsUntilAffordable, visibleUpgradeDefs } from "@/game/purchases";
+import {
+  formatWait,
+  purchaseFailReason,
+  savedShare,
+  secondsUntilAffordable,
+  visibleUpgradeDefs,
+} from "@/game/purchases";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
-import { formatUpgradeCost, nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
+import { lackingKeys, nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
 import { PANEL_CLASS } from "@/theme";
 
 type AutoMaster = GameState["upgradeAutoMaster"];
@@ -108,7 +115,7 @@ export const Sidebar = memo(function Sidebar({
               Trade
               {game.tradeLastGold > 0 && (
                 <span className="ml-2 normal-case tracking-normal text-white/60">
-                  last +{fmt(game.tradeLastGold)} G
+                  last <Cost cost={{ gold: game.tradeLastGold }} className="ml-0.5 align-middle" />
                 </span>
               )}
             </span>
@@ -173,7 +180,7 @@ export const Sidebar = memo(function Sidebar({
                     onClick={() => onSetAutoMaster(option.value)}
                     aria-pressed={active}
                     className={cn(
-                      "inline-flex min-h-[36px] items-center justify-center rounded-full px-3 text-[10px] font-medium uppercase tracking-[0.18em] transition-colors phone:flex-1",
+                      "inline-flex min-h-[36px] items-center justify-center rounded-full px-3 text-[10px] font-medium uppercase tracking-[0.18em] transition-colors coarse:min-h-[44px] phone:flex-1",
                       active ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"
                     )}
                   >
@@ -215,7 +222,8 @@ export const Sidebar = memo(function Sidebar({
                 key={def.key}
                 def={def}
                 level={game.upgrades[def.key]}
-                costText={formatUpgradeCost(cost)}
+                lacking={lackingKeys(cost, game.resources)}
+                progress={Math.round(savedShare(cost, game.resources, rates) * 100)}
                 reason={purchaseFailReason(game, def.key, { derived })}
                 wait={formatWait(secondsUntilAffordable(cost, game.resources, rates))}
                 autoOn={game.upgradeAutoFlags[def.key] ?? false}

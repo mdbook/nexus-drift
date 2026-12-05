@@ -134,3 +134,29 @@ button {
     animation: none;
   }
 }
+
+/* Press feedback: a quick shrink while a button is held. `scale` is its own property, so it never
+   fights a button's transform and never moves its neighbours. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active {
+    scale: 0.96;
+    transition-property: scale, color, background-color, border-color;
+    transition-duration: 80ms;
+  }
+
+  /* The level number lights up for a moment when an upgrade lands. */
+  .level-flash {
+    animation: levelFlash 450ms ease-out;
+  }
+}
+
+@keyframes levelFlash {
+  from {
+    color: rgb(167 243 208);
+    scale: 1.25;
+  }
+
+  to {
+    scale: 1;
+  }
+}

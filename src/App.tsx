@@ -1,18 +1,14 @@
-import { memo, type ComponentType, type CSSProperties } from "react";
+import { memo, type ComponentType } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Bot,
-  Coins,
   Cpu,
   Crosshair,
-  Diamond,
   Droplets,
   ExternalLink,
-  Gem,
   Hammer,
   Handshake,
-  Hexagon,
   Orbit,
   Maximize2,
   Minimize2,
@@ -25,11 +21,17 @@ import {
   ShieldHalf,
   Cloud,
   Wind,
+  Vibrate,
+  VibrateOff,
   Volume2,
   VolumeX,
   Zap,
 } from "lucide-react";
 import { Background } from "@/components/Background";
+import { RESOURCE_VISUALS } from "@/components/resourceVisuals";
+import { useCoarsePointer } from "@/hooks/useCoarsePointer";
+import { useHaptics } from "@/hooks/useHaptics";
+import { haptic, hapticsSupported } from "@/lib/haptics";
 import { useTooltip } from "@/hooks/useTooltip";
 import { TooltipPanel } from "@/components/Tooltip";
 import { useVersionCheck } from "@/hooks/useVersionCheck";
@@ -95,7 +97,7 @@ import {
   setUpgradeAutoMaster,
   visibleUpgradeDefs,
 } from "@/game/purchases";
-import type { GameState, UpgradeKey, VisibleResourceKey } from "@/game/types";
+import type { GameState, UpgradeKey } from "@/game/types";
 import { clamp, dayFactor, fmt, appendLog } from "@/game/utils";
 import { cn } from "@/lib/cn";
 import { isBetaBuild } from "@/lib/isBetaBuild";
@@ -130,16 +132,6 @@ function useAdminPanel() {
 
   return { open, setOpen };
 }
-
-const resourceIcons: Record<
-  VisibleResourceKey,
-  ComponentType<{ className?: string; style?: CSSProperties }>
-> = {
-  gold: Coins,
-  ore: Pickaxe,
-  gems: Gem,
-  energy: Zap,
-};
 
 const upgradeIcons: Record<UpgradeKey, ComponentType<{ className?: string }>> = {
   miner: Pickaxe,
@@ -247,6 +239,8 @@ function HeaderControls({
   onTour,
   soundOn,
   onToggleSound,
+  hapticsOn,
+  onToggleHaptics,
 }: {
   speed: number;
   setSpeed: (value: number) => void;
@@ -255,7 +249,11 @@ function HeaderControls({
   onTour: () => void;
   soundOn: boolean;
   onToggleSound: () => void;
+  hapticsOn: boolean;
+  onToggleHaptics: () => void;
 }) {
+  const coarse = useCoarsePointer();
+  const HapticsIcon = hapticsOn ? Vibrate : VibrateOff;
   const SoundIcon = soundOn ? Volume2 : VolumeX;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-3 phone:order-3 phone:mt-0 phone:gap-2">
@@ -287,6 +285,23 @@ function HeaderControls({
         {/* Phones have no room for the words beside the Source link. */}
         <SoundIcon className="hidden h-4 w-4 phone:block" />
       </button>
+      {/* Only where a touch screen can vibrate: on a desktop or an iPhone the switch would do nothing. */}
+      {coarse && hapticsSupported() && (
+        <button
+          type="button"
+          aria-pressed={hapticsOn}
+          aria-label="Haptics"
+          title={hapticsOn ? "Haptics are on. Tap to turn them off" : "Tiny vibrations on taps"}
+          className={cn(
+            "text-xs transition-colors",
+            hapticsOn ? "text-white/75 hover:text-white" : "text-white/40 hover:text-white/75"
+          )}
+          onClick={onToggleHaptics}
+        >
+          <span className="phone:hidden">{hapticsOn ? "Haptics on" : "Haptics off"}</span>
+          <HapticsIcon className="hidden h-4 w-4 phone:block" />
+        </button>
+      )}
     </div>
   );
 }
@@ -486,7 +501,7 @@ const ResourceBar = memo(function ResourceBar({
       }
     >
       {resourceDefs.map((resource) => {
-        const Icon = resourceIcons[resource.key];
+        const Icon = RESOURCE_VISUALS[resource.key].icon;
         return (
           <ResourcePill
             key={resource.key}
@@ -504,8 +519,8 @@ const ResourceBar = memo(function ResourceBar({
           label="Flux"
           value={derived.resources.flux}
           rate={derived.fluxRate}
-          icon={Hexagon}
-          tint="rgba(216, 180, 255, 0.95)"
+          icon={RESOURCE_VISUALS.flux.icon}
+          tint={RESOURCE_VISUALS.flux.tint}
           compact={floating}
         />
       )}
@@ -514,8 +529,8 @@ const ResourceBar = memo(function ResourceBar({
           label="Cores"
           value={derived.resources.cores}
           rate={0}
-          icon={Diamond}
-          tint="rgba(251, 191, 36, 0.95)"
+          icon={RESOURCE_VISUALS.cores.icon}
+          tint={RESOURCE_VISUALS.cores.tint}
           compact={floating}
         />
       )}
@@ -594,6 +609,7 @@ export default function App() {
     refreshForUpdate,
   } = useVersionCheck(CURRENT_VERSION);
   const sound = useSound(uiGame, uiDerived);
+  const haptics = useHaptics();
   const playSound = sound.play;
   const konamiRef = useRef<string[]>([]);
   const driftRef = useRef("");
@@ -691,6 +707,7 @@ export default function App() {
     );
     manualOverrideRef.current = sequence;
     setSpeed(value);
+    haptic("toggle");
 
     if (!unlocked) return;
 
@@ -850,7 +867,10 @@ export default function App() {
         if (result.ok) recordManualPurchase(next);
         bought = result.ok;
       });
-      if (bought) playSound("buy");
+      if (bought) {
+        playSound("buy");
+        haptic("buy");
+      } else haptic("refused");
     },
     [mutateGame, playSound]
   );
@@ -860,6 +880,7 @@ export default function App() {
       mutateGame((next) => {
         setUpgradeAutoFlag(next, key, !(next.upgradeAutoFlags[key] ?? false));
       });
+      haptic("toggle");
     },
     [mutateGame]
   );
@@ -869,6 +890,7 @@ export default function App() {
       mutateGame((next) => {
         setUpgradeAutoMaster(next, master);
       });
+      haptic("toggle");
     },
     [mutateGame]
   );
@@ -879,12 +901,16 @@ export default function App() {
     mutateGame((next) => {
       thrown = throwSmoke(next);
     });
-    if (thrown) playSound("smoke");
+    if (thrown) {
+      playSound("smoke");
+      haptic("ability");
+    }
   }, [mutateGame, playSound]);
   const onToggleSmokeAuto = useCallback(() => {
     mutateGame((next) => {
       next.smokeAuto = !next.smokeAuto;
     });
+    haptic("toggle");
   }, [mutateGame]);
   const smokeInDanger = useMemo(() => smokeTarget(uiGame) !== null, [uiGame]);
 
@@ -894,12 +920,16 @@ export default function App() {
     mutateGame((next) => {
       sold = sellSurplusByHand(next);
     });
-    if (sold) playSound("sell");
+    if (sold) {
+      playSound("sell");
+      haptic("ability");
+    }
   }, [mutateGame, playSound]);
   const onToggleTradeAuto = useCallback(() => {
     mutateGame((next) => {
       next.tradeAuto = !next.tradeAuto;
     });
+    haptic("toggle");
   }, [mutateGame]);
 
   // 4.25 - Nexus Pulse: the field button and its Auto switch.
@@ -908,12 +938,16 @@ export default function App() {
     mutateGame((next) => {
       fired = firePulseByHand(next);
     });
-    if (fired) playSound("pulse");
+    if (fired) {
+      playSound("pulse");
+      haptic("ability");
+    }
   }, [mutateGame, playSound]);
   const onTogglePulseAuto = useCallback(() => {
     mutateGame((next) => {
       next.pulseAuto = !next.pulseAuto;
     });
+    haptic("toggle");
   }, [mutateGame]);
   const pulseUsable = useMemo(() => pulseReady(uiGame) && pulseHasTarget(uiGame), [uiGame]);
 
@@ -1102,6 +1136,8 @@ export default function App() {
             onTour={openTour}
             soundOn={sound.enabled}
             onToggleSound={sound.toggle}
+            hapticsOn={haptics.enabled}
+            onToggleHaptics={haptics.toggle}
           />
         </div>
 
