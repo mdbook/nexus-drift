@@ -16,6 +16,31 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.22.0",
+    badge: "New Faces",
+    summary: "Every enemy has its own look and its own way of moving. No more circles with antennae.",
+    sections: [
+      {
+        title: "Enemies",
+        items: [
+          "All twelve kinds are redrawn so you can tell them apart at a glance: the mite is a small dart, the raider a horned shell, the brute a riveted hull, the sapper a spiked mine, the zapper two shells with a live arc between them, and so on.",
+          "They turn to face where they are heading, and face their target while they attack.",
+          "Each one moves in its own way and shows what it is doing. Zappers pull apart as a bolt charges and clap shut when it fires. A sapper's fuse blinks faster as it closes in. A corruptor hooks onto a node and grows roots into it. A warden's claws clamp shut on the worker it caught.",
+          "Enemies flinch when hit and break in two when they die.",
+          "Blights finally have their own green look. They used to be drawn as corruptors.",
+        ],
+      },
+      {
+        title: "Cleaner field",
+        items: [
+          "The red disc and the soft glow around every enemy are gone, so a crowded field is easier to read.",
+          "Health bars take the colour of the enemy they belong to.",
+          "With reduced motion switched on in your system settings, enemies hold still and only move and turn.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.21.0",
     badge: "Second Shift",
     summary: "Your second miner, runner and drone show up about half an hour sooner.",

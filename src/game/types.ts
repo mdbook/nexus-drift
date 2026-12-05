@@ -466,6 +466,12 @@ export type Timers = {
   bigEvent: number;
   /** Cooldown between warden spawns. Increments each tick; resets on spawn. */
   warden: number;
+  /**
+   * Render-only: the instant a blended field frame shows, as a fractional tick
+   * (`tick - 1` up to `tick`). Set by `interpolateField` on its copy, never on
+   * sim state, so it is never saved. Absent means the frame is exactly `tick`.
+   */
+  frame?: number;
 };
 
 export type ActiveEvent = {
@@ -664,7 +670,6 @@ export type NodeVisual = {
 
 export type EnemyVisual = {
   fill: string;
-  glow: string;
   stroke: string;
   radius: number;
 };

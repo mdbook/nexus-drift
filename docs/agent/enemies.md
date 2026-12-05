@@ -122,7 +122,7 @@ Any new damage source must use this helper, not raw `enemy.hp -=`.
 
 ### Render
 
-`FieldSvg.tsx` computes `hasShield`, `shieldPct`, and pulsing state once per enemy and injects a dashed cyan ring + soft glow + thin shield bar **stacked above the HP bar** into render blocks for shielded kinds. Because leech and phantom share the fallback render block, the shield overlay is embedded there too.
+`FieldSvg.tsx` computes `hasShield`, `shieldPct`, and pulsing state once per enemy and draws a dashed cyan ring + thin shield bar **stacked above the HP bar** for shielded kinds. All kinds go through one render block (see [Enemy Sprites](#enemy-sprites-4220)), so the overlay needs no per-kind copy.
 
 ### Sentinel kill credit
 
@@ -131,3 +131,46 @@ Any new damage source must use this helper, not raw `enemy.hp -=`.
 ### Turret missile behavior (legacy missiles)
 
 Homing missiles steer only toward their original live target. Launched missiles have a small terminal grace radius (`missileGraceRadius`) so a shot that arrives just behind a moving target can still connect. If the original target dies right before impact, a missile close to that enemy's death-fade position can resolve there and disappear without dealing splash. Missiles never retarget; if the original target cloaks, disappears, or dies outside corpse grace, the missile fizzles.
+
+## Enemy Sprites (4.22.0)
+
+**Source files:** `src/components/EnemySprite.tsx` (`EnemyBody`, `EnemyWreck`), `src/lib/enemyHeading.ts` (`HeadingTracker`), the enemy block in `src/components/FieldSvg.tsx`, colours and radii in `ENEMY_STYLE` (`src/game/data.ts`, every kind including `corruptor`).
+**Tests:** `src/components/EnemySprite.test.tsx`, `src/lib/enemyHeading.test.ts`.
+
+Every kind has its own body, drawn around 0,0 facing up. `FieldSvg` places it with `translate(x y) rotate(deg) scale(s)`; bars, the shield ring, the sapper blast ring, the wisp trail and the hit halo stay outside that group so they never turn. Before 4.22 eight of the twelve kinds were one circle with antennae inside a red disc, and blights drew as corruptors.
+
+Rules for this code:
+
+- **Presentation only.** Poses are read off fields the sim already keeps. Nothing here writes to game state, and the same enemy at the same clock draws the same frame. Do not add sim fields for a pose that existing ones can express.
+- **Flat.** Fills and strokes, no glow disc, no threat disc, no filters.
+- **Few nodes.** The whole swarm redraws every display frame, so each body is three to six elements. Merge mirrored parts into one path (`M... M...`) before adding an element.
+- **Reduced motion** (`still`) holds one rest pose and snaps the heading. A test pins this.
+
+| Kind      | Moving                            | In reach of its target (`near`)                                         | Read from                      |
+| --------- | --------------------------------- | ----------------------------------------------------------------------- | ------------------------------ |
+| mite      | wing tips beat, body wags         | jabs forward                                                            | pose                           |
+| raider    | horns flex slowly                 | horns snap shut, head butt                                              | pose                           |
+| wisp      | side fins flutter, slit blinks    | jabs forward                                                            | pose, `trail`                  |
+| rusher    | blades work open and shut         | blades chop fast                                                        | pose                           |
+| brute     | footfall dip + ring, visor sweeps | visor turns red                                                         | pose                           |
+| sapper    | spikes turn, fuse blinks slowly   | fuse blinks faster; in the dash the spikes fan out and strobe           | `dashTicks`                    |
+| blight    | pods swell in turn, core turns    | pods pump, core spins up, a dashed ring of rot turns                    | `corruptTicks`                 |
+| leech     | body crawls in a wave             | mouth gapes, gulps travel down the body (inside `leech.drainRadius`)    | pose                           |
+| phantom   | glides with a flex                | stabs; broken outline while cloaked, flicker before, swell after        | `cloakTicks`, `isCloaked`      |
+| zapper    | arc flickers between two shells   | shells pull apart and the arc thickens with charge, clap shut on firing | `fireCooldown`                 |
+| warden    | three claws circle the ring       | claws clamp and the eye throbs while latched; broken ring while cloaked | `latchedWorkerId`, `isCloaked` |
+| corruptor | rolls, thorns breathe, hooks flex | hooks bite down, core throbs, roots grow into the node                  | `corruptTicks`                 |
+
+All kinds: white fill and a small flinch while `flash` is set, grow in over the spawn fade, and break in two on death. `EnemyWreck` draws the body twice, each copy cut to one half by the shared `enemy-half-l` / `enemy-half-r` clip paths in the field's `<defs>`, and tumbles the halves apart with five shards over `DEATH_FADE_TICKS`. Low-FX devices keep the plain fade.
+
+### Heading
+
+The sim stores no facing. `HeadingTracker` (held in `FieldSvgInner` state, one per field) reads it off the drawn positions each frame: an enemy faces its direction of travel once it has moved 1 world unit from its last anchor, and faces its target while `near` (zapper: firing range, leech: drain radius, corruptor / blight: on the node, others: contact). Turns ease with a 4 tick time constant. A latched warden and a wreck keep the facing they had. Jumps over 40 units are teleports and do not set a direction. Calling `update` twice for the same frame changes nothing, which is what makes it safe to call during render.
+
+### Animation clock
+
+`interpolateField` stamps `timers.frame` on its blended copy: the frame's instant as a fractional tick (`tick - 1` up to `tick`). `FieldSvg` uses `timers.frame ?? timers.tick` as the animation clock, so sprite motion runs at the display rate like positions do, and passes `lag = tick - frame` so countdown fields (`dyingTicks`, `fireCooldown`, `cloakTicks`) can be read as of the drawn instant. `frame` exists only on the render copy; it is never on sim state and never saved.
+
+### Adding a kind
+
+Add its `ENEMY_STYLE` entry and a `case` in `EnemyBody` (TypeScript flags a missing one: the switch is exhaustive over `EnemyKind`), then a row in the table above. To preview motion outside the game, render `EnemyBody` with `react-dom/server` per frame; the sprite test shows the call.

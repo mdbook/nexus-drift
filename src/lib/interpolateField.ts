@@ -39,13 +39,15 @@ function lerpMissiles(prev: readonly Projectile[], next: Projectile[], alpha: nu
  * The field as it looks `alpha` (0..1) of the way from tick `prev` to tick
  * `next`, so the renderer can draw every display frame instead of only on the
  * 33 ms sim tick. Only the positions of moving units are blended; every other
- * field is `next` untouched. Render-only: never feed the result back into the sim.
+ * field is `next` untouched, plus `timers.frame`, the same instant as a fractional
+ * tick for animation. Render-only: never feed the result back into the sim.
  */
 export function interpolateField(prev: GameState, next: GameState, alpha: number): GameState {
   if (prev === next || alpha >= 1) return next;
   const t = Math.max(0, alpha);
   return {
     ...next,
+    timers: { ...next.timers, frame: next.timers.tick - 1 + t },
     agents: lerpById(prev.agents, next.agents, t),
     enemies: lerpById(prev.enemies, next.enemies, t),
     scouts: lerpById(prev.scouts, next.scouts, t),

@@ -12,6 +12,7 @@ import {
 import { useReducedMotion } from "framer-motion";
 import { WORLD_H, WORLD_W } from "@/game/constants";
 import {
+  ENEMY_SPECIAL,
   HAULING,
   LEAD_GESTURE,
   MISSILE_SILO,
@@ -21,12 +22,15 @@ import {
   WORKER_DEFENSE,
   WORKER_LEAD,
 } from "@/game/balance";
+import { cloakAlpha } from "@/lib/enemyCloak";
+import { HeadingTracker } from "@/lib/enemyHeading";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
 import { useValueStore, type ValueStore } from "@/lib/valueStore";
 import { AGENT_STYLE, ENEMY_STYLE, NODE_STYLE } from "@/game/data";
 import type { DerivedState, GameState } from "@/game/types";
 import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
+import { EnemyBody, EnemyWreck } from "@/components/EnemySprite";
 import { isPriorityMarked, isSuggestionHonored } from "@/game/interactions";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { useCoarsePointer } from "@/hooks/useCoarsePointer";
@@ -1113,6 +1117,12 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
   // too; iPad (already low-FX) behaviour is unchanged since reduceFx is a superset.
   const prefersReducedMotion = useReducedMotion();
   const reduceFx = lowFxMode || prefersReducedMotion;
+  // The frame's instant as a fractional tick, so enemy animation runs at the
+  // display rate like their positions do, and how far it trails the tick.
+  const frameClock = game.timers.frame ?? game.timers.tick;
+  const frameLag = game.timers.tick - frameClock;
+  const [headings] = useState(() => new HeadingTracker());
+  const poses = headings.update(game, frameClock, Boolean(prefersReducedMotion));
   // Every tick clones the turrets, so key the list by its values: the city memos
   // below then hold until a turret is actually added.
   const turretXsKey = game.turrets
@@ -1407,6 +1417,13 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           <stop offset="88%" stopColor="rgba(255,255,255,0.08)" />
           <stop offset="100%" stopColor="rgba(255,255,255,0)" />
         </linearGradient>
+        {/* The two halves an enemy wreck breaks into (EnemyWreck), in the enemy's own space. */}
+        <clipPath id="enemy-half-l">
+          <rect x="-48" y="-48" width="48" height="96" />
+        </clipPath>
+        <clipPath id="enemy-half-r">
+          <rect x="0" y="-48" width="48" height="96" />
+        </clipPath>
         {!lowFxMode && (
           <filter id="textBlur" x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur in="SourceGraphic" stdDeviation="3.2" />
@@ -1822,8 +1839,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           fill) per §Coarse-Pointer FX Budget. */}
       {game.enemies.map((enemy) => {
         if (enemy.hp <= 0 || !isPriorityMarked(game, enemy.id)) return null;
-        const markStyle = ENEMY_STYLE[enemy.kind as Exclude<typeof enemy.kind, "corruptor">];
-        const markR = (markStyle?.radius ?? 12) + 20;
+        const markR = ENEMY_STYLE[enemy.kind].radius + 20;
         const markPulse = reduceFx ? 0 : Math.sin(game.timers.tick / 7) * 2;
         return (
           <g key={`mark-${enemy.id}`} opacity={isCloaked(enemy) ? 0.35 : 1} style={{ pointerEvents: "none" }}>
@@ -1884,78 +1900,23 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
               }
             : {};
 
-        if (enemy.role === "corruptor") {
-          const wobble = Math.sin((game.timers.tick + enemy.id * 11) / 7) * 2;
-          return (
-            <g key={enemy.id} opacity={enemyFadeAlpha} {...enemyInteractiveProps}>
-              {corpseInteractive && (
-                <circle cx={enemy.x} cy={enemy.y} r={coarsePointer ? 34 : 24} fill="rgba(0,0,0,0.001)" />
-              )}
-              <circle cx={enemy.x} cy={enemy.y} r="22" fill="rgba(160,70,255,0.08)" />
-              <circle
-                cx={enemy.x}
-                cy={enemy.y}
-                r={12 + wobble * 0.15}
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : "rgba(172,92,255,0.82)"}
-                stroke="rgba(240,190,255,0.55)"
-                strokeWidth="1.4"
-              />
-              <circle cx={enemy.x - 5} cy={enemy.y - 5} r="4" fill="rgba(245,210,255,0.75)" />
-              <path
-                d={`M ${enemy.x - 9} ${enemy.y + 9} q 7 10 18 4`}
-                stroke="rgba(235,180,255,0.7)"
-                strokeWidth="2"
-                fill="none"
-              />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + 18}
-                rx="4"
-                ry="4"
-                width="32"
-                height="4"
-                fill="rgba(255,255,255,0.12)"
-              />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + 18}
-                rx="4"
-                ry="4"
-                width={(32 * hpPct) / 100}
-                height="4"
-                fill="rgba(210,140,255,0.95)"
-              />
-            </g>
-          );
-        }
-
-        const style = ENEMY_STYLE[enemy.kind as Exclude<typeof enemy.kind, "corruptor">];
+        const style = ENEMY_STYLE[enemy.kind];
+        const pose = poses.get(enemy.id);
+        const dead = enemy.hp <= 0;
+        const cloaked = isCloaked(enemy);
         // Touch: on coarse pointers give both fading wrecks AND live inspectable
         // enemies an enlarged transparent hit-halo. On desktop (fine pointer) the
         // corpse keeps its existing small halo and live enemies keep relying on
         // their visible geometry — so desktop click precision is unchanged.
         const enemyHitR = coarsePointer ? style.radius + 24 : style.radius + 12;
         const showEnemyHit = corpseInteractive || (inspectInteractive && coarsePointer);
-        const enemyOpacity = (isCloaked(enemy) ? 0.2 : 1) * enemyFadeAlpha;
-        const threatPulse = 0.12 + Math.sin((game.timers.tick + enemy.id * 7) / 10) * 0.07;
-        const threatRing = (
-          <circle
-            cx={enemy.x}
-            cy={enemy.y}
-            r={style.radius + 18}
-            fill={`rgba(220,30,30,${threatPulse.toFixed(2)})`}
-            stroke="rgba(255,60,60,0.45)"
-            strokeWidth="1.2"
-            opacity={enemyOpacity}
-          />
-        );
+        const enemyOpacity = cloakAlpha(enemy, frameLag) * enemyFadeAlpha;
 
         // Shield overlay — rendered for any enemy that carries a shield layer
-        // (leech, phantom, zapper). Draws a translucent arc ring around the
-        // enemy whose opacity tracks shield fullness, plus a small shield bar
-        // stacked above the HP bar so the shield reads as the outer layer.
-        // Regenerating shields pulse subtly to telegraph that damage was
-        // recently absorbed.
+        // (leech, phantom, zapper). Draws a dashed ring around the enemy whose
+        // opacity tracks shield fullness, plus a small shield bar stacked above
+        // the HP bar so the shield reads as the outer layer. Regenerating
+        // shields pulse subtly to telegraph that damage was recently absorbed.
         const hasShield = enemy.shield !== undefined && enemy.shieldMax !== undefined && enemy.shieldMax > 0;
         const shieldPct = hasShield ? clamp((enemy.shield! / enemy.shieldMax!) * 100, 0, 100) : 0;
         const shieldRegenerating =
@@ -1963,336 +1924,127 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         const shieldPulse = shieldRegenerating
           ? 0.55 + Math.sin((game.timers.tick + enemy.id * 9) / 6) * 0.25
           : 0.7;
-        const shieldRing =
-          hasShield && shieldPct > 0 ? (
-            <circle
-              cx={enemy.x}
-              cy={enemy.y}
-              r={style.radius + 7}
-              fill="none"
-              stroke={`rgba(140,220,255,${((shieldPct / 100) * shieldPulse * 0.85).toFixed(2)})`}
-              strokeWidth="1.8"
-              strokeDasharray="3 2.5"
-            />
-          ) : null;
-        const shieldGlow =
-          hasShield && shieldPct > 0 ? (
-            <circle
-              cx={enemy.x}
-              cy={enemy.y}
-              r={style.radius + 12}
-              fill={`rgba(140,220,255,${((shieldPct / 100) * 0.09).toFixed(2)})`}
-            />
-          ) : null;
-        const shieldBar = hasShield ? (
-          <>
-            <rect
-              x={enemy.x - 16}
-              y={enemy.y - style.radius - 18}
-              rx="3"
-              ry="3"
-              width="32"
-              height="3"
-              fill="rgba(255,255,255,0.10)"
-            />
-            <rect
-              x={enemy.x - 16}
-              y={enemy.y - style.radius - 18}
-              rx="3"
-              ry="3"
-              width={(32 * shieldPct) / 100}
-              height="3"
-              fill="rgba(140,220,255,0.95)"
-            />
-          </>
-        ) : null;
 
-        if (enemy.kind === "raider") {
-          return (
-            <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-              {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
-              {threatRing}
-              <circle cx={enemy.x} cy={enemy.y} r={style.radius + 14} fill={style.glow} />
-              {/* thick outer armour ring */}
-              <rect
-                x={enemy.x - 20}
-                y={enemy.y - 20}
-                width="40"
-                height="40"
-                rx="5"
-                fill="rgba(100,10,25,0.55)"
-                stroke={style.stroke}
-                strokeWidth="2.5"
-              />
-              {/* inner body */}
-              <rect
-                x={enemy.x - 14}
-                y={enemy.y - 14}
-                width="28"
-                height="28"
-                rx="3"
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-                stroke="rgba(255,100,120,0.5)"
-                strokeWidth="1"
-              />
-              {/* armour cross marks */}
-              <line
-                x1={enemy.x - 10}
-                y1={enemy.y}
-                x2={enemy.x + 10}
-                y2={enemy.y}
-                stroke="rgba(255,180,190,0.7)"
-                strokeWidth="2"
-              />
-              <line
-                x1={enemy.x}
-                y1={enemy.y - 10}
-                x2={enemy.x}
-                y2={enemy.y + 10}
-                stroke="rgba(255,180,190,0.7)"
-                strokeWidth="2"
-              />
-              <rect
-                x={enemy.x - 18}
-                y={enemy.y + style.radius + 10}
-                rx="4"
-                ry="4"
-                width="36"
-                height="5"
-                fill="rgba(255,255,255,0.12)"
-              />
-              <rect
-                x={enemy.x - 18}
-                y={enemy.y + style.radius + 10}
-                rx="4"
-                ry="4"
-                width={(36 * hpPct) / 100}
-                height="5"
-                fill="rgba(255,100,130,0.95)"
-              />
-            </g>
-          );
-        }
+        // 4.22 — every kind has its own body (EnemySprite), turned to face where
+        // it is heading. Bars and rings stay upright outside the turned group.
+        const body = (
+          <EnemyBody
+            enemy={enemy}
+            fill={style.fill}
+            stroke={style.stroke}
+            t={frameClock + enemy.id * 7}
+            near={!dead && Boolean(pose?.near)}
+            cloaked={cloaked}
+            spine={pose?.spine}
+            still={dead || Boolean(prefersReducedMotion)}
+            lag={frameLag}
+          />
+        );
+        // Grows in as it spawns and flinches when hit.
+        const bodyScale = dead ? 1 : (0.6 + 0.4 * enemyFadeAlpha) * (enemy.flash ? 0.92 : 1);
+        const barW = style.radius >= 20 ? 36 : 32;
+        const barY = enemy.y + style.radius + (enemy.kind === "corruptor" ? 12 : 8);
 
-        if (enemy.kind === "wisp") {
-          return (
-            <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-              {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
-              {/* motion trail — diamonds fading out behind the wisp */}
-              {enemy.trail.map(([tx, ty], i) => {
+        return (
+          <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
+            {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
+            {/* motion trail — diamonds fading out behind the wisp */}
+            {enemy.kind === "wisp" &&
+              enemy.trail.map(([tx, ty], i) => {
                 const t = (i + 1) / enemy.trail.length;
-                const alpha = t * 0.75;
                 const size = style.radius * t;
                 return (
                   <path
                     key={i}
                     d={`M ${tx} ${ty - size} L ${tx + size * 0.6} ${ty} L ${tx} ${ty + size} L ${tx - size * 0.6} ${ty} Z`}
-                    fill={`rgba(90,210,175,${alpha.toFixed(2)})`}
-                    stroke={`rgba(180,240,220,${(alpha * 0.6).toFixed(2)})`}
-                    strokeWidth="0.8"
+                    fill={style.fill}
+                    opacity={(t * 0.5).toFixed(2)}
                   />
                 );
               })}
-              {threatRing}
-              <circle cx={enemy.x} cy={enemy.y} r={style.radius + 14} fill={style.glow} />
-              {/* elongated narrow diamond — tall and thin to signal speed */}
-              <path
-                d={`M ${enemy.x} ${enemy.y - 15} L ${enemy.x + 7} ${enemy.y} L ${enemy.x} ${enemy.y + 15} L ${enemy.x - 7} ${enemy.y} Z`}
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-                stroke={style.stroke}
-                strokeWidth="1.4"
-              />
-              {/* inner bright core */}
-              <circle cx={enemy.x} cy={enemy.y} r="3" fill="rgba(200,245,230,0.9)" />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + style.radius + 8}
-                rx="4"
-                ry="4"
-                width="32"
-                height="4"
-                fill="rgba(255,255,255,0.12)"
-              />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + style.radius + 8}
-                rx="4"
-                ry="4"
-                width={(32 * hpPct) / 100}
-                height="4"
-                fill="rgba(90,210,175,0.95)"
-              />
-            </g>
-          );
-        }
-
-        if (enemy.kind === "zapper") {
-          const arcPulse = Math.sin((game.timers.tick + enemy.id * 5) / 8) * 0.4 + 0.6;
-          const charged = enemy.fireCooldown !== undefined && enemy.fireCooldown < 15;
-          return (
-            <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-              {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
-              {threatRing}
-              {shieldGlow}
-              <circle cx={enemy.x} cy={enemy.y} r={style.radius + 14} fill={style.glow} />
-              {/* triangular body */}
-              <path
-                d={`M ${enemy.x} ${enemy.y - 13} L ${enemy.x + 11} ${enemy.y + 9} L ${enemy.x - 11} ${enemy.y + 9} Z`}
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-                stroke={style.stroke}
-                strokeWidth="1.5"
-              />
-              {/* arc-antenna prongs */}
-              <line
-                x1={enemy.x - 4}
-                y1={enemy.y - 9}
-                x2={enemy.x - 10}
-                y2={enemy.y - 19}
-                stroke="rgba(210,130,255,0.85)"
-                strokeWidth="1.5"
-              />
-              <line
-                x1={enemy.x + 4}
-                y1={enemy.y - 9}
-                x2={enemy.x + 10}
-                y2={enemy.y - 19}
-                stroke="rgba(210,130,255,0.85)"
-                strokeWidth="1.5"
-              />
-              {/* charge orb at antenna tip — pulses brighter when ready to fire */}
-              <circle
-                cx={enemy.x - 10}
-                cy={enemy.y - 19}
-                r="2.5"
-                fill={charged ? "rgba(230,160,255,0.98)" : `rgba(180,80,255,${arcPulse.toFixed(2)})`}
-              />
-              <circle
-                cx={enemy.x + 10}
-                cy={enemy.y - 19}
-                r="2.5"
-                fill={charged ? "rgba(230,160,255,0.98)" : `rgba(180,80,255,${arcPulse.toFixed(2)})`}
-              />
-              {shieldRing}
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + style.radius + 8}
-                rx="4"
-                ry="4"
-                width="32"
-                height="4"
-                fill="rgba(255,255,255,0.12)"
-              />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + style.radius + 8}
-                rx="4"
-                ry="4"
-                width={(32 * hpPct) / 100}
-                height="4"
-                fill="rgba(180,80,255,0.95)"
-              />
-              {shieldBar}
-            </g>
-          );
-        }
-
-        // mite — small fast circle with sharp antenna spikes
-        if (enemy.kind === "sapper") {
-          return (
-            <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-              {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
+            {/* blast radius, so the player can see who a sapper would catch */}
+            {enemy.kind === "sapper" && !dead && (
               <circle
                 cx={enemy.x}
                 cy={enemy.y}
-                r="60"
+                r={ENEMY_SPECIAL.sapper.explosionRadius}
                 fill="none"
                 stroke="#f43f5e"
                 strokeWidth="0.5"
                 opacity="0.3"
               />
-              {threatRing}
-              <circle cx={enemy.x} cy={enemy.y} r={style.radius + 11} fill={style.glow} />
+            )}
+            <g
+              transform={`translate(${enemy.x} ${enemy.y}) rotate(${(pose?.deg ?? 0).toFixed(1)}) scale(${bodyScale.toFixed(3)})`}
+            >
+              {dead && !reduceFx ? (
+                <EnemyWreck
+                  progress={clamp(1 - (enemy.dyingTicks + frameLag) / DEATH_FADE_TICKS, 0, 1)}
+                  radius={style.radius}
+                  seed={enemy.id}
+                  stroke={style.stroke}
+                >
+                  {body}
+                </EnemyWreck>
+              ) : (
+                body
+              )}
+            </g>
+            {hasShield && shieldPct > 0 && (
               <circle
                 cx={enemy.x}
                 cy={enemy.y}
-                r={style.radius}
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-                stroke={style.stroke}
-                strokeWidth="1.5"
+                r={style.radius + 7}
+                fill="none"
+                stroke={`rgba(140,220,255,${((shieldPct / 100) * shieldPulse * 0.85).toFixed(2)})`}
+                strokeWidth="1.8"
+                strokeDasharray="3 2.5"
               />
-              <line
-                x1={enemy.x}
-                y1={enemy.y - 10}
-                x2={enemy.x}
-                y2={enemy.y + 10}
-                stroke="rgba(255,230,230,0.8)"
-                strokeWidth="1.5"
-              />
-              <line
-                x1={enemy.x - 10}
-                y1={enemy.y}
-                x2={enemy.x + 10}
-                y2={enemy.y}
-                stroke="rgba(255,230,230,0.8)"
-                strokeWidth="1.5"
-              />
-            </g>
-          );
-        }
-
-        return (
-          <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-            {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
-            {threatRing}
-            {shieldGlow}
-            <circle cx={enemy.x} cy={enemy.y} r={style.radius + 11} fill={style.glow} />
-            <circle
-              cx={enemy.x}
-              cy={enemy.y}
-              r={style.radius}
-              fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-              stroke={style.stroke}
-              strokeWidth="1.5"
-            />
-            {/* sharp antenna spikes */}
-            <line
-              x1={enemy.x - 5}
-              y1={enemy.y - 7}
-              x2={enemy.x - 10}
-              y2={enemy.y - 16}
-              stroke="rgba(255,200,100,0.75)"
-              strokeWidth="1.5"
-            />
-            <line
-              x1={enemy.x + 5}
-              y1={enemy.y - 7}
-              x2={enemy.x + 10}
-              y2={enemy.y - 16}
-              stroke="rgba(255,200,100,0.75)"
-              strokeWidth="1.5"
-            />
-            <circle cx={enemy.x - 10} cy={enemy.y - 16} r="1.5" fill="rgba(255,230,160,0.9)" />
-            <circle cx={enemy.x + 10} cy={enemy.y - 16} r="1.5" fill="rgba(255,230,160,0.9)" />
-            {shieldRing}
-            <rect
-              x={enemy.x - 16}
-              y={enemy.y + style.radius + 8}
-              rx="4"
-              ry="4"
-              width="32"
-              height="4"
-              fill="rgba(255,255,255,0.12)"
-            />
-            <rect
-              x={enemy.x - 16}
-              y={enemy.y + style.radius + 8}
-              rx="4"
-              ry="4"
-              width={(32 * hpPct) / 100}
-              height="4"
-              fill="rgba(255,165,60,0.95)"
-            />
-            {shieldBar}
+            )}
+            {enemy.kind !== "sapper" && (
+              <>
+                <rect
+                  x={enemy.x - barW / 2}
+                  y={barY}
+                  rx="4"
+                  ry="4"
+                  width={barW}
+                  height="4"
+                  fill="rgba(255,255,255,0.12)"
+                />
+                <rect
+                  x={enemy.x - barW / 2}
+                  y={barY}
+                  rx="4"
+                  ry="4"
+                  width={(barW * hpPct) / 100}
+                  height="4"
+                  fill={style.fill}
+                />
+              </>
+            )}
+            {hasShield && (
+              <>
+                <rect
+                  x={enemy.x - 16}
+                  y={enemy.y - style.radius - 18}
+                  rx="3"
+                  ry="3"
+                  width="32"
+                  height="3"
+                  fill="rgba(255,255,255,0.10)"
+                />
+                <rect
+                  x={enemy.x - 16}
+                  y={enemy.y - style.radius - 18}
+                  rx="3"
+                  ry="3"
+                  width={(32 * shieldPct) / 100}
+                  height="3"
+                  fill="rgba(140,220,255,0.95)"
+                />
+              </>
+            )}
           </g>
         );
       })}
@@ -3110,8 +2862,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         if (enemy.hp <= 0 || enemy.calledOutAt === undefined) return null;
         const age = elapsedTicks(game.timers.tick, enemy.calledOutAt);
         if (age >= WORKER_DEFENSE.shock.sparkTicks) return null;
-        const style = ENEMY_STYLE[enemy.kind as Exclude<typeof enemy.kind, "corruptor">];
-        const inner = (style?.radius ?? 12) + 2 + age;
+        const inner = ENEMY_STYLE[enemy.kind].radius + 2 + age;
         return (
           <g
             key={`shock-${enemy.id}`}

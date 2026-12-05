@@ -1,0 +1,573 @@
+import type { ReactNode } from "react";
+import { ZAPPER } from "@/game/balance";
+import type { Enemy } from "@/game/types";
+
+const DARK = "#0b0f17";
+const FLASH = "rgba(255,255,255,0.9)";
+
+const n = (value: number) => Math.round(value * 10) / 10;
+/** Two decimals, for scales where a tenth is a visible jump. */
+const n2 = (value: number) => Math.round(value * 100) / 100;
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+/** Repeatable 0..1 noise, so a spark keeps its shape for the frames it is held. */
+const noise = (a: number, b: number) => {
+  const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+const circlePath = (cx: number, cy: number, r: number) =>
+  `M${n(cx - r)},${n(cy)}a${n(r)},${n(r)} 0 1,0 ${n(2 * r)},0a${n(r)},${n(r)} 0 1,0 ${n(-2 * r)},0`;
+const ring = (count: number, r: number, turn = 0) =>
+  Array.from({ length: count }, (_, i) => {
+    const a = turn + (i * 2 * Math.PI) / count;
+    return `${n(r * Math.cos(a))},${n(r * Math.sin(a))}`;
+  }).join(" ");
+
+const HEX_OUTER = ring(6, 22, Math.PI / 6);
+const HEX_INNER = ring(6, 12, Math.PI / 6);
+const RIVETS = Array.from({ length: 6 }, (_, i) =>
+  circlePath(16.5 * Math.cos((i * Math.PI) / 3), 16.5 * Math.sin((i * Math.PI) / 3), 1.6)
+).join("");
+const LEECH_TEETH = Array.from({ length: 6 }, (_, i) =>
+  circlePath(3.1 * Math.cos((i * Math.PI) / 3), 3.1 * Math.sin((i * Math.PI) / 3), 0.9)
+).join("");
+/** Head first. The gaps between them live with the chain in `enemyHeading.ts`. */
+const LEECH_RADII = [8.6, 7.4, 6.4, 5.4, 4.4, 3.4];
+/** Without a live chain (previews, tests) the body lies straight behind the head. */
+const LEECH_STRAIGHT = [0, 0, 0, 9, 0, 17, 0, 24, 0, 30, 0, 35];
+const BLIGHT_PODS = [
+  [0, -13],
+  [13, 0],
+  [0, 13],
+  [-13, 0],
+] as const;
+const BLIGHT_STAR = "M0,-7 Q1.6,-1.6 7,0 Q1.6,1.6 0,7 Q-1.6,1.6 -7,0 Q-1.6,-1.6 0,-7 Z";
+const RUSHER_BLADE = "M2.5,2 Q13,0 5.5,-15 Q7.5,-5 1.5,-3 Z";
+
+export type EnemyBodyProps = {
+  enemy: Enemy;
+  fill: string;
+  stroke: string;
+  /** Animation clock in ticks, already offset so enemies do not move in step. */
+  t: number;
+  /** In reach of its target: bites, fires, drains or rots instead of travelling. */
+  near: boolean;
+  cloaked: boolean;
+  /** Hold the rest pose (reduced motion, wrecks). */
+  still: boolean;
+  /** How many ticks (0..1) the drawn frame is behind the enemy's countdown fields. */
+  lag: number;
+  /** Leech: head and body segment positions from `HeadingTracker`, x,y pairs in this space. */
+  spine?: readonly number[];
+};
+
+/**
+ * One enemy, drawn around 0,0 and facing up. The caller moves and turns it.
+ * Every pose is read off fields the sim already keeps, so this adds no state:
+ * the same enemy at the same clock always draws the same frame. Flat fills and
+ * strokes only, and a handful of nodes each, because the whole swarm is redrawn
+ * every display frame.
+ */
+export function EnemyBody({
+  enemy,
+  fill: baseFill,
+  stroke,
+  t,
+  near,
+  cloaked,
+  still,
+  lag,
+  spine = LEECH_STRAIGHT,
+}: EnemyBodyProps) {
+  const fill = enemy.flash ? FLASH : baseFill;
+  const wave = (speed: number, phase = 0) => (still ? 0 : Math.sin(t * speed + phase));
+  /** A pulse that rests at 0 half the time: bites, jabs, throbs. */
+  const beat = (speed: number) => (still ? 0 : Math.max(0, Math.sin(t * speed)));
+  /** Two waves that never line up, for motion that should look alive and not like a clock. */
+  const drift = (speed: number, phase = 0) =>
+    still ? 0 : (Math.sin(t * speed + phase) + 0.5 * Math.sin(t * speed * 2.3 + phase * 1.7)) / 1.5;
+  /** Mostly 0 with a short sharp spike now and then: a twitch. */
+  const twitch = (speed: number, phase = 0) => (still ? 0 : Math.max(0, Math.sin(t * speed + phase)) ** 8);
+  /** A heartbeat: a strong thump and a softer echo, once per `period` ticks. */
+  const thump = (period: number) => {
+    if (still) return 0;
+    const at = (((t / period) % 1) + 1) % 1;
+    return Math.exp(-(((at - 0.12) / 0.06) ** 2)) + 0.6 * Math.exp(-(((at - 0.34) / 0.07) ** 2));
+  };
+
+  switch (enemy.kind) {
+    case "mite": {
+      // Wing tips beat as it scuttles; it jabs forward once it reaches something.
+      const flap = wave(0.9);
+      const tipX = n(9.5 - flap * 1.3);
+      const tipY = n(9 + flap * 1.6);
+      return (
+        <g transform={`rotate(${n(wave(0.45) * 6)}) translate(0 ${n(near ? -beat(0.55) * 3.5 : 0)})`}>
+          <path
+            d={`M0,-12 L${tipX},${tipY} L0,${n(4 + flap)} L${-tipX},${tipY} Z`}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1.4"
+          />
+          <circle cy="-1" r={near ? 2.5 : 2} fill={DARK} />
+        </g>
+      );
+    }
+
+    case "raider": {
+      // Horns flex slowly on the march and snap shut like pincers in a fight.
+      const shut = near ? beat(0.6) : 0.5 + wave(0.1) * 0.5;
+      const tip = n(8 - shut * (near ? 6 : 2));
+      const bend = n(17 - shut * (near ? 5 : 1.5));
+      return (
+        <g transform={`rotate(${n(wave(0.22) * 3)}) translate(0 ${n(near ? -beat(0.6) * 2 : 0)})`}>
+          <path
+            d={`M9,-14 Q${bend},-22 ${tip},-27 M-9,-14 Q${-bend},-22 ${-tip},-27`}
+            fill="none"
+            stroke={stroke}
+            strokeWidth="2.6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M0,-18 L15,-10 L17,6 L9,18 L-9,18 L-17,6 L-15,-10 Z"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path d="M0,-8 V16 M-15,-1 H15" fill="none" stroke={stroke} strokeWidth="1.4" opacity="0.55" />
+          <path d="M3,-12 L9,-11 L8,-8 Z M-3,-12 L-9,-11 L-8,-8 Z" fill={near ? "#ffffff" : "#ffe1e5"} />
+        </g>
+      );
+    }
+
+    case "wisp": {
+      // Side fins flutter fast; the sensor slit blinks.
+      const flap = wave(1.1);
+      const root = n(7 + flap * 0.6);
+      const tip = n(11 + flap * 2.2);
+      const drop = n(4 - flap);
+      return (
+        <g transform={`translate(0 ${n(near ? -beat(0.7) * 3 : 0)})`}>
+          <path d="M0,-15 L5.5,0 L0,15 L-5.5,0 Z" fill={fill} stroke={stroke} strokeWidth="1.3" />
+          <path
+            d={`M${root},-4 L${tip},${drop} L${root},8 Z M${-root},-4 L${-tip},${drop} L${-root},8 Z`}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1"
+          />
+          <rect x="-1" y="-6" width="2" height={n(8 - beat(0.3) * 1.2)} fill={DARK} />
+        </g>
+      );
+    }
+
+    case "rusher": {
+      // Twin blades work open and shut as it hunts. On contact it stabs
+      // forward and the blades close on the same beat.
+      const shut = near ? beat(0.9) : 0.5 + wave(0.35) * 0.5;
+      const swing = n(14 - shut * 22);
+      return (
+        <g transform={`translate(0 ${n(near ? -beat(0.9) * 5 : -beat(0.5) * 1.5)})`}>
+          <path
+            d={RUSHER_BLADE}
+            transform={`rotate(${swing} 2 0)`}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+          />
+          <path
+            d={RUSHER_BLADE}
+            transform={`scale(-1 1) rotate(${swing} 2 0)`}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+          />
+          <path d="M0,-7 L3.4,0 L0,13 L-3.4,0 Z" fill={fill} stroke={stroke} strokeWidth="1.2" />
+          <circle cy="-1" r="1.4" fill={DARK} />
+        </g>
+      );
+    }
+
+    case "brute": {
+      // Each footfall dips the hull and throws a ring; the visor sweeps for targets.
+      const step = still ? 1 : (((t % 24) + 24) % 24) / 24;
+      const dip = Math.max(0, 1 - step * 5);
+      return (
+        <>
+          {!still && step < 0.6 && (
+            <circle
+              r={n(22 + step * 22)}
+              fill="none"
+              stroke={stroke}
+              strokeWidth="1.2"
+              opacity={n((0.6 - step) * 0.5)}
+            />
+          )}
+          <g transform={`scale(${1 + dip * 0.05})`}>
+            <polygon points={HEX_OUTER} fill={fill} stroke={stroke} strokeWidth="2.2" />
+            <polygon
+              points={HEX_INNER}
+              transform={`rotate(${n(still ? 0 : t * 1.5)})`}
+              fill="rgba(0,0,0,0.25)"
+              stroke={stroke}
+              strokeOpacity="0.55"
+              strokeWidth="1.3"
+            />
+            <path d={RIVETS} fill={stroke} />
+            <rect
+              x={n(-5 + wave(0.12) * 5)}
+              y="-3"
+              width="10"
+              height="3"
+              fill={near ? "#ff6b6b" : "#ffb4b4"}
+            />
+          </g>
+        </>
+      );
+    }
+
+    case "sapper": {
+      // A spinning mine. The fuse light blinks faster as it closes in, and the
+      // spikes fan out and strobe during the final dash.
+      const dashing = (enemy.dashTicks ?? 0) > 0;
+      const spin = still ? 0 : t * (dashing ? 0.45 : 0.1);
+      const reach = dashing ? 13 + beat(1.5) * 1.5 : 11;
+      let spikes = "";
+      for (let i = 0; i < 8; i++) {
+        const cos = Math.cos(spin + (i * Math.PI) / 4);
+        const sin = Math.sin(spin + (i * Math.PI) / 4);
+        spikes += `M${n(6 * cos)},${n(6 * sin)}L${n(reach * cos)},${n(reach * sin)}`;
+      }
+      const period = dashing ? 4 : near ? 8 : 24;
+      const lit = still || (((t % period) + period) % period) * 2 < period;
+      return (
+        <>
+          <path d={spikes} fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" />
+          <circle r={n(6.5 + (dashing ? beat(1.5) : 0))} fill={fill} stroke={stroke} strokeWidth="1.3" />
+          <circle r="2.6" fill={lit ? "#fff0c0" : "#7a1730"} />
+        </>
+      );
+    }
+
+    case "blight": {
+      // Four pods swell in turn around a turning star. On a node the star spins
+      // up, the whole frame heaves, and it spits spores forward into the rock.
+      const rotting = near && enemy.corruptTicks > 0;
+      const pods = BLIGHT_PODS.map(([x, y], i) =>
+        circlePath(x, y, 3.8 + wave(rotting ? 0.5 : 0.18, i * 1.57) * (rotting ? 1.3 : 0.7))
+      ).join("");
+      let spores = "";
+      if (rotting && !still) {
+        for (let i = 0; i < 3; i++) {
+          const flown = (((t / 18 + i / 3) % 1) + 1) % 1;
+          spores += circlePath(Math.sin(flown * 6 + i * 2) * 3, -17 - flown * 22, 2.2 * (1 - flown));
+        }
+      }
+      return (
+        <g transform={rotting ? `scale(${n2(1 + beat(0.5) * 0.08)})` : undefined}>
+          {spores && <path d={spores} fill={baseFill} opacity="0.85" />}
+          <polygon
+            points="13,0 0,13 -13,0 0,-13"
+            fill="rgba(155,240,185,0.18)"
+            stroke={stroke}
+            strokeWidth="1.5"
+          />
+          <path d={pods} fill={fill} stroke={stroke} strokeWidth="1.1" />
+          <path
+            d={BLIGHT_STAR}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1"
+            strokeLinejoin="round"
+            transform={`rotate(${n(still ? 0 : t * (rotting ? 9 : 2))}) scale(${n2(1 + (rotting ? beat(0.5) * 0.3 : wave(0.2) * 0.08))})`}
+          />
+          <circle r="1.6" fill="#123b24" />
+        </g>
+      );
+    }
+
+    case "leech": {
+      // A chain of segments, tail drawn first so the head sits on top. Where
+      // they are comes from the tracker, which drags each one behind the next.
+      // While it drains the city the mouth gapes and each gulp travels down
+      // the body.
+      const draining = near && !still;
+      const segments = [];
+      for (let i = LEECH_RADII.length - 1; i >= 0; i--) {
+        const gulp = draining ? Math.max(0, Math.sin(t * 0.4 - i * 1.1)) * 0.16 : 0;
+        segments.push(
+          <circle
+            key={i}
+            cx={n(spine[i * 2])}
+            cy={n(spine[i * 2 + 1])}
+            r={n(LEECH_RADII[i] * (1 + gulp))}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1.3"
+          />
+        );
+      }
+      const mouthX = n(spine[0]);
+      const mouthY = n(spine[1] - 2.5);
+      return (
+        <>
+          {segments}
+          <circle
+            cx={mouthX}
+            cy={mouthY}
+            r={n(4.6 + (draining ? beat(0.4) * 1.2 : 0))}
+            fill="#1e1b4b"
+            stroke={stroke}
+            strokeWidth="1"
+          />
+          <path
+            d={LEECH_TEETH}
+            fill="#e0e4ff"
+            transform={`translate(${mouthX} ${mouthY}) rotate(${n(still ? 0 : t * 4)})`}
+          />
+        </>
+      );
+    }
+
+    case "phantom": {
+      // Glides with a slow flex of its wings, and snaps them in to strike. The
+      // cloak itself is the caller's fade (`cloakAlpha`); here the outline only
+      // breaks into drifting dashes while it is hidden.
+      const sway = near ? beat(0.6) * 4 : wave(0.25);
+      return (
+        <>
+          <path
+            d={`M0,-15 L${n(12 - sway)},11 L0,${n(5 + sway * 0.8)} L${n(-12 + sway)},11 Z`}
+            fill={enemy.flash ? FLASH : "rgba(226,232,240,0.22)"}
+            stroke={stroke}
+            strokeWidth="1.6"
+            strokeDasharray={cloaked ? "3 3" : undefined}
+            strokeDashoffset={cloaked ? n(t * 0.5) : undefined}
+          />
+          <path
+            d="M-2.5,-3 L0,-8 L2.5,-3"
+            fill="none"
+            stroke={stroke}
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+        </>
+      );
+    }
+
+    case "zapper": {
+      // Two slim crescents around a live arc. As the bolt charges they pull
+      // apart, the arc thickens and an orb swells between them. On the shot
+      // they clap shut and the orb is gone.
+      const cooldown = (enemy.fireCooldown ?? 0) + lag;
+      const charge = still ? 0.6 : clamp01(1 - cooldown / ZAPPER.fireIntervalTicks);
+      const fired = !still && cooldown > ZAPPER.fireIntervalTicks - 8;
+      const gap = 3.5 + (fired ? -1 : charge * 2.5);
+      const crescent = (side: number) => {
+        const tip = n(side * gap);
+        const back = n(side * (gap + 9));
+        const belly = n(side * (gap + 3.5));
+        return `M${tip},-12 C${back},-8 ${back},8 ${tip},12 C${belly},5 ${belly},-5 ${tip},-12 Z`;
+      };
+      const seed = Math.floor(t / 2);
+      const kink = (i: number) =>
+        still ? (i === 1 ? -2.4 : 2.4) : (noise(seed, i) - 0.5) * (3 + charge * 4);
+      return (
+        <>
+          <path
+            d={crescent(1) + crescent(-1)}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          {!fired && (
+            <>
+              <polyline
+                points={`0,-10 ${n(kink(0))},-5 ${n(kink(1))},0 ${n(kink(2))},5 0,10`}
+                fill="none"
+                stroke="#fdf4ff"
+                strokeWidth={n(0.8 + charge)}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                opacity={n(0.35 + charge * 0.65)}
+              />
+              <circle r={n(0.8 + charge * 2.4)} fill={charge > 0.85 ? "#ffffff" : "#f6e3ff"} />
+            </>
+          )}
+        </>
+      );
+    }
+
+    case "warden": {
+      // Three claws circle the ring while it prowls. Latched on a worker it
+      // stops dead: the claws clamp, three tentacles lash around the host, and
+      // rings of stolen energy close in on the eye.
+      const latched = enemy.latchedWorkerId != null;
+      const clench = latched ? 0.7 + beat(0.5) * 0.3 : near ? beat(0.4) * 0.5 : 0;
+      const tip = 18 - clench * 7;
+      const base = 9 - clench * 2;
+      let claws = "";
+      let tendrils = "";
+      for (let i = 0; i < 3; i++) {
+        const turn = (i * 2 * Math.PI) / 3;
+        const at = (x: number, y: number, by = turn) =>
+          `${n(x * Math.cos(by) - y * Math.sin(by))},${n(x * Math.sin(by) + y * Math.cos(by))}`;
+        claws += `M${at(0, -tip)}L${at(4.5, -base)}L${at(-4.5, -base)}Z`;
+        if (latched) {
+          // Between the claws: a tentacle that lashes outward in an S.
+          const mid = turn + Math.PI / 3;
+          const lash = wave(0.3, i * 2.1) * 5;
+          tendrils += `M${at(0, -11, mid)}C${at(7 + lash, -15, mid)} ${at(-7 - lash, -21, mid)} ${at(lash * 0.8, -26, mid)}`;
+        }
+      }
+      const pull = (offset: number) => (((t / 22 + offset) % 1) + 1) % 1;
+      return (
+        <>
+          {latched &&
+            !still &&
+            [0, 0.5].map((offset) => (
+              <circle
+                key={offset}
+                r={n(24 - pull(offset) * 18)}
+                fill="none"
+                stroke="#f3e8ff"
+                strokeWidth="1.2"
+                strokeDasharray="2 4"
+                opacity={n(pull(offset) * 0.75)}
+              />
+            ))}
+          {latched && (
+            <path d={tendrils} fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
+          )}
+          <circle
+            r="11"
+            fill="rgba(96,40,150,0.35)"
+            stroke={stroke}
+            strokeWidth="2.6"
+            strokeDasharray={cloaked ? "4 3" : undefined}
+            strokeDashoffset={cloaked ? n(t * 0.5) : undefined}
+          />
+          <path
+            d={claws}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1.2"
+            transform={latched || still ? undefined : `rotate(${n(t * 2.5)})`}
+          />
+          <circle
+            r={n(3.4 + (latched ? beat(0.5) * 1.4 : wave(0.15) * 0.5))}
+            fill={latched ? "#ffffff" : "#f3e8ff"}
+          />
+        </>
+      );
+    }
+
+    case "corruptor": {
+      // A barbed seed that is alive. It inches along in stretches, rolls off the
+      // beat, and every thorn and hook keeps its own time, with the odd twitch.
+      // On a node the hooks bite down, the body heaves, the core beats like a
+      // heart and three roots creep out into the rock.
+      const rotting = near && enemy.corruptTicks > 0;
+      const pulse = thump(rotting ? 26 : 44);
+      const stretch = rotting ? pulse * 0.06 : drift(0.16) * 0.07;
+      const thorn = (i: number, rest: number) =>
+        n(rest + drift(0.21, i * 1.9) * 1.6 + pulse * (rotting ? 2 : 0.8) + twitch(0.09, i * 2.4) * 1.5);
+      const lift = (i: number) => n(drift(0.17, i * 2.7));
+      const hook = (side: number, phase: number) => {
+        const grip = clamp01(
+          rotting ? 0.75 + pulse * 0.25 : 0.5 + drift(0.23, phase) * 0.4 + twitch(0.11, phase) * 0.5
+        );
+        return `M${2 * side},-12 Q${n(side * (8 - grip * 3))},-17 ${n(side * (4.5 - grip * 3.5))},${n(-21 + grip * 1.5)}`;
+      };
+      const root = (from: number, lean: number, phase: number) => {
+        const reach = still ? 6 : Math.min(13, enemy.corruptTicks / (4 + phase));
+        return `M${from},-14 q${n(lean + drift(0.27, phase) * 2.5)},${n(-reach / 2)} ${n(lean * 0.6 + drift(0.19, phase + 1) * 2)},${n(-reach)}`;
+      };
+      return (
+        <g transform={`rotate(${n(drift(0.1) * (rotting ? 2 : 7))})`}>
+          {rotting && (
+            <path
+              d={root(0, 0, 0) + root(-2, -3.5, 1.3) + root(2, 3.5, 2.6)}
+              fill="none"
+              stroke={stroke}
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              opacity="0.8"
+            />
+          )}
+          <path
+            d={`M6.5,-4 L${thorn(0, 13)},${n(-7 - lift(0))} L8,0 Z M7.6,3 L${thorn(1, 14)},${n(4 + lift(1))} L7,8 Z M-6.5,-4 L${-thorn(2, 13)},${n(-7 - lift(2))} L-8,0 Z M-7.6,3 L${-thorn(3, 14)},${n(4 + lift(3))} L-7,8 Z`}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="1"
+            strokeLinejoin="round"
+          />
+          <path
+            d={hook(1, 0.4) + hook(-1, 2.6)}
+            fill="none"
+            stroke={stroke}
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <g transform={`scale(${n2(1 - stretch * 0.8)} ${n2(1 + stretch)})`}>
+            <path
+              d="M0,-15 C8,-9 10,2 6.5,9 C3.5,14 -3.5,14 -6.5,9 C-10,2 -8,-9 0,-15 Z"
+              fill={fill}
+              stroke={stroke}
+              strokeWidth="1.4"
+            />
+            <path
+              d="M0,-9 C3,-4 3,4 0,9 C-3,4 -3,-4 0,-9 Z"
+              fill="#2e1065"
+              transform={`scale(${n2(1 + pulse * 0.22)})`}
+            />
+            <circle cx={n(drift(0.13, 3) * 1.1)} cy={n(drift(0.11, 5) * 2.2)} r="1.5" fill="#f8e1ff" />
+          </g>
+        </g>
+      );
+    }
+  }
+}
+
+type EnemyWreckProps = {
+  /** 0 at the killing blow, 1 when the wreck is gone. */
+  progress: number;
+  radius: number;
+  /** Any number that differs per enemy, so the shards do not all fly the same way. */
+  seed: number;
+  stroke: string;
+  children: ReactNode;
+};
+
+/**
+ * A dying enemy breaks in two: the body is drawn twice, each copy cut to one
+ * half by the shared `enemy-half-*` clip paths in the field's defs, and the
+ * halves tumble apart while shards fly out. The caller fades the whole group.
+ */
+export function EnemyWreck({ progress, radius, seed, stroke, children }: EnemyWreckProps) {
+  const out = 1 - (1 - progress) ** 2;
+  const drift = n(out * radius * 0.55);
+  const tumble = n(out * 40);
+  let shards = "";
+  for (let i = 0; i < 5; i++) {
+    const a = seed * 1.7 + (i * 2 * Math.PI) / 5;
+    const from = radius * 0.4 + out * radius * 1.5;
+    shards += `M${n(from * Math.cos(a))},${n(from * Math.sin(a))}L${n((from + 3) * Math.cos(a))},${n((from + 3) * Math.sin(a))}`;
+  }
+  return (
+    <>
+      <g
+        transform={`translate(${-drift} ${n(drift * 0.3)}) rotate(${-tumble})`}
+        clipPath="url(#enemy-half-l)"
+      >
+        {children}
+      </g>
+      <g transform={`translate(${drift} ${n(-drift * 0.2)}) rotate(${tumble})`} clipPath="url(#enemy-half-r)">
+        {children}
+      </g>
+      <path d={shards} fill="none" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
+    </>
+  );
+}

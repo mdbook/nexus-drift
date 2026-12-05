@@ -32,7 +32,7 @@ Always start at [`AGENTS.md`](../../AGENTS.md) (procedural rules: docs / commits
 - [architecture.md](architecture.md) — core sim spine, project structure, reading order
 - [layout.md](layout.md) — responsive layout, HUD, tooltip and indicator conventions
 - [workers.md](workers.md) — worker AI, slot activation, evasion, death/reboot, corruption
-- [enemies.md](enemies.md) — combat kinds, archetypes, multi-class targeting, shields, warden
+- [enemies.md](enemies.md) — combat kinds, archetypes, multi-class targeting, shields, warden, enemy sprites / heading / animation clock
 - [defenses.md](defenses.md) — turrets, missile silos, scouts, sentinels, disable system
 - [economy.md](economy.md) — resources, mining, autobuy, prestige, city
 - [balance-log.md](balance-log.md) — audit trail of balance-constant changes (old→new, why, BEFORE/AFTER harness measurements)
