@@ -247,7 +247,8 @@ const CATEGORIES: WikiCategory[] = [
         lore: "Sappers are less enemies than payloads with legs. They angle toward the turret line, then close the gap in one committed dash. The charge is tuned for crews, not plating. It goes off the moment a worker is in reach, and every worker in the blast pays.",
         notes: [
           "Steers for the turret line, but the blast only triggers near workers and only hurts workers.",
-          "Closes distance in one explosive dash.",
+          "Closes distance in one explosive dash, and breaks into it the moment a turret has it in range.",
+          "Armor plating shrugs off most of each turret shot. Scouts and sentinels are the better answer.",
           "Dies on impact. The death is the attack.",
         ],
       },

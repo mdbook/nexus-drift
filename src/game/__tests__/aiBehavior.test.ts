@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ENEMY_AI, WORKER, WORKER_AI } from "@/game/balance";
+import { ENEMY_AI, ENEMY_SPECIAL, WORKER, WORKER_AI } from "@/game/balance";
 import { createInitialGameState, migrateGameState, SCHEMA_VERSION, spawnEnemy } from "@/game/factories";
 import { chooseFleeDirectionTarget, chooseWorkerTarget } from "@/game/ai/workerTargeting";
 import { killWorker } from "@/game/subsystems/combat";
 import { stepScouts } from "@/game/subsystems/scouts";
 import { stepSentinels } from "@/game/subsystems/sentinels";
+import { stepTurrets } from "@/game/subsystems/turrets";
 import { stepEnemies, stepWorkers } from "@/game/subsystems/movement";
 import { computeAndApplyGroupDispersal } from "@/game/subsystems/workerAI";
 import { pickEnemyTarget } from "@/game/targeting";
@@ -706,6 +707,57 @@ describe("ambusher dash", () => {
     expect(sapper.dashTicks).toBe(ENEMY_AI.ambusherDashDuration);
     stepEnemies(state);
     expect(sapper.dashTicks).toBe(ENEMY_AI.ambusherDashDuration - 1);
+  });
+
+  it("dashes instead of creeping inside a working turret's range", () => {
+    const moved = (turretWorks: boolean) => {
+      const state = baseState();
+      for (const a of state.agents) a.active = false;
+      const worker = state.agents[0];
+      worker.active = true;
+      worker.x = worker.tx = 600;
+      worker.y = worker.ty = 400;
+      state.upgrades.turret = 1;
+      const turret = state.turrets[0];
+      turret.x = 260;
+      turret.y = 300;
+      turret.range = 200;
+      turret.brokenTicks = turretWorks ? 0 : 50;
+      const sapper = addEnemy(state, { kind: "sapper", x: 300, y: 400, hp: 30, role: "combat" });
+      stepEnemies(state);
+      expect((sapper.dashTicks ?? 0) > 0).toBe(turretWorks);
+      return Math.hypot(sapper.x - 300, sapper.y - 400);
+    };
+    expect(moved(true)).toBeGreaterThan(moved(false) * 2);
+  });
+});
+
+describe("turret fire", () => {
+  const shoot = (kind: Enemy["kind"], wreck = false) => {
+    const state = baseState();
+    state.upgrades.turret = 1;
+    const turret = state.turrets[0];
+    turret.cooldown = 0;
+    turret.brokenTicks = 0;
+    turret.disabledTicks = 0;
+    const live = addEnemy(state, { kind, x: turret.x + 30, y: turret.y, hp: 500, role: "combat" });
+    const dead = wreck
+      ? addEnemy(state, { kind, x: turret.x + 5, y: turret.y, hp: 0, role: "combat" })
+      : null;
+    stepTurrets(state);
+    return { lost: 500 - live.hp, dead };
+  };
+
+  it("sapper plating takes only a share of each shot", () => {
+    const mite = shoot("mite").lost;
+    expect(mite).toBeGreaterThan(0);
+    expect(shoot("sapper").lost).toBeCloseTo(mite * ENEMY_SPECIAL.sapper.turretDamageTaken, 5);
+  });
+
+  it("never wastes a shot on a wreck", () => {
+    const { lost, dead } = shoot("mite", true);
+    expect(lost).toBeGreaterThan(0);
+    expect(dead?.hp).toBe(0);
   });
 });
 

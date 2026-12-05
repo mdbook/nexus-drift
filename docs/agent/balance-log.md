@@ -1066,3 +1066,39 @@ Paired workers-lost difference -0.1 (se 0.3): no measurable cost.
 | panic fix + breakout | 7.9          | 26.1        | 9432  | 99.8 (97)           |
 
 Paired workers-lost difference against before: -1.4 (se 1.0) for the panic fix, -1.0 (se 1.0) with the breakout. Fewer losses, slightly more mined, no retune needed. The breakout costs back a little of the panic fix's gain (pushing through means eating a hit) and reads far better on the field.
+
+---
+
+## 4.29.0 - Sappers dash under turret fire, armor plating, no shots on wrecks
+
+**Finding 1 (operator report).** Turrets made sappers irrelevant. On the late-game preset about 4% of sappers reached a worker; in a normal 8.3 h run about 11%.
+
+**Finding 2 (cloak audit).** Turrets could pick an enemy that died earlier in the same tick, and scouts chased dead corruptors, so shots went into wrecks for up to 18 ticks.
+
+**Change.** Turret and scout targeting skip enemies with `hp <= 0`. A sapper inside the range of a working turret (`ENEMY_SPECIAL.sapper.dashUnderFire`) starts the normal ambusher dash instead of creeping, and takes only `ENEMY_SPECIAL.sapper.turretDamageTaken` of each turret shot.
+
+**Speed alone does nothing.** Late-game preset, 6 seeds, 40 minutes: an under-fire speed scale of 1.0, 1.8, 2.6 or 3.5 left sapper detonations at 38-51 of about 1200 (base 46 of 1144). Late turrets one-shot a sapper, so only damage taken moves it.
+
+**Measurement, late-game preset** (6 seeds, 40 minutes, sapper detonations / spawned):
+
+| turretDamageTaken | detonations    | turret hp lost | prestige |
+| ----------------- | -------------- | -------------- | -------- |
+| 1 (before)        | 46/1144 (4%)   | 13             | 6.7      |
+| 0.25              | 108/1251 (9%)  | 6              | 8.2      |
+| 0.15              | 124/1185 (10%) | 96             | 6.8      |
+| 0.08              | 114/1138 (10%) | 469            | 5.8      |
+
+It tops out near 10% because scouts and sentinels kill the rest.
+
+**Measurement, normal run** (seeds 1 and 7, 900000 ticks = 8.3 h, all with the dash):
+
+| turretDamageTaken   | detonations    | turrets broken | workers lost | prestige | first prestige |
+| ------------------- | -------------- | -------------- | ------------ | -------- | -------------- |
+| 1, no dash (before) | 357/3211 (11%) | 47.5           | 23.0         | 113      | 4.2 h          |
+| 0.35                | 511/3083 (17%) | 41.0           | 23.5         | 91       | 4.6 h          |
+| 0.25                | 489/3254 (15%) | 61.0           | 26.5         | 94       | 4.2 h          |
+| 0.15                | 597/3034 (20%) | 67.0           | 24.0         | 79       | 4.5 h          |
+
+**Early game** (16 seeds, 40 minutes, value 0.15): workers lost 7.8 vs 7.9 on 4.28.0 (paired -0.1, se 0.3), core levels 25.6 vs 26.1, mined 9259 vs 9432. Sappers arrive from tier 4, so the opening barely moves.
+
+**Chosen:** 0.25 (operator pick). About 1 in 7 sappers get through in a long game, first prestige unchanged, prestige earned about 17% lower over 8.3 h. 0.15 hit 1 in 5 but cost about 30% of prestige and 20 minutes to the first one. The early-game check above ran at 0.15, the harder value, so 0.25 is no worse there.
