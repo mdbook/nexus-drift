@@ -3,7 +3,7 @@ import { HAULING, WORKER } from "@/game/balance";
 import type { SteerCommand, WorkerController } from "@/game/control";
 import { createInitialGameState, migrateGameState } from "@/game/factories";
 import type { Agent, GameState, WorkerKind } from "@/game/types";
-import { type EnemyMemory, observeWorker } from "@/sim/neural/observe";
+import { type EnemyMemory, OBS_RANGE, observeWorker } from "@/sim/neural/observe";
 
 /**
  * A reinforcement-learning environment around the real sim: one worker is steered by
@@ -33,6 +33,8 @@ export type StepInfo = {
   damage: number;
   deaths: number;
   corrupted: number;
+  /** Distance closed on the current goal (nearest node while the pack has room, else home), in `OBS_RANGE` units. */
+  progress: number;
 };
 
 export type StepResult = {
@@ -50,8 +52,13 @@ export const REWARD = {
   damagePerMaxHp: 1,
   death: 2,
   corrupted: 3,
+  /**
+   * Shaping: per `OBS_RANGE` of distance closed on the goal. Banking alone is too sparse a
+   * signal (the first PPO run learned to stand still); this points the way to the next pack.
+   */
+  progress: 0.5,
   /** Per step, scaled by 1 - cos(turn angle): discourages twitchy steering. */
-  turn: 0.01,
+  turn: 0.002,
 } as const;
 
 export class NeuralWorkerEnv {
@@ -124,7 +131,7 @@ export class NeuralWorkerEnv {
   }
 
   private advance(control: WorkerController | undefined): StepInfo {
-    const info: StepInfo = { banked: 0, picked: 0, damage: 0, deaths: 0, corrupted: 0 };
+    const info: StepInfo = { banked: 0, picked: 0, damage: 0, deaths: 0, corrupted: 0, progress: 0 };
     const capacity = HAULING.capacity[this.agent.kind];
     for (let i = 0; i < this.repeat; i++) {
       const before = this.agent;
@@ -132,6 +139,7 @@ export class NeuralWorkerEnv {
       const hp0 = before.hp;
       const rebooting0 = before.rebootTicks > 0;
       const corrupted0 = before.corrupted;
+      const goal0 = goalOf(this.state, before);
       this.state = advanceGame(this.state, undefined, control);
       if (!this.enemies) this.state.enemies = [];
       this.ticks++;
@@ -142,6 +150,10 @@ export class NeuralWorkerEnv {
       else if (after.cargoLoad < load0 && after.rebootTicks === 0 && !after.corrupted)
         info.banked += (load0 - after.cargoLoad) / capacity;
       if (!rebooting0 && after.hp < hp0) info.damage += (hp0 - after.hp) / after.maxHp;
+      // Only while the goal holds still: a goal switch (pack filled, banked, a nearer node) is not progress.
+      const goal1 = goalOf(this.state, after);
+      if (goal0.key === goal1.key && !rebooting0 && after.rebootTicks === 0 && !after.corrupted)
+        info.progress += (goal0.dist - goal1.dist) / OBS_RANGE;
     }
     return info;
   }
@@ -152,7 +164,8 @@ export class NeuralWorkerEnv {
       info.picked * REWARD.pickupPerPack -
       info.damage * REWARD.damagePerMaxHp -
       info.deaths * REWARD.death -
-      info.corrupted * REWARD.corrupted -
+      info.corrupted * REWARD.corrupted +
+      info.progress * REWARD.progress -
       turn * REWARD.turn;
     return {
       obs: observeWorker(this.state, this.agent, this.memory),
@@ -170,4 +183,20 @@ function turnCost(a: SteerCommand, b: SteerCommand): number {
   const mb = Math.hypot(b.dx, b.dy);
   if (ma < 1e-6 || mb < 1e-6 || a.throttle <= 0 || b.throttle <= 0) return 0;
   return 1 - (a.dx * b.dx + a.dy * b.dy) / (ma * mb);
+}
+
+/** Where the worker should be heading: home with a full pack, otherwise the nearest node. */
+function goalOf(state: GameState, agent: Agent): { key: number; dist: number } {
+  if (agent.cargoLoad >= HAULING.capacity[agent.kind])
+    return { key: -1, dist: Math.hypot(agent.homeX - agent.x, agent.homeY - agent.y) };
+  let key = -2;
+  let best = Infinity;
+  for (const node of state.nodes) {
+    const d = Math.hypot(node.x - agent.x, node.y - agent.y);
+    if (d < best) {
+      best = d;
+      key = node.id;
+    }
+  }
+  return { key, dist: Number.isFinite(best) ? best : 0 };
 }

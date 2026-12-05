@@ -80,6 +80,26 @@ describe("NeuralWorkerEnv", () => {
     expect(banked).toBeGreaterThan(1);
   });
 
+  it("pays shaping for closing on the nearest node and charges it for backing off", () => {
+    const env = new NeuralWorkerEnv();
+    env.reset({ seed: 5, enemies: false });
+    const toward = () => {
+      const a = env.agent;
+      const node = env.state.nodes.reduce((best, n) =>
+        Math.hypot(n.x - a.x, n.y - a.y) < Math.hypot(best.x - a.x, best.y - a.y) ? n : best
+      );
+      return [node.x - a.x, node.y - a.y] as const;
+    };
+    const [tx, ty] = toward();
+    const closer = env.step([tx, ty, 1]);
+    expect(closer.info.progress).toBeGreaterThan(0);
+    expect(closer.reward).toBeGreaterThan(0);
+    const [bx, by] = toward();
+    const away = env.step([-bx, -by, 1]);
+    expect(away.info.progress).toBeLessThan(0);
+    expect(env.step([0, 0, 0]).info.progress).toBeCloseTo(0, 1);
+  });
+
   it("labels scripted moves as unit headings with throttle in [0, 1]", () => {
     const env = new NeuralWorkerEnv();
     env.reset({ seed: 11, episodeTicks: 800 });
