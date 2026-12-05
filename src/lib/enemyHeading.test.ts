@@ -63,6 +63,35 @@ describe("HeadingTracker", () => {
     expect(Math.abs(pose.deg)).toBeLessThan(15);
   });
 
+  it("drags a leech's body behind its head like a chain", () => {
+    const game = fieldWith("leech", 200, 200);
+    const leech = game.enemies[0];
+    const tracker = new HeadingTracker();
+    tracker.update(game, 0);
+    // Crawl a quarter circle so the body has to bend.
+    for (let t = 1; t <= 60; t++) {
+      const a = (t / 60) * (Math.PI / 2);
+      leech.x = 200 + Math.sin(a) * 80;
+      leech.y = 200 - (1 - Math.cos(a)) * 80;
+      tracker.update(game, t);
+    }
+    const spine = [...tracker.update(game, 61).get(leech.id)!.spine!];
+    expect(spine).toHaveLength(12);
+    // Every link keeps its length, head first: 9, 8, 7, 6, 5.
+    [9, 8, 7, 6, 5].forEach((link, i) => {
+      const gap = Math.hypot(spine[2 * i + 2] - spine[2 * i], spine[2 * i + 3] - spine[2 * i + 1]);
+      expect(gap).toBeCloseTo(link, 6);
+    });
+    // The tail is off to one side of the head's line: the body bent through the turn.
+    expect(Math.abs(spine[10])).toBeGreaterThan(2);
+    // Drawing the same frame again moves nothing.
+    const again = tracker.update(game, 61).get(leech.id)!.spine!;
+    again.forEach((value, i) => expect(value).toBeCloseTo(spine[i], 9));
+    // Other kinds carry no spine.
+    const mite = fieldWith("mite", 10, 10);
+    expect(new HeadingTracker().update(mite, 0).get(mite.enemies[0].id)!.spine).toBeUndefined();
+  });
+
   it("snaps with no easing for reduced motion and forgets enemies that left", () => {
     const game = fieldWith("wisp", 100, 100);
     const tracker = new HeadingTracker();

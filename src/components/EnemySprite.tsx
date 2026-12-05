@@ -48,14 +48,14 @@ const BLIGHT_PODS = [
 ] as const;
 const BLIGHT_STAR = "M0,-7 Q1.6,-1.6 7,0 Q1.6,1.6 0,7 Q-1.6,1.6 -7,0 Q-1.6,-1.6 0,-7 Z";
 const RUSHER_BLADE = "M2.5,2 Q13,0 5.5,-15 Q7.5,-5 1.5,-3 Z";
-const RUSHER_CHOP_TICKS = 28;
+export const RUSHER_CHOP_TICKS = 28;
 /**
  * One rusher chop, `at` running 0..1: -1 is wound back with the blades spread,
  * 1 is slammed shut. The speed never jumps: an eased wind-up, then the blades
  * are let go like a spring (they speed up into the bite, overshoot a touch and
  * settle), then an eased release.
  */
-const rusherChop = (at: number) => {
+export const rusherChop = (at: number) => {
   const wound = 0.42;
   if (at < wound) return -ease(at / wound);
   const ticks = (at - wound) * RUSHER_CHOP_TICKS;
@@ -500,21 +500,11 @@ export function EnemyBody({
 
     case "warden": {
       // Three claws circle the ring while it prowls. Latched on a worker it
-      // stops dead and opens wide: the ring stretches around its host and three
-      // tentacles lash outward. The claws biting into the host and the energy
-      // it draws off are `WardenGrip`, which the field draws over the worker.
+      // stops dead and opens wide: the ring stretches around its host. The
+      // claws and tentacles that hold the host, and the energy it draws off,
+      // are `WardenGrip`, which the field draws over the worker.
       if (enemy.latchedWorkerId != null) {
-        let tendrils = "";
-        for (let i = 0; i < 3; i++) {
-          const lash = wave(0.3, i * 2.1) * 5;
-          tendrils += `M${spun(0, -WARDEN_GRIP_R, i, 0.5)}C${spun(7 + lash, -27, i, 0.5)} ${spun(-7 - lash, -33, i, 0.5)} ${spun(lash * 0.8, -38, i, 0.5)}`;
-        }
-        return (
-          <>
-            <path d={tendrils} fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
-            <circle r={WARDEN_GRIP_R} fill="rgba(96,40,150,0.35)" stroke={stroke} strokeWidth="2.6" />
-          </>
-        );
+        return <circle r={WARDEN_GRIP_R} fill="rgba(96,40,150,0.35)" stroke={stroke} strokeWidth="2.6" />;
       }
       const clench = near ? beat(0.4) * 0.5 : 0;
       const tip = 18 - clench * 7;
@@ -619,32 +609,65 @@ type WardenGripProps = {
   still: boolean;
 };
 
+/** How far round the host each tentacle curls, in radians, and where its tip holds on. */
+const WARDEN_ARM = { sweep: 1.5, tip: 9, points: 12 };
+
 /**
- * The part of a latched warden that lies over its host: three claws that reach
- * in from the ring and squeeze, motes of energy drawn out along each claw, and
- * the eye, which has moved out onto the ring and swells with every gulp. Drawn
- * around 0,0 like `EnemyBody`, in a layer above the workers.
+ * A point `along` (0 at the ring, 1 at the tip stuck to the host) the warden's
+ * `i`th tentacle. Both ends are pinned, so only the slack in between moves: two
+ * ripples of different length and speed run down it, which never quite repeat.
+ */
+function wardenArm(i: number, along: number, t: number, still: boolean): [number, number] {
+  const slack = Math.sin(along * Math.PI);
+  const ripple = still
+    ? 0
+    : 0.2 * Math.sin(t * 0.19 - along * 4.5 + i * 2.1) + 0.11 * Math.sin(t * 0.43 - along * 8 + i * 1.3);
+  const swell = still ? 0 : 1.4 * Math.sin(t * 0.13 + along * 3 + i * 4.2);
+  const angle = ((i + 0.5) * 2 * Math.PI) / 3 + WARDEN_ARM.sweep * along + slack * ripple;
+  const r = WARDEN_GRIP_R - (WARDEN_GRIP_R - WARDEN_ARM.tip) * along + slack * swell;
+  return [r * Math.sin(angle), -r * Math.cos(angle)];
+}
+
+/**
+ * The part of a latched warden that lies over its host. Three short claws bite
+ * in from the ring, and between them three tentacles curl round the host and
+ * hold on to it, rippling along their length. Motes of energy run up each
+ * tentacle from the host to the ring, and the eye, which has moved out onto the
+ * ring, swells as it feeds. Drawn around 0,0 like `EnemyBody`, in a layer above
+ * the workers.
  */
 export function WardenGrip({ fill, stroke, t, still }: WardenGripProps) {
   const squeeze = still ? 0.5 : 0.5 - 0.5 * Math.cos(t * 0.3);
-  const tip = 12.5 - squeeze * 3.5;
+  const tip = 16.5 - squeeze * 2;
   let claws = "";
-  let motes = "";
+  let arms = "";
+  let dots = "";
   for (let i = 0; i < 3; i++) {
     claws += `M${spun(0, -tip, i)}L${spun(4.5, -WARDEN_GRIP_R, i)}L${spun(-4.5, -WARDEN_GRIP_R, i)}Z`;
+    for (let k = 0; k <= WARDEN_ARM.points; k++) {
+      const [x, y] = wardenArm(i, k / WARDEN_ARM.points, t, still);
+      arms += `${k ? "L" : "M"}${n(x)},${n(y)}`;
+    }
+    // The sucker on the host, then the motes it is drawing off.
+    dots += circlePath(...wardenArm(i, 1, t, still), 1.7);
     if (still) continue;
     for (let k = 0; k < 2; k++) {
-      const drawn = (((t / 20 + k / 2 + i / 3) % 1) + 1) % 1;
-      const [x, y] = spun(0, -(4 + drawn * 15), i)
-        .split(",")
-        .map(Number);
-      motes += circlePath(x, y, 0.5 + 1.2 * Math.sin(drawn * Math.PI));
+      const drawn = (((t / 24 + k / 2 + i / 3) % 1) + 1) % 1;
+      dots += circlePath(...wardenArm(i, 1 - drawn, t, still), 0.4 + 1.1 * Math.sin(drawn * Math.PI));
     }
   }
   return (
     <g data-warden-grip="">
       <path d={claws} fill={fill} stroke={stroke} strokeWidth="1.2" strokeLinejoin="round" />
-      {motes && <path d={motes} fill="#f3e8ff" />}
+      <path
+        d={arms}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d={dots} fill="#f3e8ff" />
       <circle cy={-WARDEN_GRIP_R} r={n(3.2 + squeeze * 1.2)} fill="#ffffff" stroke={stroke} strokeWidth="1" />
     </g>
   );
