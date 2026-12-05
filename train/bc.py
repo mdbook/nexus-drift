@@ -23,6 +23,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--pool", default=None)
     p.add_argument("--procs", type=int, default=6)
+    p.add_argument("--remote", action="append", default=[], help="host:port of a server.ts --listen, one per process (repeatable)")
     p.add_argument("--envs", type=int, default=8)
     p.add_argument("--steps", type=int, default=3000, help="scripted steps per env")
     p.add_argument("--episode-ticks", type=int, default=6000)
@@ -34,7 +35,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(a.seed)
 
-    env = NodeVecEnv(a.procs, a.envs, a.pool, {"episodeTicks": a.episode_ticks}, seed=a.seed)
+    env = NodeVecEnv(a.procs, a.envs, a.pool, {"episodeTicks": a.episode_ticks}, seed=a.seed, remotes=a.remote)
     env.reset()
     xs, ys = [], []
     t0 = time.time()

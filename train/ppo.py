@@ -27,6 +27,7 @@ def main() -> None:
     p.add_argument("--pool", default=None)
     p.add_argument("--init", default=None, help="bc.pt or a ppo checkpoint to start from")
     p.add_argument("--procs", type=int, default=6)
+    p.add_argument("--remote", action="append", default=[], help="host:port of a server.ts --listen, one per process (repeatable)")
     p.add_argument("--envs", type=int, default=8)
     p.add_argument("--rollout", type=int, default=256)
     p.add_argument("--updates", type=int, default=2000)
@@ -55,7 +56,7 @@ def main() -> None:
     opts = {"episodeTicks": a.episode_ticks, "enemies": not calm}
     if a.reward:
         opts["reward"] = json.loads(a.reward)
-    env = NodeVecEnv(a.procs, a.envs, a.pool, opts, seed=a.seed)
+    env = NodeVecEnv(a.procs, a.envs, a.pool, opts, seed=a.seed, remotes=a.remote)
     ck = torch.load(a.init, weights_only=False) if a.init else None
     discrete = ck.get("discrete", False) if ck else a.discrete
     model = ActorCritic(env.obs_dim, discrete=discrete)

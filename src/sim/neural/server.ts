@@ -4,20 +4,28 @@
  * episode ends; the reply then carries the final observation in `final[i]`.
  *
  *   {"op":"config","n":4,"seed":1,"pool":"snapshots.jsonl","opts":{...EnvOpts}}  -> {"obsDim":187,"pool":120}
+ *     ("poolLines":[...] instead of "pool" sends the snapshots inline; remote trainers use it)
  *   {"op":"opts","opts":{...}}                       -> {"ok":true}     (applies from each env's next reset)
  *   {"op":"reset"}                                    -> {"obs":[[..],..]}
  *   {"op":"step","actions":[[dx,dy,throttle],..]}     -> {"obs","reward","truncated","final","info"}
  *   {"op":"scripted"}                                 -> same, plus "action" and "actedOn" (imitation data)
  *
  * Run: npx tsx src/sim/neural/server.ts
+ *
+ * Network mode, for sims on other machines: `--listen <port>` (or `<host:port>`) accepts TCP
+ * connections and runs one stdin/stdout server process per connection, so a trainer opens one
+ * connection per process it wants on that box. Inline `poolLines` only: a network client can
+ * not name files to read.
  */
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import { type Action, type EnvOpts, NeuralWorkerEnv, type StepResult } from "@/sim/neural/env";
 import { OBS_DIM } from "@/sim/neural/observe";
 
 type Request =
-  | { op: "config"; n: number; seed?: number; pool?: string | null; opts?: EnvOpts }
+  | { op: "config"; n: number; seed?: number; pool?: string | null; poolLines?: string[]; opts?: EnvOpts }
   | { op: "opts"; opts: EnvOpts }
   | { op: "reset" }
   | { op: "step"; actions: Action[] }
@@ -69,11 +77,15 @@ function handle(req: Request): unknown {
     case "config":
       opts = req.opts ?? {};
       rngState = req.seed ?? 1;
-      pool = req.pool
-        ? readFileSync(req.pool, "utf8")
-            .split("\n")
-            .filter((line) => line.trim())
-        : [];
+      if (req.pool && process.env.NEURAL_NO_POOL_FILES)
+        throw new Error("pool files are off here; send poolLines");
+      pool = req.poolLines
+        ? req.poolLines
+        : req.pool
+          ? readFileSync(req.pool, "utf8")
+              .split("\n")
+              .filter((line) => line.trim())
+          : [];
       envs = Array.from({ length: req.n }, () => new NeuralWorkerEnv());
       return { obsDim: OBS_DIM, pool: pool.length };
     case "opts":
@@ -94,14 +106,43 @@ function handle(req: Request): unknown {
   }
 }
 
-const rl = createInterface({ input: process.stdin });
-rl.on("line", (line) => {
-  if (!line.trim()) return;
-  let reply: unknown;
-  try {
-    reply = handle(JSON.parse(line) as Request);
-  } catch (err) {
-    reply = { error: err instanceof Error ? err.message : String(err) };
-  }
-  process.stdout.write(JSON.stringify(reply) + "\n");
-});
+function serveStdio() {
+  const rl = createInterface({ input: process.stdin });
+  rl.on("line", (line) => {
+    if (!line.trim()) return;
+    let reply: unknown;
+    try {
+      reply = handle(JSON.parse(line) as Request);
+    } catch (err) {
+      reply = { error: err instanceof Error ? err.message : String(err) };
+    }
+    process.stdout.write(JSON.stringify(reply) + "\n");
+  });
+}
+
+function serveTcp(listen: string) {
+  const [host, port] = listen.includes(":") ? listen.split(":") : ["0.0.0.0", listen];
+  const server = createServer((socket) => {
+    // Re-run this script in stdio mode, with the same loader flags (tsx) this process got.
+    const child = spawn(process.execPath, [...process.execArgv, process.argv[1]], {
+      stdio: ["pipe", "pipe", "inherit"],
+      env: { ...process.env, NEURAL_NO_POOL_FILES: "1" },
+    });
+    socket.pipe(child.stdin);
+    child.stdout.pipe(socket);
+    child.stdin.on("error", () => socket.destroy());
+    socket.on("error", () => child.kill());
+    socket.on("close", () => child.kill());
+    child.on("exit", () => socket.destroy());
+  });
+  server.listen(Number(port), host, () => {
+    const addr = server.address();
+    console.error(
+      `neural env server listening on ${host}:${typeof addr === "object" && addr ? addr.port : port}`
+    );
+  });
+}
+
+const listenAt = process.argv.indexOf("--listen");
+if (listenAt >= 0) serveTcp(process.argv[listenAt + 1]);
+else serveStdio();

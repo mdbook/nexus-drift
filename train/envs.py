@@ -1,8 +1,12 @@
-"""Vectorized client for src/sim/neural/server.ts: a few Node processes, each hosting a batch of envs."""
+"""Vectorized client for src/sim/neural/server.ts: a few Node processes, each hosting a batch of envs.
+
+Processes are local children (`procs`) and/or TCP connections to `server.ts --listen` on other machines
+(`remotes`, one "host:port" entry per process; repeat an entry to open more there)."""
 
 from __future__ import annotations
 
 import json
+import socket
 import subprocess
 from pathlib import Path
 
@@ -11,24 +15,50 @@ import numpy as np
 REPO = Path(__file__).resolve().parent.parent
 
 
+class _Local:
+    def __init__(self) -> None:
+        self.proc = subprocess.Popen(
+            # node + tsx's CLI directly: works on Windows (where npx is a .cmd) and skips the npm exec wrapper.
+            ["node", "node_modules/tsx/dist/cli.mjs", "src/sim/neural/server.ts"],
+            cwd=REPO,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        self.w, self.r = self.proc.stdin, self.proc.stdout
+
+    def close(self) -> None:
+        self.w.close()
+        self.proc.wait(timeout=10)
+
+
+class _Remote:
+    def __init__(self, addr: str) -> None:
+        host, port = addr.rsplit(":", 1)
+        self.sock = socket.create_connection((host, int(port)), timeout=600)
+        self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.w = self.r = self.sock.makefile("rw", encoding="utf-8", newline="\n")
+
+    def close(self) -> None:
+        self.w.close()
+        self.sock.close()
+
+
 class NodeVecEnv:
-    def __init__(self, procs: int, envs_per_proc: int, pool: str | None, opts: dict, seed: int = 1):
-        self.n = procs * envs_per_proc
+    def __init__(
+        self, procs: int, envs_per_proc: int, pool: str | None, opts: dict, seed: int = 1, remotes: list[str] | None = None
+    ):
+        self.procs = [_Local() for _ in range(procs)] + [_Remote(a) for a in remotes or []]
+        self.n = len(self.procs) * envs_per_proc
         self.per = envs_per_proc
-        self.procs = [
-            subprocess.Popen(
-                # node + tsx's CLI directly: works on Windows (where npx is a .cmd) and skips the npm exec wrapper.
-                ["node", "node_modules/tsx/dist/cli.mjs", "src/sim/neural/server.ts"],
-                cwd=REPO,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                text=True,
-                bufsize=1,
-            )
-            for _ in range(procs)
-        ]
+        lines = [line for line in Path(pool).read_text().splitlines() if line.strip()] if pool and remotes else None
         replies = self._all(
-            [{"op": "config", "n": envs_per_proc, "seed": seed * 1000 + i, "pool": pool, "opts": opts} for i in range(procs)]
+            [
+                {"op": "config", "n": envs_per_proc, "seed": seed * 1000 + i, "opts": opts}
+                | ({"poolLines": lines} if isinstance(p, _Remote) and lines else {"pool": pool})
+                for i, p in enumerate(self.procs)
+            ]
         )
         self.obs_dim = replies[0]["obsDim"]
         self.pool_size = replies[0]["pool"]
@@ -36,11 +66,11 @@ class NodeVecEnv:
     def _all(self, reqs: list[dict]) -> list[dict]:
         # Write every request first so the processes work in parallel, then collect.
         for proc, req in zip(self.procs, reqs):
-            proc.stdin.write(json.dumps(req) + "\n")
-            proc.stdin.flush()
+            proc.w.write(json.dumps(req) + "\n")
+            proc.w.flush()
         out = []
         for proc in self.procs:
-            line = proc.stdout.readline()
+            line = proc.r.readline()
             if not line:
                 raise RuntimeError("env server exited")
             reply = json.loads(line)
@@ -86,5 +116,4 @@ class NodeVecEnv:
 
     def close(self) -> None:
         for proc in self.procs:
-            proc.stdin.close()
-            proc.wait(timeout=10)
+            proc.close()

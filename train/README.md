@@ -53,4 +53,20 @@ train/.venv/bin/python train/ppo.py --procs 2 --envs 2 --rollout 32 --updates 3 
 
 `--procs` Node processes times `--envs` envs each is the batch. The sim is the bottleneck (about 1.5k ticks/s per core, 4 ticks per decision), so set `--procs` near your free core count. `--calm-updates` is how long PPO trains with enemies wiped before switching them on. Reward weights live in `REWARD` in [`env.ts`](../src/sim/neural/env.ts). `ppo.py --discrete` swaps continuous steering for 9 choices (stand still, or full speed toward one of 8 compass headings); `policy.json` then carries the action table and play takes the top logit. `ppo.py --reward '{"progress": 5}'` overrides individual weights for one run without editing code. To end a PPO run early, `touch <out>/STOP`: it saves `ckpt.pt` and `policy.json` after the current update and exits. `--help` on either script lists the rest.
 
+### Sims on other machines
+
+The trainer can drive sim processes on other boxes over TCP. On each box (repo checked out, `npm ci` done, Node 20+):
+
+```bash
+node node_modules/tsx/dist/cli.mjs src/sim/neural/server.ts --listen 7790
+```
+
+Then add one `--remote host:7790` per process you want there (repeat it), on top of or instead of local `--procs`:
+
+```bash
+train/.venv/bin/python train/ppo.py --pool train/data/pool.jsonl --procs 3 --remote box-a:7790 --remote box-a:7790 --remote box-b:7790 --out train/runs/ppo1
+```
+
+Each connection gets its own Node process on that box (about one core). Pool snapshots go over the wire, so the boxes need no `train/data/`. The server runs whatever sim requests it gets, so keep the port on a trusted network.
+
 `train/data/` and `train/runs/` are gitignored.
