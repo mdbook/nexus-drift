@@ -3,6 +3,7 @@ import {
   FLUX_UPGRADE_COST,
   GEM_UPGRADE_COST,
   ORE_UPGRADE_COST,
+  TRADE,
   UPGRADES,
   WORKER_DEFENSE,
 } from "@/game/balance";
@@ -202,6 +203,17 @@ export const upgradeDefs: UpgradeDef[] = [
       "Workers jolt every enemy that touches them, and turrets pick those enemies first. Harder jolts per level (costs gems).",
     minTier: 1,
     maxLevel: WORKER_DEFENSE.shock.maxLevel,
+  },
+  {
+    key: "trade",
+    label: "Trade Post",
+    // 4.19.0: paid in the two resources that pile up, and it sells them.
+    baseCost: { ore: UPGRADES.trade.baseCost, energy: ENERGY_UPGRADE_COST.trade },
+    growth: UPGRADES.trade.growth,
+    effectText:
+      "Sells spare ore, gems and energy for gold, one shipment at a time. It never touches what your next upgrades need. Better prices per level (costs ore + energy).",
+    minTier: TRADE.minTier,
+    maxLevel: TRADE.maxLevel,
   },
 ];
 

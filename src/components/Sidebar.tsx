@@ -3,12 +3,14 @@ import { AlertTriangle, Bot, TrendingUp } from "lucide-react";
 import { ActivityLog } from "@/components/ActivityLog";
 import { onTabs, type MobileTab } from "@/lib/mobileTabs";
 import { StatTile, UpgradeTile } from "@/components/HudPrimitives";
+import { TradeControl } from "@/components/TradeControl";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
 import { idleModeButtonClass, idleModeDotClass, isIdleModeActive } from "@/components/idleModeButton";
 import { TICK_MS } from "@/game/constants";
 import { nextGoal } from "@/game/nextGoal";
+import { tradeOffer } from "@/game/subsystems/trade";
 import { formatWait, purchaseFailReason, secondsUntilAffordable, visibleUpgradeDefs } from "@/game/purchases";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
 import { formatUpgradeCost, nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
@@ -30,6 +32,8 @@ type SidebarProps = {
   onPurchase: (key: UpgradeKey) => void;
   onToggleAuto: (key: UpgradeKey) => void;
   onSetAutoMaster: (master: AutoMaster) => void;
+  onSellSurplus: () => void;
+  onToggleTradeAuto: () => void;
   /** Which panel shows on phones, where the sidebar is split across tabs. */
   mobileTab: MobileTab;
 };
@@ -42,6 +46,8 @@ export const Sidebar = memo(function Sidebar({
   onPurchase,
   onToggleAuto,
   onSetAutoMaster,
+  onSellSurplus,
+  onToggleTradeAuto,
   mobileTab,
 }: SidebarProps) {
   const spawnCadenceSeconds = (derived.progression.spawnIntervalTicks * TICK_MS) / 1000;
@@ -95,6 +101,26 @@ export const Sidebar = memo(function Sidebar({
           </div>
           <Progress value={stabilityPct} className="mt-1.5 h-2 bg-white/10" />
         </div>
+
+        {game.upgrades.trade > 0 && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span className="whitespace-nowrap text-[11px] uppercase tracking-[0.2em] text-white/40">
+              Trade
+              {game.tradeLastGold > 0 && (
+                <span className="ml-2 normal-case tracking-normal text-white/60">
+                  last +{fmt(game.tradeLastGold)} G
+                </span>
+              )}
+            </span>
+            <TradeControl
+              cooldownTicks={game.tradeCooldown}
+              auto={game.tradeAuto}
+              offer={tradeOffer(game, derived.progression.tier)}
+              onSell={onSellSurplus}
+              onToggleAuto={onToggleTradeAuto}
+            />
+          </div>
+        )}
       </Card>
 
       <Card data-tour="upgrades" className={cn(PANEL_CLASS, "shrink-0 p-3", onTabs(mobileTab, "upgrades"))}>

@@ -22,7 +22,7 @@ Operator commands cost **nothing**. The 4.4.0 action-energy economy (a flat ener
 - **No drag-to-lead drain** — the old `stepLeadDrain` function and its `advanceGame` call were deleted. A held lead never bleeds energy and is **never auto-released** — the lead clears only on the real pointer-up (`clearLeadPoint`). This dissolves the flicker at the source: nothing floors energy, so nothing auto-clears `leadPoint`.
 - **`OPERATOR_ACTIONS` removed** — the whole constant object (`nudgeWorkerCost` / `markThreatCost` / `sendHomeCost` / `leadDrainPerTick` / `startingEnergy`) was deleted from `balance.ts`. The fresh-colony energy seed (25) is now an inline literal in `createInitialGameState` alongside the other mined-resource seeds; existing saves keep their stored energy (no migration / schema bump).
 
-**Energy is now a sink-less-for-the-player mined resource.** It is still one of the four mineable resources (nodes, mining, HUD display, city-integrity-modulated production all intact) and is still **drained by the leech enemy special** (`ENEMY_SPECIAL.leech.energyDrainPerTick`, `combat.ts`) and valued in the income score / autobuy reactor weighting. But nothing **player-controlled** spends it anymore, so absent a leech it just accumulates — acceptable by operator decision (like gems pre-4.4.0). Since 4.12.0 the Tar Sprayer upgrade costs energy (`ENERGY_UPGRADE_COST`, `balance.ts`), the first thing a player could spend it on. Since 4.16.0 the Smoke Bomb costs energy only (`UPGRADES.smoke`, 50 at level 1, growth 1.5, 5 levels) and is open from the start, so energy has a use in the early game too; past both caps it accumulates again.
+**Energy is now a sink-less-for-the-player mined resource.** It is still one of the four mineable resources (nodes, mining, HUD display, city-integrity-modulated production all intact) and is still **drained by the leech enemy special** (`ENEMY_SPECIAL.leech.energyDrainPerTick`, `combat.ts`) and valued in the income score / autobuy reactor weighting. But nothing **player-controlled** spends it anymore, so absent a leech it just accumulates — acceptable by operator decision (like gems pre-4.4.0). Since 4.12.0 the Tar Sprayer upgrade costs energy (`ENERGY_UPGRADE_COST`, `balance.ts`), the first thing a player could spend it on. Since 4.16.0 the Smoke Bomb costs energy only (`UPGRADES.smoke`, 50 at level 1, growth 1.5, 5 levels) and is open from the start, so energy has a use in the early game too; past both caps it accumulates again. Since 4.19.0 the Trade Post sells the spare for gold (see Trade Post below), so the pile no longer sits idle in the late game.
 
 **Trace-neutrality (invariant):** all removed logic was UI-path only (`interactions.ts` helpers / the UI-only `state.leadPoint`), never on the headless/replay path, so this is a strict no-op there. `trace.test.ts` and `runHeadless` stay byte-identical; no rng is added.
 
@@ -78,6 +78,19 @@ Partially mined resource nodes may show fading recent-work visuals in `FieldSvg.
 Weighted upgrade prioritization with emergency paths (e.g. buy sentinel if 2+ brutes alive). Reads final resource totals after income and combat rewards. Multi-resource cost shapes are supported. Purchases execute through `purchaseUpgrade` (above).
 
 **4.0 flag gating.** Before selecting a candidate, `stepAutobuy` filters upgrades through `isAutoEligible(state, key)`: `upgradeAutoMaster === "all"` → always auto (byte-identical to pre-4.0), `"none"` → never, `"custom"` → only when `upgradeAutoFlags[key] === true`. The filter runs **before** the trace emit so the traced `candidates`/`chosenKey` reflect only what was auto-eligible. The emergency path respects the same flags: an opted-out emergency pick falls through to the (also-filtered) ranking.
+
+## Trade Post (4.19.0)
+
+`src/game/subsystems/trade.ts`, constants in `TRADE` (`balance.ts`). The `trade` upgrade (Tier 2, 600 ore + 120 energy, growth 1.45, 8 levels) sells ore, gems and energy for gold. It exists because from about hour 3 every upgrade waits on gold while the other three banks grow.
+
+- **Surplus.** `tradeReserve` adds up the next level of every open upgrade (not capped, not tier-locked) per resource, plus `PRESTIGE.gemsGate` gems. Surplus is the bank minus that reserve. A shipment can never delay an upgrade or a prestige.
+- **A shipment** (`sellSurplus`) sells `TRADE.share` (25%) of each surplus at `TRADE.prices` (ore 0.08, gems 0.4, energy 0.2 gold per unit), times `tradePriceAtLevel` (+8% per level above the first, so x1.56 at level 8). Then `state.tradeCooldown` is set to `TRADE.cooldownTicks` (600, about 20 s at 1x). A shipment worth less than `TRADE.minGold` (5) stays home and does not start the cooldown.
+- **Button and Auto share the cooldown**, like the Smoke Bomb. `stepTrade` runs every tick after `stepAutobuy`: it counts the cooldown down, and with `state.tradeAuto` on it sends the shipment on the autobuy beat (`timers.auto === 0`). The button calls `sellSurplusByHand`, which also writes a log line. Auto shipments are silent.
+- **Readouts.** `state.tradeLastGold` (the "last +N G" text in the row) and `stats.tradeGold` (run total).
+- **Director score.** Trade levels count toward the director score like any economy upgrade; `trade` is not in `WORKER_DEFENSE_KEYS`.
+- **UI.** A row at the bottom of the Economy card in `Sidebar.tsx`, shown once the post is bought: `TradeControl`, built on the shared `AbilityControl` (use button with countdown + Auto switch) that `SmokeControl` also uses.
+
+Not built: selling cores, buying flux. Numbers and sim runs: [balance-log.md](balance-log.md), "4.19.0: Trade Post".
 
 ## Prestige
 

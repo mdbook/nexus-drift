@@ -498,6 +498,7 @@ export function createInitialGameState(seed?: number): GameState {
       packShield: 0,
       smoke: 0,
       shock: 0,
+      trade: 0,
     },
     // 4.0 identity: fresh players buy manually. Autobuy is opt-in from here.
     upgradeAutoMaster: "none",
@@ -525,6 +526,9 @@ export function createInitialGameState(seed?: number): GameState {
     smokeClouds: [],
     smokeCooldown: 0,
     smokeAuto: true,
+    tradeCooldown: 0,
+    tradeAuto: true,
+    tradeLastGold: 0,
     city: makeCityState(),
     stats: {
       mined: 0,
@@ -545,6 +549,7 @@ export function createInitialGameState(seed?: number): GameState {
       corruptedWorkerOutbreakTicks: 0,
       turretsBroken: 0,
       workersLost: 0,
+      tradeGold: 0,
       eventsExperienced: [],
       eventTagsInspected: [],
       touristClicks: 0,
@@ -688,6 +693,7 @@ export function migrateGameState(raw: SerializedGameState): GameState {
       corruptedWorkerOutbreakTicks: raw.stats?.corruptedWorkerOutbreakTicks ?? 0,
       turretsBroken: raw.stats?.turretsBroken ?? 0,
       workersLost: raw.stats?.workersLost ?? 0,
+      tradeGold: raw.stats?.tradeGold ?? 0,
       eventsExperienced: Array.isArray(raw.stats?.eventsExperienced)
         ? [
             ...new Set(
@@ -902,6 +908,10 @@ export function migrateGameState(raw: SerializedGameState): GameState {
     smokeClouds: Array.isArray(raw.smokeClouds) ? raw.smokeClouds.map((cloud) => ({ ...cloud })) : [],
     smokeCooldown: raw.smokeCooldown ?? 0,
     smokeAuto: raw.smokeAuto ?? true,
+    // 4.19 - saves from before the Trade Post: ready, Auto on.
+    tradeCooldown: raw.tradeCooldown ?? 0,
+    tradeAuto: raw.tradeAuto ?? true,
+    tradeLastGold: raw.tradeLastGold ?? 0,
     notifications: migrateNotifications(raw),
     archiveLog: Array.isArray(raw.archiveLog)
       ? raw.archiveLog.map((entry) =>

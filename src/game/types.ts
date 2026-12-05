@@ -79,7 +79,8 @@ export type UpgradeKey =
   | "dodge"
   | "packShield"
   | "smoke"
-  | "shock";
+  | "shock"
+  | "trade";
 export type StatusTone = "danger" | "toxic" | "ready" | "calm";
 
 export type LogCategory =
@@ -432,6 +433,8 @@ export type Stats = {
   turretsBroken: number;
   /** 4.13 — workers knocked out by enemies (each one costs a reboot and its cargo). Migration backfills `?? 0`. */
   workersLost: number;
+  /** 4.19 - gold earned by Trade Post shipments this run. */
+  tradeGold: number;
   eventsExperienced: string[];
   eventTagsInspected: string[];
   touristClicks: number;
@@ -562,6 +565,12 @@ export type GameState = {
   smokeCooldown: number;
   /** 4.16 - Auto: the colony throws the bomb itself when a worker is about to be hit. */
   smokeAuto: boolean;
+  /** 4.19 - ticks until the Trade Post can send its next shipment. One cooldown for the button and Auto. */
+  tradeCooldown: number;
+  /** 4.19 - Auto: the post sells the surplus itself whenever a shipment is ready. */
+  tradeAuto: boolean;
+  /** 4.19 - gold the last shipment brought in, for the readout beside the button. */
+  tradeLastGold: number;
   city: CityState;
   stats: Stats;
   timers: Timers;

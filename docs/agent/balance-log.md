@@ -846,3 +846,52 @@ upgrades at 8 hours are 1% ahead on seed 1 and 3% behind on seed 7, the same
 spread between seeds as in earlier releases, so the gem price does not hold
 back the reactor, arsenal or missile launcher over a long run. Two seeds are
 not a loss measurement (see 4.15.0); the 16 seed table above is.
+
+## 4.19.0: Trade Post
+
+A sink for the late game pile ([economy.md](economy.md), Trade Post). In the
+4.18.0 runs, from hour 3 to the first prestige at hour 5, every upgrade waits
+on gold while ore, energy and gems grow untouched: about 125,000 ore, 50,000
+energy and 22,000 gems are banked at hour 4.5 with a few hundred gold. The
+post sells the spare for gold. Auto is on by default, so the headless sim uses
+it. Autobuy on All throughout.
+
+**Shipped values.** 600 ore + 120 energy, growth 1.45, 8 levels, Tier 2. A
+shipment sells 25% of each surplus every 600 ticks, at 0.08 gold per ore, 0.4
+per gem and 0.2 per energy, 8% better per level above the first. Surplus is
+the bank above the next level of every open upgrade plus the prestige gem
+gate. These were the first values tried; nothing was tuned after the first
+run.
+
+**8.3 hour check** (seeds 1 / 7):
+
+| metric                                    | 4.18.0 (1 / 7)                           | 4.19.0 (1 / 7)                           |
+| ----------------------------------------- | ---------------------------------------- | ---------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h, no trade | 30 / 92 / 161 / 219, 26 / 89 / 164 / 215 | 30 / 98 / 167 / 229, 27 / 87 / 162 / 225 |
+| trade level @ 1 / 2 / 3 / 4 h             |                                          | 1 / 4 / 7 / 8 on both                    |
+| lowest colony hp, any step                | 95 / 76                                  | 94 / 76                                  |
+| first prestige                            | just before 5 h / just before 5 h        | just before 4.5 h / just before 5 h      |
+| prestige count @ 8 h                      | 63 / 71                                  | 74 / 75                                  |
+| workers lost @ 8 h                        | 25 / 17                                  | 27 / 16                                  |
+| ore banked @ 4 h                          | 63,800 / 76,600                          | 23,900 / 22,900                          |
+| energy banked @ 4 h                       | 34,300 / 38,300                          | 800 / 400                                |
+| gems banked @ 4 h                         | 15,400 / 15,600                          | 1,300 / 1,100                            |
+| gold from trade by 4.5 h / 8 h            |                                          | 41,100 / 320,000, 36,000 / 322,400       |
+
+- **Result.** Core upgrades at 8 hours are 4.6% ahead on both seeds, not
+  counting the post's own 8 levels. The first prestige moves up half an hour
+  on seed 1 and stays put on seed 7. Prestiges by hour 8 go from 63 / 71 to
+  74 / 75. No stall: upgrades climb at every half hour checkpoint.
+- **The pile is gone.** Energy and gems at hour 4 are down to the reserve.
+  Ore still builds between prestiges because it is the cheapest to sell.
+- **Defense holds.** Trade levels count toward the director score (the post is
+  not in `WORKER_DEFENSE_KEYS`), so the colony faces a slightly harder field.
+  Lowest colony hp and workers lost are level with 4.18.0.
+
+**First 40 minutes** (16 seeds, against 4.18.0): workers lost 9.2 against 9.2,
+core upgrades 24.9 against 24.8, units mined 9,037 against 9,019, colony hp
+99.6 on both. The post opens at Tier 2, around minute 40, so the early game
+does not move.
+
+Next lever if the late game runs too fast: the prices, then the share. Leave
+`HAULING.loadShare` alone.

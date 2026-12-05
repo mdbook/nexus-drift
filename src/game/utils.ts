@@ -1,5 +1,5 @@
 import { WORKER_SLOT_UNLOCK_RESOURCE_COSTS } from "@/game/balance";
-import { ARCHIVE_LOG_CATEGORIES, MAX_ARCHIVE_LOG, MAX_LOG, TICK_WRAP } from "@/game/constants";
+import { ARCHIVE_LOG_CATEGORIES, MAX_ARCHIVE_LOG, MAX_LOG, TICK_MS, TICK_WRAP } from "@/game/constants";
 import type { GameState, LogCategory, LogEntry, ResourceKey, ResourceMap, UpgradeDef } from "@/game/types";
 
 /**
@@ -154,4 +154,9 @@ export function stateSafe(value: number) {
 export function dayFactor(runtimeMs: number) {
   const cycleMs = 30 * 60_000;
   return Math.sin(((runtimeMs % cycleMs) / cycleMs) * Math.PI * 2) * 0.5 + 0.5;
+}
+
+/** Whole seconds left on a cooldown at 1x speed, 0 when it is ready. */
+export function cooldownSeconds(cooldownTicks: number): number {
+  return Math.max(0, Math.ceil((cooldownTicks * TICK_MS) / 1000));
 }
