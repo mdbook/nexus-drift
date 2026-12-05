@@ -36,6 +36,7 @@ import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
 import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
 import { WorkerBody } from "@/components/WorkerSprite";
+import { LostDroneBody, TarSplat, TouristBody, TurretShot, ZapperBolt } from "@/components/FieldEffects";
 import {
   MISSILE_GOLD,
   MISSILE_PAINT,
@@ -1525,16 +1526,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           opacity={Math.min(1, patch.ticks / 30)}
           pointerEvents="none"
         >
-          <circle
-            r={WORKER_DEFENSE.tar.radius}
-            fill="rgba(150,98,30,0.3)"
-            stroke="rgba(228,166,72,0.7)"
-            strokeWidth="1.5"
-            strokeDasharray="5 4"
-          />
-          <circle cx="-14" cy="9" r="17" fill="rgba(62,38,10,0.6)" />
-          <circle cx="15" cy="-11" r="13" fill="rgba(62,38,10,0.6)" />
-          <circle cx="6" cy="18" r="8" fill="rgba(62,38,10,0.6)" />
+          <TarSplat id={patch.id} radius={WORKER_DEFENSE.tar.radius} />
         </g>
       ))}
 
@@ -1599,16 +1591,37 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         }
         return (
           <g key={projectile.id}>
-            <line
-              x1={projectile.x1}
-              y1={projectile.y1}
-              x2={projectile.x2}
-              y2={projectile.y2}
-              stroke={projectile.color}
-              strokeWidth={projectile.width}
-              opacity={projectile.life / projectile.maxLife}
-              strokeLinecap="round"
-            />
+            {projectile.tag === "instant-beam" ? (
+              <TurretShot
+                x1={projectile.x1}
+                y1={projectile.y1}
+                x2={projectile.x2}
+                y2={projectile.y2}
+                progress={clamp(1 - (projectile.life + frameLag) / projectile.maxLife, 0, 1)}
+              />
+            ) : projectile.tag === "zapper-bolt" ? (
+              <ZapperBolt
+                x1={projectile.x1}
+                y1={projectile.y1}
+                x2={projectile.x2}
+                y2={projectile.y2}
+                id={projectile.id}
+                life={projectile.life + frameLag}
+                maxLife={projectile.maxLife}
+                still={Boolean(prefersReducedMotion)}
+              />
+            ) : (
+              <line
+                x1={projectile.x1}
+                y1={projectile.y1}
+                x2={projectile.x2}
+                y2={projectile.y2}
+                stroke={projectile.color}
+                strokeWidth={projectile.width}
+                opacity={projectile.life / projectile.maxLife}
+                strokeLinecap="round"
+              />
+            )}
             {projectile.tag === "zapper-bolt" && interactions?.onProjectileClick && (
               <line
                 x1={projectile.x1}
@@ -1747,37 +1760,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           style={lostDroneInteractive ? { cursor: "pointer" } : undefined}
         >
           {lostDroneInteractive && <circle r={coarsePointer ? 30 : 22} fill="rgba(0,0,0,0.001)" />}
-          <ellipse rx="15" ry="11" fill="rgba(209, 213, 219, 0.12)" />
-          <ellipse
-            rx="10.5"
-            ry="8.2"
-            fill="rgba(148, 163, 184, 0.55)"
-            stroke="rgba(229, 231, 235, 0.42)"
-            strokeWidth="1"
-          />
-          <path
-            d="M -7 -6 L 2 0 L -4 7"
-            fill="none"
-            stroke="rgba(31, 41, 55, 0.82)"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 4 -7 L 8 -2 L 3 4"
-            fill="none"
-            stroke="rgba(55, 65, 81, 0.75)"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-          <rect x="-3" y="-15" width="8" height="5" rx="1.5" fill="rgba(100, 116, 139, 0.85)" />
-          <circle
-            cx="2"
-            cy="-12"
-            r="2.1"
-            fill={game.timers.tick % 16 < 6 ? "rgba(148, 163, 184, 0.45)" : "rgba(248, 113, 113, 0.85)"}
-          />
-          <path d="M 8 5 L 16 10" stroke="rgba(100, 116, 139, 0.8)" strokeWidth="1.4" strokeLinecap="round" />
-          <circle cx="17.5" cy="10.5" r="1.4" fill="rgba(226, 232, 240, 0.4)" />
+          <LostDroneBody lit={game.timers.tick % 16 >= 6} />
         </g>
       )}
 
@@ -2175,10 +2158,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         >
           {/* Transparent hit area so the tiny tourist is still reasonably clickable. */}
           {touristInteractive && <circle r={coarsePointer ? 26 : 16} fill="rgba(0,0,0,0.001)" />}
-          <circle r="8" fill="rgba(253, 230, 138, 0.16)" />
-          <circle r="5" fill="#fde68a" stroke="#f59e0b" strokeWidth="1" />
-          <rect x="5" y="-3" width="6" height="4" rx="1" fill="#374151" />
-          <circle cx="8" cy="-1" r="1.5" fill={game.touristWorker.squishTicks > 0 ? "#93c5fd" : "#60a5fa"} />
+          <TouristBody squished={game.touristWorker.squishTicks > 0} />
         </g>
       )}
 
