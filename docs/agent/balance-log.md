@@ -1029,3 +1029,20 @@ the pulse; snapshots every 30 min, so first prestige is a 30 min bin):
 
 The 16 seed, 40 minute set ends before the pulse opens (Tier 4, about 1.5 h
 in): 8.9 workers lost and 25.8 core upgrades, against 8.9 and 26.2 on 4.21.0.
+
+---
+
+## 4.26.0 - Tar Sprayer: no tar for cloaked threats, longer cooldown
+
+**Finding (operator report).** Workers dropped tar for a cloaked warden. `stepWorkers` builds its evade threats from every combat enemy in range, cloaked or not, and sprayed for any of them.
+
+**Change.** A worker only sprays when at least one threat it is fleeing is not cloaked (`isCloaked`). `WORKER_DEFENSE.tar.cooldownBase` 360 -> 420 ticks (about 12 s -> 14 s at level 1); the per-level step is unchanged.
+
+**Measurement.** 16 seeds, 40 minutes (72728 ticks), autobuy all.
+
+| build  | workers lost | core levels | mined | colony health |
+| ------ | ------------ | ----------- | ----- | ------------- |
+| before | 8.9          | 25.8        | 9234  | 100.0         |
+| after  | 8.9          | 25.6        | 9183  | 99.2          |
+
+Paired workers-lost difference -0.1 (se 0.3): no measurable cost.

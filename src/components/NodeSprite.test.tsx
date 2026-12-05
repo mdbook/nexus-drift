@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  ENERGY_BEAT,
-  NODE_PIECES,
-  NodeBody,
-  NodeFx,
-  chipSwing,
-  corePulse,
-  nodePieces,
-} from "@/components/NodeSprite";
+import { NodeBody, NodeFx } from "@/components/NodeSprite";
+import { ENERGY_BEAT, NODE_PIECES, chipSwing, corePulse, nodePieces } from "@/lib/nodeMotion";
 import type { VisibleResourceKey } from "@/game/types";
 
 const KINDS: VisibleResourceKey[] = ["ore", "gold", "gems", "energy"];
