@@ -23,6 +23,8 @@ export type EnvOpts = {
   episodeTicks?: number;
   /** Curriculum switch: false wipes every enemy each tick, so the worker can learn to mine and haul first. */
   enemies?: boolean;
+  /** Override some `REWARD` weights for this episode (reward-shaping experiments). */
+  reward?: Partial<Record<keyof typeof REWARD, number>>;
 };
 
 export type Action = [dx: number, dy: number, throttle: number];
@@ -67,6 +69,7 @@ export class NeuralWorkerEnv {
   private repeat = 4;
   private episodeTicks = 6000;
   private enemies = true;
+  private weights: Record<keyof typeof REWARD, number> = { ...REWARD };
   private ticks = 0;
   private command: SteerCommand = { dx: 0, dy: 0, throttle: 0 };
   private memory: EnemyMemory = new Map();
@@ -76,6 +79,7 @@ export class NeuralWorkerEnv {
   reset(opts: EnvOpts = {}): number[] {
     this.repeat = opts.actionRepeat ?? 4;
     this.episodeTicks = opts.episodeTicks ?? 6000;
+    this.weights = { ...REWARD, ...opts.reward };
     this.enemies = opts.enemies ?? true;
     this.ticks = 0;
     this.command = { dx: 0, dy: 0, throttle: 0 };
@@ -160,13 +164,13 @@ export class NeuralWorkerEnv {
 
   private finish(info: StepInfo, turn: number): StepResult {
     const reward =
-      info.banked * REWARD.bankPerPack +
-      info.picked * REWARD.pickupPerPack -
-      info.damage * REWARD.damagePerMaxHp -
-      info.deaths * REWARD.death -
-      info.corrupted * REWARD.corrupted +
-      info.progress * REWARD.progress -
-      turn * REWARD.turn;
+      info.banked * this.weights.bankPerPack +
+      info.picked * this.weights.pickupPerPack -
+      info.damage * this.weights.damagePerMaxHp -
+      info.deaths * this.weights.death -
+      info.corrupted * this.weights.corrupted +
+      info.progress * this.weights.progress -
+      turn * this.weights.turn;
     return {
       obs: observeWorker(this.state, this.agent, this.memory),
       reward,

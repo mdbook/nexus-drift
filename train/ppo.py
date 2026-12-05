@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import time
 from pathlib import Path
 
@@ -40,6 +41,7 @@ def main() -> None:
     p.add_argument("--ent", type=float, default=0.0)
     p.add_argument("--vf", type=float, default=0.5)
     p.add_argument("--save-every", type=int, default=25)
+    p.add_argument("--reward", default=None, help='JSON overrides for REWARD in env.ts, e.g. \'{"progress": 5}\'')
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out", default="train/runs/ppo")
     a = p.parse_args()
@@ -49,7 +51,10 @@ def main() -> None:
     torch.set_num_threads(2)
 
     calm = a.calm_updates > 0
-    env = NodeVecEnv(a.procs, a.envs, a.pool, {"episodeTicks": a.episode_ticks, "enemies": not calm}, seed=a.seed)
+    opts = {"episodeTicks": a.episode_ticks, "enemies": not calm}
+    if a.reward:
+        opts["reward"] = json.loads(a.reward)
+    env = NodeVecEnv(a.procs, a.envs, a.pool, opts, seed=a.seed)
     model = ActorCritic(env.obs_dim)
     norm = RunningNorm(env.obs_dim)
     start = 0
@@ -154,9 +159,12 @@ def main() -> None:
         )
         log.flush()
         print(f"u{update} {'calm' if calm else 'enemies'} r/step {tot['reward'] / (T * N):.4f} banked/1k {tot['banked'] * k:.2f} deaths/1k {tot['deaths'] * k:.2f} sps {sps:.0f}", flush=True)
-        if (update + 1) % a.save_every == 0 or update == start + a.updates - 1:
+        stop = (out / "STOP").exists()  # touch <out>/STOP to end the run cleanly after this update
+        if stop or (update + 1) % a.save_every == 0 or update == start + a.updates - 1:
             torch.save({"model": model.state_dict(), "norm": norm.state_dict(), "update": update + 1}, out / "ckpt.pt")
             export_policy(model, norm, str(out / "policy.json"))
+        if stop:
+            break
     env.close()
 
 

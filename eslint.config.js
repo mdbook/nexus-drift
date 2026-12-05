@@ -15,6 +15,7 @@ export default tseslint.config(
       "train/.venv/",
       "train/runs/",
       "train/data/",
+      "train/scratch/",
       "*.config.js",
       "*.config.cjs",
       "*.config.ts",
