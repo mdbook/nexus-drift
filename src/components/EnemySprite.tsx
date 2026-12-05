@@ -69,6 +69,7 @@ const spun = (x: number, y: number, i: number, shift = 0) => {
   const by = ((i + shift) * 2 * Math.PI) / 3;
   return `${n(x * Math.cos(by) - y * Math.sin(by))},${n(x * Math.sin(by) + y * Math.cos(by))}`;
 };
+const RAIDER_HULL = "M0,-18 L15,-10 L17,6 L9,18 L-9,18 L-17,6 L-15,-10 Z";
 /** Where the raider's three back plates rest, front to back. */
 const RAIDER_PLATES = [-4, 4, 11];
 /** Half the width of the raider's hull at a given height, to seat the plates inside it. */
@@ -174,17 +175,18 @@ export function EnemyBody({
       // Horns flex slowly on the march and snap shut like pincers in a fight.
       // Three armour plates overlap down its back. They slide over each other
       // as it walks, and on every snap they bunch forward and their edges arch
-      // and brighten. They always stay inside the shell's outline.
+      // and brighten. Each plate runs right up to the shell and the outline is
+      // drawn over its ends, so they meet it cleanly and never poke past it.
       const bite = near ? beat(0.6) : 0;
       let plateEdges = "";
       let plateShade = "";
       RAIDER_PLATES.forEach((rest, i) => {
         const y = rest + (near ? -bite * (i + 1) * 0.9 : wave(0.22, -i * 1.1) * 1.3);
-        const edge = n(raiderHalf(y) - 1.6);
+        const edge = n(raiderHalf(y));
         const arch = n(y + 7 + bite * 2.5);
-        const under = n(raiderHalf(y + 3) - 1.5);
+        const under = n(raiderHalf(y + 3));
         plateEdges += `M${-edge},${n(y)} Q0,${arch} ${edge},${n(y)}`;
-        plateShade += `M${-under},${n(y)} Q0,${arch} ${under},${n(y)} V${n(y + 3)} Q0,${n(arch + 3)} ${-under},${n(y + 3)} Z`;
+        plateShade += `M${-edge},${n(y)} Q0,${arch} ${edge},${n(y)} L${under},${n(y + 3)} Q0,${n(arch + 3)} ${-under},${n(y + 3)} Z`;
       });
       const shut = near ? bite : 0.5 + wave(0.1) * 0.5;
       const tip = n(8 - shut * (near ? 6 : 2));
@@ -198,22 +200,16 @@ export function EnemyBody({
             strokeWidth="2.6"
             strokeLinecap="round"
           />
-          <path
-            d="M0,-18 L15,-10 L17,6 L9,18 L-9,18 L-17,6 L-15,-10 Z"
-            fill={fill}
-            stroke={stroke}
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
+          <path d={RAIDER_HULL} fill={fill} />
           <path d={plateShade} fill="rgba(0,0,0,0.22)" />
           <path
             d={plateEdges}
             fill="none"
             stroke={stroke}
             strokeWidth={n(1.4 + bite * 0.6)}
-            strokeLinecap="round"
             opacity={n(0.7 + bite * 0.3)}
           />
+          <path d={RAIDER_HULL} fill="none" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
           <path d="M3,-12 L9,-11 L8,-8 Z M-3,-12 L-9,-11 L-8,-8 Z" fill={near ? "#ffffff" : "#ffe1e5"} />
         </g>
       );
