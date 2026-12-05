@@ -16,6 +16,8 @@ The **Field Archive** (opened from the sidebar `archive` button, or deep-linked 
 - **World Lore** — the sector backstory (baseline + gated deep-lore entries).
 - **Classified** — secret / easter-egg entries, redacted until earned.
 
+Each worker, enemy and defense entry shows a portrait drawn by `src/components/ArchivePortrait.tsx`: the same sprite component the field uses (`WorkerBody`, `EnemyBody`, `TurretBody` and so on), at rest and facing up. New field art therefore shows up in the archive with no second drawing to keep in step. A new unit kind needs one line in that file's frame table (how far its body reaches, so it fills the frame). Resource entries still use small drawings inside `WikiOverlay.tsx`.
+
 The World Lore + Classified categories carry the deep story layer. Some of their entries are **gated**: they render as `▓▓ CLASSIFIED ▓▓` in the index and a `[DATA CORRUPTED]` / redacted dossier in the content pane, showing only a one-line **Recovery Condition** hint, until the player earns them.
 
 ## The Backstory Throughline

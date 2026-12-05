@@ -16,6 +16,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.25.2",
+    badge: "True Likeness",
+    summary:
+      "The Field Archive now shows your workers, defenders and every enemy the way they look on the field.",
+    sections: [
+      {
+        title: "Field Archive",
+        items: [
+          "The picture on each archive entry was still the old drawing from before the new art. Workers, turrets, scouts, sentinels, silos and all twelve enemies now show the same body you see on the field.",
+          "Resource entries keep their current pictures for now.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.25.1",
     badge: "Solid Buttons",
     summary: "The Smoke and Pulse buttons no longer let the field show through them.",

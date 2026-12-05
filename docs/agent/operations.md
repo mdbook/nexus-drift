@@ -19,7 +19,7 @@ npm run format:check
 
 ## Test Coverage
 
-528 tests total across:
+530 tests total across:
 
 - `src/game/__tests__/advanceGame.test.ts` (152) — simulation invariants, subsystem behavior, achievement edge cases, projectile behavior, corruption linger, worker-slot gating/costs, surround-pressure combat, save/load round-trip, turret/scout/sentinel/city HP, multi-class enemy targeting, missile silo subsystem, worker class abilities, worker corruption + warden parasite latch, warden kill credit, sentinel cleanse, worker reboot, `stepWardenSpawn` gates, `xpForLevel` curve pin, `archiveLog` routing/cap/migration.
 - `src/game/__tests__/aiBehavior.test.ts` (30) — worker path safety, commitment, flee-direction retargeting, crowded-node avoidance, archetype targeting, brute target stability, squad bucketing, sentinel intercept priority, scout finish-bias, sticky retarget threshold, ambusher dash, ghost reposition, group dispersal, threat-field path weighting, spook memory.
@@ -45,6 +45,7 @@ npm run format:check
 - `src/lib/defenderMotion.test.ts` (6) - defender motion helpers: `recoilAt` starts at 0, peaks, returns to 0 and never jumps, `slamAt` pulls back then slams forward and settles, `gemFacet` is lighter facing the light than away and changes as the gem turns.
 - `src/lib/defenderPose.test.ts` (7) - defender poses: a cooldown jump resets `sinceShot` / `sinceStrike`, aim eases the short way round (also across the 180 degree seam), scout `alert` and sentinel `rush` ramp and snap, a backwards or huge time step is a jump, defenders that left are forgotten.
 - `src/components/DefenderSprite.test.tsx` (10) - defender sprites: every sprite renders across its states and clock values with no broken number in the markup, `still` ignores the clock, the silo doors are shut mid reload and open when the cooldown is nearly 0.
+- `src/components/ArchivePortrait.test.tsx` (2) - Field Archive portraits: every worker, defender and enemy the archive lists draws a different picture with no broken number in the markup, and the phantom is shown whole, not as the dust it is on the tick it spawns.
 - `src/lib/interpolateField.test.ts` (6) — per-frame field smoothing: the blended copy carries `timers.frame` while the tick itself stays clean; a moving unit is blended between two ticks while everything else is the newer tick by identity, alpha 1 or the same state returns the newer tick, teleports and newly spawned units snap, and neither tick is mutated; a homing missile head is blended while fixed-line projectiles keep identity.
 - `src/game/__tests__/notifications.test.ts` (4) — unified notification queue idempotence, dismissal, visible-window tick gating, post-expiry promotion.
 - `src/game/__tests__/persistence.test.ts` (12) — empty-store cold start, save→load round-trip, the saved-at stamp round-trip, `clearSavedState` wipe + later-save suppression, malformed-JSON fallback, partial-save guard, v13 autobuy-flag migration (pre-13 → `master="all"`, fresh → `"none"`, explicit v13 choice preserved), and the 4.0 onboarding flag (`state.meta.v4OnboardingSeen` — fresh=false, pre-4.0 migrate=true, stored flag survives save/load).

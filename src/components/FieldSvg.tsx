@@ -27,7 +27,7 @@ import { cloakAlpha } from "@/lib/enemyCloak";
 import { HeadingTracker } from "@/lib/enemyHeading";
 import { WorkerHeadingTracker } from "@/lib/workerHeading";
 import { DefenderPoseTracker, angleToDeg, type DefenderPoses } from "@/lib/defenderPose";
-import { REST_POSE } from "@/lib/workerMotion";
+import { REST_POSE, WORKER_HULL, WORKER_OUTLINE } from "@/lib/workerMotion";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
 import { useValueStore, type ValueStore } from "@/lib/valueStore";
 import { AGENT_STYLE, ENEMY_STYLE, NODE_STYLE } from "@/game/data";
@@ -36,7 +36,15 @@ import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
 import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
 import { WorkerBody } from "@/components/WorkerSprite";
-import { MISSILE_GOLD, MISSILE_PAINT, SENTINEL_PAINT, SENTINEL_RETREAT } from "@/lib/defenderMotion";
+import {
+  MISSILE_GOLD,
+  MISSILE_PAINT,
+  SCOUT_PAINT,
+  SENTINEL_PAINT,
+  SENTINEL_RETREAT,
+  SILO_PAINT,
+  TURRET_PAINT,
+} from "@/lib/defenderMotion";
 import { MissileBody, ScoutBody, SentinelBody, SiloBody, TurretBody } from "@/components/DefenderSprite";
 import { isPriorityMarked, isSuggestionHonored } from "@/game/interactions";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
@@ -674,10 +682,7 @@ type FieldDefendersProps = {
   prefersReducedMotion: boolean;
 };
 
-const TURRET_PAINT = { hull: "#1b446e", outline: "#9fe3ff", accent: "#a0ebff" };
 const TURRET_BROKEN_PAINT = { hull: "#3c2832", outline: "#b85a5a", accent: "#b45050" };
-const SILO_PAINT = { hull: "#1b446e", outline: "#9fe3ff", accent: "#ff9a3c" };
-const SCOUT_PAINT = { hull: "#1b446e", outline: "#9fe3ff", accent: "#78ffd2" };
 const SCOUT_RETREAT_PAINT = { hull: "#7c3a1a", outline: "#ffb478", accent: "#ffb478" };
 
 /**
@@ -2213,14 +2218,14 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
               ? "#2a2c44"
               : damaged
                 ? "#5c2f3d"
-                : "#1b446e";
+                : WORKER_HULL;
           const hullStroke = isCorrupted
             ? "rgba(192,132,252,0.85)"
             : isRebooting
               ? "rgba(140,140,180,0.55)"
               : damaged
                 ? "rgba(255,150,150,0.75)"
-                : "#9fe3ff";
+                : WORKER_OUTLINE;
           const pose = workerPoses.get(agent.id) ?? REST_POSE;
           const mainCargo = CARGO_KEYS.reduce((best, key) =>
             agent.cargo[key] > agent.cargo[best] ? key : best
