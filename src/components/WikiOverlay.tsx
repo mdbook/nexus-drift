@@ -107,91 +107,6 @@ const ACCENT_GLOW: Record<Accent, string> = {
   fuchsia: "shadow-[0_0_32px_-8px_rgba(232,121,249,0.55)]",
 };
 
-// ─── Preview SVGs ─────────────────────────────────────────────────────────────
-
-const PREVIEW_SIZE = 72;
-
-function PreviewSvg({ children }: { children: ReactNode }) {
-  return (
-    <svg width={PREVIEW_SIZE} height={PREVIEW_SIZE} viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-      {children}
-    </svg>
-  );
-}
-
-function ResourceNode({
-  fill,
-  stroke,
-  highlight,
-  label,
-  labelFill,
-}: {
-  fill: string;
-  stroke: string;
-  highlight: string;
-  label: string;
-  labelFill: string;
-}) {
-  return (
-    <PreviewSvg>
-      <circle cx={40} cy={40} r={18} fill={fill} stroke={stroke} strokeWidth={1.5} />
-      <circle cx={36} cy={36} r={5.5} fill={highlight} />
-      <text
-        x={40}
-        y={62}
-        textAnchor="middle"
-        fontSize={8}
-        fontWeight="bold"
-        letterSpacing={1.5}
-        fill={labelFill}
-        fontFamily="monospace"
-      >
-        {label}
-      </text>
-    </PreviewSvg>
-  );
-}
-
-const GOLD_PREVIEW = (
-  <ResourceNode
-    fill="rgba(255,200,50,0.28)"
-    stroke="rgba(255,215,80,0.80)"
-    highlight="rgba(255,230,140,0.95)"
-    label="GOLD"
-    labelFill="rgba(255,240,180,0.98)"
-  />
-);
-
-const ORE_PREVIEW = (
-  <ResourceNode
-    fill="rgba(118,128,140,0.38)"
-    stroke="rgba(145,155,168,0.85)"
-    highlight="rgba(175,184,194,0.95)"
-    label="ORE"
-    labelFill="rgba(200,208,220,0.98)"
-  />
-);
-
-const GEMS_PREVIEW = (
-  <ResourceNode
-    fill="rgba(80,255,210,0.24)"
-    stroke="rgba(100,255,220,0.72)"
-    highlight="rgba(180,255,238,0.95)"
-    label="GEMS"
-    labelFill="rgba(180,255,238,0.98)"
-  />
-);
-
-const ENERGY_PREVIEW = (
-  <ResourceNode
-    fill="rgba(100,255,130,0.24)"
-    stroke="rgba(120,255,150,0.72)"
-    highlight="rgba(190,255,205,0.92)"
-    label="ENRGY"
-    labelFill="rgba(190,255,205,0.98)"
-  />
-);
-
 // ─── Content ──────────────────────────────────────────────────────────────────
 
 const CATEGORIES: WikiCategory[] = [
@@ -441,7 +356,7 @@ const CATEGORIES: WikiCategory[] = [
         icon: Coins,
         accent: "amber",
         tagline: "Colony currency. Anchors the early economy.",
-        preview: GOLD_PREVIEW,
+        preview: <ArchivePortrait unit={{ type: "resource", kind: "gold" }} />,
         lore: "The ledger still runs on gold — a convention older than any of the gear pulling it out of the ground. Every upgrade, every perimeter, every new turret begins as a gold line in the logbook. When the vault runs dry, the colony runs quiet.",
       },
       {
@@ -451,7 +366,7 @@ const CATEGORIES: WikiCategory[] = [
         icon: Pickaxe,
         accent: "amber",
         tagline: "Raw extraction material. The baseline pull.",
-        preview: ORE_PREVIEW,
+        preview: <ArchivePortrait unit={{ type: "resource", kind: "ore" }} />,
         lore: "Dense, grey, abundant, and almost never interesting on its own — ore is the filler that makes everything else possible. The left sector is nearly all ore seams, which is why the Auto Miners never stop walking.",
       },
       {
@@ -461,7 +376,7 @@ const CATEGORIES: WikiCategory[] = [
         icon: Gem,
         accent: "cyan",
         tagline: "Crystalline rarity. Required to step up.",
-        preview: GEMS_PREVIEW,
+        preview: <ArchivePortrait unit={{ type: "resource", kind: "gems" }} />,
         lore: "Crystalline formations that shouldn't, by any local geology, exist. Gems are the currency of prestige — of leaving this sector behind and stepping into the next. Colonies without gems stay colonies. Colonies with gems become something else.",
       },
       {
@@ -471,7 +386,7 @@ const CATEGORIES: WikiCategory[] = [
         icon: Zap,
         accent: "cyan",
         tagline: "Power infrastructure. Falls with the city.",
-        preview: ENERGY_PREVIEW,
+        preview: <ArchivePortrait unit={{ type: "resource", kind: "energy" }} />,
         lore: "The colony's heartbeat. Energy output is modulated by the city's health — take a hit on the home district and the grid dims in real time. Everything with a sensor, a turret, or a beam is watching the energy line.",
       },
       {

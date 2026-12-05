@@ -52,6 +52,7 @@ Do this even for fields that seem cosmetic or optional. A missing field on a loa
   - 4.17.0 Shock Prod adds, **additive within v13**: the `shock` key in `upgrades` (same merge backfill) and the optional `Enemy.calledOutAt` tick, absent on enemies from an older save (they are simply not called out).
   - 4.19.0 Trade Post adds, **additive within v13**: the `trade` key in `upgrades` (same merge backfill), `state.tradeCooldown` (`?? 0`), `state.tradeAuto` (`?? true`: an older save loads with Auto on, and nothing sells until the post is bought), `state.tradeLastGold` (`?? 0`) and `stats.tradeGold` (`?? 0`).
   - 4.25.0 Nexus Pulse adds, **additive within v13**: the `nexusPulse` key in `upgrades` (same merge backfill: an older save loads at level 0, no button), `state.pulseCooldown` (`?? 0`), `state.pulseAuto` (`?? true`), `state.pulseRingTicks` (renderer-only ring countdown, always loads as 0) and `stats.pulseUses` (`?? 0`).
+  - 4.28.0 adds, **additive within v13**: `Agent.breakoutTicks`, `Agent.breakoutDx` and `Agent.breakoutDy` (`?? 0`): an older save loads with no breakout in progress.
 
 All new fields carry `?? []` / `?? {}` / `?? 0` migration fallbacks.
 

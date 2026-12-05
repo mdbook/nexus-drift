@@ -109,7 +109,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
   const integrityTone: IndicatorTone = integrity < 45 ? "danger" : integrity < 72 ? "warn" : "ready";
 
   const combatTone: IndicatorTone =
-    derived.combatThreats === 0 ? "calm" : derived.hostilePressure ? "danger" : "warn";
+    derived.visibleCombatThreats === 0 ? "calm" : derived.hostilePressure ? "danger" : "warn";
 
   const corruptionTone: IndicatorTone = derived.corruptionPressure ? "toxic" : "ready";
 
@@ -192,13 +192,13 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
         )}
         <Indicator
           label="Combat"
-          value={derived.combatThreats}
+          value={derived.visibleCombatThreats}
           tone={combatTone}
           icon={Swords}
           detail={
-            derived.combatThreats === 0
+            derived.visibleCombatThreats === 0
               ? "Perimeter clear. No combat targets on the field."
-              : `${derived.combatThreats} hostile${derived.combatThreats === 1 ? "" : "s"} engaging the perimeter.`
+              : `${derived.visibleCombatThreats} hostile${derived.visibleCombatThreats === 1 ? "" : "s"} engaging the perimeter.`
           }
           pulse={derived.hostilePressure}
         />

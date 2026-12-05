@@ -1139,6 +1139,14 @@ export const WORKER_AI = {
   // Sim grid in docs/agent/balance-log.md "4.15.0: Edge push".
   edgePush: 2.5,
   edgeBuffer: 140,
+  // 4.28 - a worker boxed in on most sides stops weaving: it picks the widest gap between the
+  // threats (field edges count as threats) and commits to it for `breakoutTicks`, taking hits
+  // on the way out instead of circling. Surrounded = at least `breakoutMinThreats` threats and
+  // no gap wider than `breakoutMaxGap` radians.
+  breakoutMinThreats: 3,
+  breakoutMaxGap: (Math.PI * 8) / 9,
+  breakoutTicks: 36,
+  breakoutEdgeReach: 60,
   threatMemoryDecay: 0.92,
   threatMemoryGain: 0.18,
   cornerRotationCandidates: [

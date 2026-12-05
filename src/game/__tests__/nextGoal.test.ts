@@ -70,7 +70,7 @@ describe("nextGoal", () => {
       "waits for corrupted nodes to clear"
     );
     const enemy = createInitialGameState(1).enemies[0] ?? ({} as (typeof state.enemies)[number]);
-    state.enemies = Array.from({ length: PRESTIGE.maxEnemies }, () => enemy);
+    state.enemies = Array.from({ length: PRESTIGE.maxEnemies }, () => ({ ...enemy, hp: 10 }));
     const crowded = nextGoal(state, derived);
     expect(crowded.detail).toBe(`waits for under ${PRESTIGE.maxEnemies} hostiles`);
     expect(crowded.pct).toBe(100);

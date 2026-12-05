@@ -197,6 +197,34 @@ export function edgePush(x: number, y: number) {
   };
 }
 
+/**
+ * 4.28 - heading through the widest gap when the worker is boxed in, else null. Threats and
+ * nearby field edges are bearings around the worker; surrounded = no gap wider than
+ * `WORKER_AI.breakoutMaxGap`.
+ */
+export function breakoutHeading(x: number, y: number, threats: Array<{ x: number; y: number }>) {
+  if (threats.length < WORKER_AI.breakoutMinThreats) return null;
+  const angles = threats.map((t) => Math.atan2(t.y - y, t.x - x));
+  const reach = WORKER_AI.breakoutEdgeReach;
+  if (x - 20 < reach) angles.push(Math.PI);
+  if (WORLD_W - 20 - x < reach) angles.push(0);
+  if (y - 50 < reach) angles.push(-Math.PI / 2);
+  if (WORLD_H - 32 - y < reach) angles.push(Math.PI / 2);
+  angles.sort((a, b) => a - b);
+  let bestGap = -1;
+  let bestMid = 0;
+  for (let i = 0; i < angles.length; i += 1) {
+    const from = angles[i];
+    const to = i + 1 < angles.length ? angles[i + 1] : angles[0] + Math.PI * 2;
+    if (to - from > bestGap) {
+      bestGap = to - from;
+      bestMid = from + (to - from) / 2;
+    }
+  }
+  if (bestGap > WORKER_AI.breakoutMaxGap) return null;
+  return { x: Math.cos(bestMid), y: Math.sin(bestMid) };
+}
+
 export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
   if (!state.nodes.length) return;
   const liveEnemies = state.enemies.filter((enemy) => enemy.hp > 0);
@@ -368,21 +396,40 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       vx += edge.x;
       vy += edge.y;
 
-      const direction = resolveAntiCornerEvasion(
-        normalize(vx, vy, agent.evadeDx, agent.evadeDy),
-        agent,
-        combatEnemies
-      );
+      if (agent.breakoutTicks <= 0) {
+        const breakout = breakoutHeading(
+          agent.x,
+          agent.y,
+          evadeThreats.map(({ enemy }) => enemy)
+        );
+        if (breakout) {
+          agent.breakoutTicks = WORKER_AI.breakoutTicks;
+          agent.breakoutDx = breakout.x;
+          agent.breakoutDy = breakout.y;
+        }
+      }
 
-      const blendedDirection = normalize(
-        agent.evadeDx * 0.7 + direction.x * 0.3,
-        agent.evadeDy * 0.7 + direction.y * 0.3,
-        direction.x,
-        direction.y
-      );
+      if (agent.breakoutTicks > 0) {
+        // 4.28 - committed: no re-blending toward each new threat, which is what made it circle.
+        agent.evadeDx = agent.breakoutDx;
+        agent.evadeDy = agent.breakoutDy;
+      } else {
+        const direction = resolveAntiCornerEvasion(
+          normalize(vx, vy, agent.evadeDx, agent.evadeDy),
+          agent,
+          combatEnemies
+        );
 
-      agent.evadeDx = blendedDirection.x;
-      agent.evadeDy = blendedDirection.y;
+        const blendedDirection = normalize(
+          agent.evadeDx * 0.7 + direction.x * 0.3,
+          agent.evadeDy * 0.7 + direction.y * 0.3,
+          direction.x,
+          direction.y
+        );
+
+        agent.evadeDx = blendedDirection.x;
+        agent.evadeDy = blendedDirection.y;
+      }
       // 3.0.0 Step 8: super-linear panic cascade. Single-enemy encounters barely
       // extend evasion; real surrounds (3-4+) compound hard so fleeing workers
       // don't casually walk back through a pile of bodies.
@@ -422,6 +469,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     if (agent.spookedTicks > 0 && agent.evadeTicks === 0) {
       agent.spookedTicks -= 1;
     }
+    if (agent.breakoutTicks > 0) agent.breakoutTicks = agent.evadeTicks > 0 ? agent.breakoutTicks - 1 : 0;
 
     if (agent.evadeTicks > 0) {
       if (!recovering && evadeThreats.length === 0 && shouldScanFleeTarget(state.timers.tick, agent.id)) {
@@ -509,7 +557,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       agent.ty = lead.y;
       agent.swing = (agent.swing + 1) % 24;
       agent.task = "Following";
-      agent.panic = clamp(agent.panic - WORKER.panicDelta.traversing, 0, 100);
+      agent.panic = clamp(agent.panic + WORKER.panicDelta.traversing, 0, 100);
       agent.hp = clamp(
         agent.hp + WORKER.healRate.traversing + state.upgrades.shield * WORKER.healRate.traversingShield,
         0,
@@ -581,7 +629,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
           ? "Purging residue"
           : (WORK_TASKS[agent.kind] ?? "Working");
       agent.panic = clamp(
-        agent.panic - (recovering ? WORKER.panicDelta.recovering : WORKER.panicDelta.working),
+        agent.panic + (recovering ? WORKER.panicDelta.recovering : WORKER.panicDelta.working),
         0,
         100
       );
@@ -651,7 +699,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
           ? "Returning"
           : "Traversing";
     agent.panic = clamp(
-      agent.panic - (recovering ? WORKER.panicDelta.traversingRecovering : WORKER.panicDelta.traversing),
+      agent.panic + (recovering ? WORKER.panicDelta.traversingRecovering : WORKER.panicDelta.traversing),
       0,
       100
     );

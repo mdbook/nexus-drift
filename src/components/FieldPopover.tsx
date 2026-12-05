@@ -79,7 +79,7 @@ export function FieldPopover({
   // a11y: move focus into the dialog on open so keyboard users land inside it,
   // and Escape closes it (previously only an outside click did).
   useEffect(() => {
-    panelRef.current?.focus();
+    panelRef.current?.focus({ preventScroll: true });
   }, []);
 
   useLayoutEffect(() => {
@@ -105,7 +105,7 @@ export function FieldPopover({
         role="dialog"
         aria-label="Field inspector"
         tabIndex={-1}
-        className="fixed rounded-2xl border border-cyan-300/20 bg-slate-950/95 p-3 shadow-[0_0_40px_rgba(4,10,26,0.6)] outline-none backdrop-blur-md"
+        className="fixed rounded-2xl border border-cyan-300/20 bg-slate-950/95 p-3 outline-none"
         style={{ left: pos.left, top: pos.top, width: PANEL_WIDTH }}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {

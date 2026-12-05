@@ -16,6 +16,40 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.28.0",
+    badge: "Push Through",
+    summary:
+      "Workers calm down properly, break out when boxed in, and hidden enemies stop leaking into the HUD.",
+    sections: [
+      {
+        title: "Workers",
+        items: [
+          "Fixed a bug where workers never calmed down. Every worker ran at full panic all the time, so they sprinted and bunched up at the first sign of trouble.",
+          "A worker surrounded by enemies now picks the widest gap and pushes through it, taking a hit or two, instead of running in circles.",
+        ],
+      },
+      {
+        title: "Cloaked enemies",
+        items: [
+          "Hidden enemies no longer count in the combat readout or light up the Smoke and Nexus Pulse buttons.",
+          "Wrecks still fading out no longer hold back the prestige check or the next-goal line.",
+          "Shock Prod sparks no longer draw on an enemy you cannot see.",
+        ],
+      },
+      {
+        title: "Field Archive",
+        items: [
+          "Resource entries show the new node art instead of the old circles.",
+          "All the Archive text got a rewrite to read more like a person wrote it.",
+        ],
+      },
+      {
+        title: "Fixes",
+        items: ["Opening the inspect card on a worker or enemy no longer causes a stutter."],
+      },
+    ],
+  },
+  {
     version: "4.27.0",
     badge: "Good Clicks",
     summary: "Upgrade cards are easier to read, and every tap now shows that it landed.",
