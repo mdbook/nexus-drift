@@ -134,6 +134,8 @@ Keep these helpers authoritative — `App.tsx`, `EventChip.tsx`, and `FieldSvg.t
 
 Per-kind body components route off `notification.kind` (achievement / enemy-discovered). Adding a new toast variant is a three-step contract documented at the top of `src/game/notifications.ts`:
 
+4.20.4: on the two layouts with little height (Tailwind `land:` and `short:`, see `src/lib/landscapeQuery.ts`) a card is 3.25rem tall instead of 5.5rem. The description line is hidden, the enemy card moves View archive up beside the name, and the away card drops its label so the gains keep their line. Classes only, in `NotificationStack.tsx`; a new card kind needs the same `land:` / `short:` pair.
+
 1. Extend the `Notification` discriminated union.
 2. Add a builder (`buildAchievementNotification`, `buildEnemyDiscoveredNotification`, etc.).
 3. Add a render branch.

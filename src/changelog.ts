@@ -16,6 +16,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.20.4",
+    badge: "Short Notice",
+    summary: "On a phone with little room, pop-up notices are smaller and stop covering the screen.",
+    sections: [
+      {
+        title: "Fix",
+        items: [
+          "Three notices at once used to fill most of the view on a phone held sideways, or upright with the browser bars showing. There they are now two lines tall instead of three: the label and the name. View archive stays on new enemy notices.",
+          "The while you were away notice keeps how long you were gone and what you earned.",
+          "Bigger screens are unchanged.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.20.3",
     badge: "One at a Time",
     summary: "Coming back with sound on no longer greets your first click with every missed sound at once.",
