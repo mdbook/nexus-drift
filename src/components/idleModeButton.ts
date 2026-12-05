@@ -29,6 +29,6 @@ export function idleModeButtonClass(active: boolean): string {
  *  a dim pip otherwise. */
 export function idleModeDotClass(active: boolean): string {
   return active
-    ? "h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300 shadow-[0_0_6px_rgba(110,231,183,0.9)]"
+    ? "pop-in h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300 shadow-[0_0_6px_rgba(110,231,183,0.9)]"
     : "h-1.5 w-1.5 shrink-0 rounded-full bg-white/25";
 }

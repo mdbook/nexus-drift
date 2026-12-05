@@ -135,28 +135,187 @@ button {
   }
 }
 
-/* Press feedback: a quick shrink while a button is held. `scale` is its own property, so it never
-   fights a button's transform and never moves its neighbours. */
-@media (prefers-reduced-motion: no-preference) {
-  button:not(:disabled):active {
-    scale: 0.96;
-    transition-property: scale, color, background-color, border-color;
-    transition-duration: 80ms;
+/* Click feedback. Every pressable control dips and brightens while held; the rest are one-shot
+   animations that a component restarts by changing a key or a class. Flat fills only: no glow, no blur.
+   Under reduced motion only the colour changes stay; nothing moves. */
+button:not(:disabled) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+button:not(:disabled):active {
+  /* A flat white wash over the button's own fill. */
+  box-shadow: inset 0 0 0 999px rgb(255 255 255 / 0.16);
+}
+
+.tile-flash {
+  animation: tileFlash 380ms ease-out forwards;
+}
+
+.buy-land {
+  animation: buyLand 320ms ease-out;
+}
+
+.level-flash {
+  animation: levelColor 400ms ease-out;
+}
+
+.cost-refuse {
+  animation: costRefuse 400ms ease-out;
+}
+
+.fire-flash {
+  animation: fireFlash 260ms ease-out forwards;
+}
+
+@keyframes tileFlash {
+  from {
+    background-color: rgb(110 231 183 / 0.28);
+    box-shadow: inset 0 0 0 2px rgb(110 231 183 / 0.9);
   }
 
-  /* The level number lights up for a moment when an upgrade lands. */
-  .level-flash {
-    animation: levelFlash 450ms ease-out;
+  to {
+    background-color: rgb(110 231 183 / 0);
+    box-shadow: inset 0 0 0 2px rgb(110 231 183 / 0);
   }
 }
 
-@keyframes levelFlash {
+@keyframes buyLand {
+  from {
+    background-color: rgb(236 253 245);
+  }
+}
+
+@keyframes levelColor {
   from {
     color: rgb(167 243 208);
-    scale: 1.25;
+  }
+}
+
+@keyframes costRefuse {
+  20% {
+    color: rgb(248 113 113);
+  }
+
+  60% {
+    color: rgb(248 113 113);
+  }
+}
+
+@keyframes fireFlash {
+  from {
+    background-color: rgb(255 255 255 / 0.42);
+  }
+
+  to {
+    background-color: rgb(255 255 255 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active {
+    scale: 0.96;
+  }
+
+  .seg-thumb {
+    transition: transform 200ms cubic-bezier(0.3, 1.2, 0.4, 1);
+  }
+
+  .pop-in {
+    animation: popIn 240ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  .buy-land {
+    animation:
+      buyLand 320ms ease-out,
+      buyLandPop 320ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  .level-flash {
+    animation:
+      levelColor 400ms ease-out,
+      levelPop 380ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  .cost-in {
+    animation: costIn 260ms ease-out;
+  }
+
+  .row-shake {
+    animation: rowShake 400ms ease-in-out;
+  }
+}
+
+@keyframes popIn {
+  from {
+    scale: 0.88;
+  }
+
+  60% {
+    scale: 1.07;
   }
 
   to {
     scale: 1;
+  }
+}
+
+@keyframes buyLandPop {
+  40% {
+    scale: 1.08;
+  }
+}
+
+@keyframes levelPop {
+  0% {
+    scale: 1;
+  }
+
+  35% {
+    scale: 1.3;
+  }
+
+  65% {
+    scale: 0.94;
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes costIn {
+  from {
+    opacity: 0.25;
+    translate: 0 -4px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes rowShake {
+  0%,
+  100% {
+    translate: 0;
+  }
+
+  20% {
+    translate: -5px;
+  }
+
+  40% {
+    translate: 5px;
+  }
+
+  60% {
+    translate: -3px;
+  }
+
+  80% {
+    translate: 3px;
   }
 }

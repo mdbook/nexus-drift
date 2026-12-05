@@ -169,8 +169,21 @@ export const Sidebar = memo(function Sidebar({
             <div
               role="group"
               aria-label="Autobuy master switch"
-              className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 p-0.5 phone:flex-1"
+              className="relative grid grid-cols-3 items-center rounded-full border border-white/10 bg-white/5 p-0.5 phone:flex-1"
             >
+              {/* The selected fill slides to the chosen segment. */}
+              <span
+                aria-hidden
+                className="seg-thumb pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-full bg-emerald-300/15"
+                style={{
+                  transform: `translateX(${
+                    Math.max(
+                      0,
+                      MASTER_OPTIONS.findIndex((o) => o.value === game.upgradeAutoMaster)
+                    ) * 100
+                  }%)`,
+                }}
+              />
               {MASTER_OPTIONS.map((option) => {
                 const active = game.upgradeAutoMaster === option.value;
                 return (
@@ -180,8 +193,8 @@ export const Sidebar = memo(function Sidebar({
                     onClick={() => onSetAutoMaster(option.value)}
                     aria-pressed={active}
                     className={cn(
-                      "inline-flex min-h-[36px] items-center justify-center rounded-full px-3 text-[10px] font-medium uppercase tracking-[0.18em] transition-colors coarse:min-h-[44px] phone:flex-1",
-                      active ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"
+                      "relative inline-flex min-h-[36px] items-center justify-center rounded-full px-3 text-[10px] font-medium uppercase tracking-[0.18em] transition-colors coarse:min-h-[44px]",
+                      active ? "text-emerald-100" : "text-white/45 hover:text-white/75"
                     )}
                   >
                     {option.label}

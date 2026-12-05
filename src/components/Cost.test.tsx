@@ -32,6 +32,14 @@ describe("Cost", () => {
     expect(html.indexOf("data-short")).toBeGreaterThan(html.indexOf("5"));
   });
 
+  it("flashes only the short parts, and only after a refused tap", () => {
+    const calm = renderToStaticMarkup(<Cost cost={{ gold: 5, ore: 9 }} lacking="ore" />);
+    expect(calm).not.toContain("cost-refuse");
+    const refused = renderToStaticMarkup(<Cost cost={{ gold: 5, ore: 9 }} lacking="ore" refuse />);
+    expect(refused.match(/cost-refuse/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(<Cost cost={{ gold: 5 }} refuse />)).not.toContain("cost-refuse");
+  });
+
   it("gives screen readers words", () => {
     expect(costWords({ gold: 744, ore: 812 })).toBe("744 gold and 812 ore");
     expect(costWords({ gold: 22 })).toBe("22 gold");

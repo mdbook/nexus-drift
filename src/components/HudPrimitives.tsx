@@ -158,15 +158,25 @@ export const UpgradeTile = memo(function UpgradeTile({
   const cost = useMemo(() => nextUpgradeCost(def, level), [def, level]);
   // The level flashes when it changes under the player, not when the tile first appears.
   const [firstLevel] = useState(level);
+  const landed = level !== firstLevel;
+  // Bumped by a tap on the flat slot: restarts the shake and the red flash on the missing prices.
+  const [refuse, setRefuse] = useState(0);
 
   return (
     <div
       className={cn(
         // A column, so the buy row can sit on the bottom edge and line up with its neighbours in the grid row.
-        "flex flex-col rounded-3xl border px-3 py-2 transition-colors",
+        "relative flex flex-col rounded-3xl border px-3 py-2 transition-colors",
         purchasable ? "border-emerald-300/25 bg-emerald-300/[0.06]" : "border-white/10 bg-white/5"
       )}
     >
+      {landed && (
+        <span
+          key={level}
+          aria-hidden
+          className="tile-flash pointer-events-none absolute inset-0 rounded-3xl"
+        />
+      )}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <div className="shrink-0 rounded-2xl bg-white/10 p-1.5">
@@ -184,7 +194,7 @@ export const UpgradeTile = memo(function UpgradeTile({
             className={cn(
               "inline-flex min-h-[36px] items-center justify-center rounded-full border px-3 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors lg:min-h-[28px] coarse:min-h-[44px] coarse:min-w-[44px]",
               autoOn
-                ? "border-emerald-300/30 bg-emerald-300/15 text-emerald-100"
+                ? "pop-in border-emerald-300/30 bg-emerald-300/15 text-emerald-100"
                 : "border-white/10 bg-white/5 text-white/40 hover:text-white/70"
             )}
           >
@@ -194,7 +204,7 @@ export const UpgradeTile = memo(function UpgradeTile({
             key={level}
             className={cn(
               "min-w-[3ch] text-right text-[11px] tabular-nums text-white/50",
-              level !== firstLevel && "level-flash"
+              landed && "level-flash"
             )}
           >
             Lv {level}
@@ -202,26 +212,41 @@ export const UpgradeTile = memo(function UpgradeTile({
         </div>
       </div>
       <div className="mt-1.5 text-[11px] leading-snug text-white/45">{def.effectText}</div>
-      <div className="mt-auto flex items-center justify-between gap-2 pt-1.5 text-[11px] uppercase tracking-[0.18em]">
+      <div
+        key={`row-${refuse}`}
+        onAnimationEnd={(event) =>
+          (event.animationName === "rowShake" || event.animationName === "costRefuse") && setRefuse(0)
+        }
+        className={cn(
+          "mt-auto flex items-center justify-between gap-2 pt-1.5 text-[11px] uppercase tracking-[0.18em]",
+          refuse > 0 && "row-shake"
+        )}
+      >
         {purchasable ? (
           <button
+            key={`buy-${level}`}
             type="button"
             onClick={() => onBuy(def.key)}
             title={buy.title}
             aria-label={`Buy ${def.label} for ${costWords(cost)}`}
             className={cn(
               BUY_SLOT,
-              "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-emerald-200/60 bg-emerald-400 px-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-950 transition-colors hover:bg-emerald-300 active:bg-emerald-200"
+              "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-emerald-200/60 bg-emerald-400 px-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-950 transition-colors hover:bg-emerald-300 active:bg-emerald-200",
+              landed && "buy-land"
             )}
           >
             {buy.label}
           </button>
         ) : (
-          // Not a button: no border, no fill. A tap that lands here is refused with a double tick.
+          // Not a button: no border, no fill. A tap that lands here is refused: the row shakes and
+          // the missing prices flash red (and the phone ticks twice).
           <div
             role="status"
             title={buy.title}
-            onClick={() => haptic("refused")}
+            onClick={() => {
+              setRefuse((n) => n + 1);
+              haptic("refused");
+            }}
             className={cn(BUY_SLOT, "relative flex shrink-0 items-center font-medium", buy.tone)}
           >
             <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
@@ -242,7 +267,13 @@ export const UpgradeTile = memo(function UpgradeTile({
           </div>
         )}
         {reason !== "maxed" && (
-          <Cost cost={cost} lacking={lacking} className="text-[12px] normal-case tracking-normal" />
+          <Cost
+            key={level}
+            cost={cost}
+            lacking={lacking}
+            refuse={refuse > 0}
+            className={cn("text-[12px] normal-case tracking-normal", landed && "cost-in")}
+          />
         )}
       </div>
     </div>

@@ -11,11 +11,14 @@ import { cn } from "@/lib/cn";
 export function Cost({
   cost,
   lacking = "",
+  refuse = false,
   className,
 }: {
   cost: Partial<Record<ResourceKey, number>>;
   /** Comma list of the resources still short ("gold,ore"); leave empty to show every part bright. */
   lacking?: string;
+  /** A tap was just refused: the short parts flash red once. */
+  refuse?: boolean;
   className?: string;
 }) {
   const short = lacking.split(",");
@@ -35,7 +38,11 @@ export function Cost({
             <span
               aria-hidden
               data-short={dim ? "" : undefined}
-              className={cn("inline-flex items-center gap-1", dim ? "text-white/50" : "text-white")}
+              className={cn(
+                "inline-flex items-center gap-1",
+                dim ? "text-white/50" : "text-white",
+                dim && refuse && "cost-refuse"
+              )}
             >
               <Icon className={cn("h-3.5 w-3.5 shrink-0", dim && "opacity-60")} style={{ color: tint }} />
               {fmt(value)}
