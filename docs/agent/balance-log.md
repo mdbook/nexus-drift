@@ -962,45 +962,70 @@ No stall. A feel change for the first hour, neutral for the economy.
 ## 4.25.0: Nexus Pulse
 
 A sink for the cores and flux pile ([workers.md](workers.md), Nexus Pulse). Over
-8.3 hours cores reached 610 to 660 by hour 4 to 4.5 and were then wiped by the
-first prestige, and flux sat at its soft cap (200) from hour 1. The pulse is a
-Tier 4 ability paid only in cores and flux: 40 cores + 60 flux at level 1
-(growth 1.5, 5 levels), then 15 cores + 30 flux per use, a 30 s cooldown, 40
-damage to every combat enemy (+25 per level) and 20 corruption knocked off every
-node (+10 per level). Auto fires at 8 or more combat enemies when the bank
-covers the next purchase's cores and flux after paying.
+8.3 hours cores reach 645 to 709 by hour 4 to 4.5 and are then wiped by the first
+prestige, and flux sits at its soft cap (200) from hour 1. The pulse is a Tier 4
+ability paid only in cores and flux: 30 cores + 30 flux at level 1 (growth 1.4,
+5 levels, 115 of each at level 5), then 15 cores + 30 flux per use on a 30 s
+cooldown. Each pulse takes a share of every combat enemy's full health (12% at
+level 1, 4% more per level, 28% at level 5) and knocks 20 corruption off every
+node (+10 per level). Auto fires at 8 or more combat enemies when the bank still
+covers its reserve after paying.
 
-Two things found while tuning. The first cut reserved the sum of every open
-upgrade's next cores and flux cost (what the Trade Post does for its three
-resources). That reaches 800 flux against a bank that tops out near 250, and
-Auto never fired (0 uses in 8.3 h on both seeds). The reserve is now the
-cheapest next cost per resource, with flux held to the soft cap less one use,
-because Pack Shield level 7 costs 256 flux and can never be afforded.
+Five things found while tuning, each from an 8.3 hour pair (seeds 1 / 7):
+
+1. **A summed reserve never fires.** The first cut reserved the sum of every
+   open upgrade's next cores and flux cost (what the Trade Post does for its
+   three resources). That reaches 800 flux against a bank that tops out near
+   250: 0 uses on both seeds.
+2. **Flat damage stops mattering.** 40 damage (+25 per level) was about 4% of a
+   median enemy by hour 8, because enemy health grows about tenfold after the
+   unlock. Damage is now a share of full health.
+3. **The first costs stalled it at level 1 to 2.** At 40 cores + 60 flux with
+   growth 1.5, level 5 cost 304 flux, more than the bank holds, and Auto spent
+   the bank on uses before a level was affordable. Costs are now 30 + 30 with
+   growth 1.4, and while the pulse has levels left the flux reserve is its own
+   next level. It reaches level 5 by hour 3.5 on both seeds.
+4. **A maxed pulse parked itself on flux.** The cheapest open flux cost was a
+   late Foundry or Archive level at 236 to 256, above the cap: 6 uses in the
+   3.5 hours after the first prestige. Flux costs above the soft cap are now
+   left out of the reserve.
+5. **A cheapest-cost cores reserve starved Focused Beam.** Sentinel idles at
+   level 2 (5 cores), so Auto kept 5 cores back and burned the rest: 74 pulses
+   on both seeds, but Focused Beam ended at level 8 / 9 against 13 / 12 without
+   the pulse. Cores have no cap, so the reserve is now the dearest open cores
+   cost and the Beam is back to 13 / 14.
 
 The key is in `WORKER_DEFENSE_KEYS` and not in `DEFENSE.score`, so it does not
 move the director score or the defense ratio.
 
-**8.3 hour check** (seeds 1 / 7, against 4.21.0; core upgrades exclude worker
-gear and the pulse; snapshots every 30 min, so first prestige is a 30 min bin):
+**8.3 hour check** (seeds 1 / 7; 4.24.0 is the same code with the pulse hidden,
+so the two columns share everything else; core upgrades exclude worker gear and
+the pulse; snapshots every 30 min, so first prestige is a 30 min bin):
 
-| metric                          | 4.21.0 (1 / 7)                            | 4.22.0 (1 / 7)                            |
+| metric                          | 4.24.0 (1 / 7)                            | 4.25.0 (1 / 7)                            |
 | ------------------------------- | ----------------------------------------- | ----------------------------------------- |
-| core upgrades @ 1 / 2 / 4 / 8 h | 38 / 98 / 179 / 242, 40 / 101 / 172 / 234 | 38 / 98 / 173 / 230, 40 / 101 / 181 / 242 |
+| core upgrades @ 1 / 2 / 4 / 8 h | 38 / 98 / 179 / 242, 40 / 101 / 172 / 234 | 38 / 98 / 174 / 238, 40 / 100 / 176 / 239 |
 | lowest colony hp, any step      | 91 / 91                                   | 91 / 99                                   |
-| first prestige                  | just before 4.5 h / just before 5 h       | just before 5 h / just before 4.5 h       |
-| prestige count @ 8 h            | 79 / 69                                   | 72 / 82                                   |
-| workers lost @ 8 h              | 23 / 24                                   | 22 / 22                                   |
-| pulses fired by 8.3 h           | 0 / 0                                     | 78 / 70                                   |
-| pulse level @ 8 h               | 0 / 0                                     | 1 / 2                                     |
+| first prestige                  | just before 4.5 h / just before 5 h       | just before 4.5 h / just before 4.5 h     |
+| prestige count @ 8 h            | 79 / 69                                   | 78 / 75                                   |
+| workers lost @ 8 h              | 23 / 24                                   | 31 / 20                                   |
+| most cores banked, any step     | 645 / 709                                 | 54 / 50                                   |
+| pulse level 5 reached           | n/a                                       | by 3.5 h / by 3.5 h                       |
+| pulses by 4.5 h / by 8 h        | 0 / 0                                     | 27 then 28 / 25 then 26                   |
+| Focused Beam level @ 8 h        | 13 / 12                                   | 13 / 14                                   |
 
-Banked at each half hour from hour 2, cores / flux, 4.21.0 against 4.22.0:
+- **The pile is gone.** Cores never pass 54; before the first prestige flux
+  swings between about 40 and 190 instead of sitting at the cap.
+- **Nothing else moved.** First prestige, prestige count and core upgrades are
+  inside the spread between seeds. Workers lost is 47 against 51 over the two
+  seeds; seed 1's extra losses all land after hour 6.5 and its last pulse was
+  before hour 5, so they are a different roll of the same late game and not
+  the pulse.
+- **Auto goes quiet after the first prestige** (one more pulse on each seed in
+  3.5 hours). Each prestige wipes cores, the runs prestige every few minutes,
+  and the next Focused Beam level (54 to 99 cores) takes what comes in. That is
+  the reserve doing its job: there is no surplus left to spend. The button
+  still fires on what is in the bank.
 
-- Cores: 4.21.0 climbs to 658 (seed 1, hour 4) and 610 (seed 7, hour 4.5).
-  4.22.0 stays under 50 on both seeds the whole run.
-- Flux: 4.21.0 sits at 190 to 210 until the prestige. 4.22.0 swings between
-  about 40 and 207 as the pulse spends it and kills refill it.
-
-The first prestige moved a bin each way (later on seed 1, earlier on seed 7),
-which is the spread between seeds, not a trend. Workers lost and core upgrades
-are inside the noise. The 16 seed, 40 minute set is unchanged from 4.21.0 (the
-pulse opens at Tier 4, about 1.5 h in): 8.9 workers lost, 25.8 core upgrades.
+The 16 seed, 40 minute set ends before the pulse opens (Tier 4, about 1.5 h
+in): 8.9 workers lost and 25.8 core upgrades, against 8.9 and 26.2 on 4.21.0.

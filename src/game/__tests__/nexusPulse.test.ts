@@ -86,7 +86,9 @@ describe("Nexus Pulse", () => {
   it("hits harder per level, up to the cap", () => {
     expect(pulseDamageShareAtLevel(2)).toBeGreaterThan(pulseDamageShareAtLevel(1));
     expect(pulseCorruptionAtLevel(2)).toBeGreaterThan(pulseCorruptionAtLevel(1));
-    expect(pulseDamageShareAtLevel(NEXUS_PULSE.maxLevel + 3)).toBe(pulseDamageShareAtLevel(NEXUS_PULSE.maxLevel));
+    expect(pulseDamageShareAtLevel(NEXUS_PULSE.maxLevel + 3)).toBe(
+      pulseDamageShareAtLevel(NEXUS_PULSE.maxLevel)
+    );
     expect(pulseDamageShareAtLevel(NEXUS_PULSE.maxLevel)).toBeLessThan(0.5);
     expect(getUpgradeDef("nexusPulse").maxLevel).toBe(NEXUS_PULSE.maxLevel);
   });
@@ -164,18 +166,43 @@ describe("Nexus Pulse", () => {
     for (let level = 0; level < NEXUS_PULSE.maxLevel; level++) {
       expect(nextUpgradeCost(def, level).flux).toBeLessThanOrEqual(FLUX.softCap - NEXUS_PULSE.useCost.flux);
     }
-    // Maxed: back to the cheapest open purchase.
+    // Maxed: back to what the other open upgrades need.
     state.upgrades.nexusPulse = NEXUS_PULSE.maxLevel;
     expect(pulseReserve(state, 5).cores).toBeLessThan(next.cores ?? 0);
   });
 
-  it("Auto treats a flux bank at its cap as spare, even when the next upgrade costs more than the cap", () => {
-    const state = pulsing(1, NEXUS_PULSE.autoMinEnemies);
-    state.upgrades.packShield = 6;
-    state.resources.flux = FLUX.softCap;
-    expect(pulseReserve(state, 5).flux).toBeLessThanOrEqual(FLUX.softCap - NEXUS_PULSE.useCost.flux);
+  it("Auto does not save for a flux cost the bank can never hold", () => {
+    const state = pulsing(NEXUS_PULSE.maxLevel, NEXUS_PULSE.autoMinEnemies);
+    // Late Foundry and Archive levels cost more flux than the soft cap; Pack Shield is maxed.
+    state.upgrades.foundry = 20;
+    state.upgrades.archive = 20;
+    state.upgrades.packShield = getUpgradeDef("packShield").maxLevel ?? 0;
+    expect(nextUpgradeCost(getUpgradeDef("foundry"), 20).flux).toBeGreaterThan(FLUX.softCap);
+    expect(nextUpgradeCost(getUpgradeDef("archive"), 20).flux).toBeGreaterThan(FLUX.softCap);
+    expect(pulseReserve(state, 5).flux).toBe(0);
+    state.resources.flux = NEXUS_PULSE.useCost.flux;
     stepNexusPulse(state);
     expect(state.stats.pulseUses).toBe(1);
+  });
+
+  it("Auto keeps the cores the dearest open upgrade needs", () => {
+    const state = pulsing(NEXUS_PULSE.maxLevel, NEXUS_PULSE.autoMinEnemies);
+    // Sentinel sits cheap while Focused Beam climbs: the reserve follows the dear one.
+    state.upgrades.focusedBeam = 10;
+    const beam = nextUpgradeCost(getUpgradeDef("focusedBeam"), 10).cores ?? 0;
+    expect(nextUpgradeCost(getUpgradeDef("sentinel"), state.upgrades.sentinel).cores).toBeLessThan(beam);
+    expect(pulseReserve(state, 5).cores).toBe(beam);
+    state.resources.cores = beam + NEXUS_PULSE.useCost.cores - 1;
+    stepNexusPulse(state);
+    expect(state.stats.pulseUses).toBe(0);
+    state.resources.cores = beam + NEXUS_PULSE.useCost.cores;
+    stepNexusPulse(state);
+    expect(state.stats.pulseUses).toBe(1);
+  });
+
+  it("Auto never holds back more flux than the cap less one use", () => {
+    const state = pulsing(NEXUS_PULSE.maxLevel, NEXUS_PULSE.autoMinEnemies);
+    expect(pulseReserve(state, 5).flux).toBeLessThanOrEqual(FLUX.softCap - NEXUS_PULSE.useCost.flux);
   });
 
   it("is a Tier 4 upgrade that costs no gold", () => {

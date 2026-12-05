@@ -75,37 +75,37 @@ export function firePulseByHand(state: GameState): boolean {
 }
 
 /**
- * What Auto keeps back. While the pulse has levels left, its own next level:
- * Auto saves up for a stronger pulse before it spends on more of them, or the
- * bank would never get there. Once maxed, per resource the cheapest next level
- * among the open upgrades that cost it, i.e. the very next thing the player
- * could buy. (The sum of all of them runs past the flux cap, so Auto would
- * never fire.) Flux is held to the soft cap less one use: a Pack Shield level
- * can cost more flux than the bank can ever hold, and a full bank earns
- * nothing, so it is spare.
+ * What Auto keeps back, from the next level of every open upgrade (the pulse's
+ * own next level is one of them). Cores have no cap, so it keeps the dearest of
+ * those costs and no purchase ever waits on cores the pulse spent (keeping only
+ * the cheapest left Focused Beam four levels behind by hour 8). Flux is capped.
+ * While the pulse has levels left Auto keeps its own next level, so it saves up
+ * for a stronger pulse before it spends on more of them. Once maxed it keeps the
+ * cheapest open flux cost: the dearest, or the sum, sits at or past the cap and
+ * Auto would never fire. A flux cost above the soft cap is left out, since the
+ * bank never holds it and saving for it only parks the pulse. What is left is
+ * held to the soft cap less one use.
  */
 export function pulseReserve(state: GameState, tier: number): { cores: number; flux: number } {
-  const reserve = { cores: 0, flux: 0 };
   const level = state.upgrades.nexusPulse;
-  const own =
-    level > 0 && level < NEXUS_PULSE.maxLevel ? nextUpgradeCost(getUpgradeDef("nexusPulse"), level) : null;
-  for (const key of ["cores", "flux"] as const) {
-    if (own) {
-      reserve[key] = own[key] ?? 0;
-      continue;
-    }
-    const costs = openUpgradeCostList(state, tier)
-      .map((cost) => cost[key] ?? 0)
-      .filter((value) => value > 0);
-    reserve[key] = costs.length ? Math.min(...costs) : 0;
+  const open = openUpgradeCostList(state, tier);
+  const cores = Math.max(0, ...open.map((cost) => cost.cores ?? 0));
+  let flux: number;
+  if (level > 0 && level < NEXUS_PULSE.maxLevel) {
+    flux = nextUpgradeCost(getUpgradeDef("nexusPulse"), level).flux ?? 0;
+  } else {
+    // A flux cost above the soft cap is one the bank never holds: nothing to save for.
+    const reachable = open
+      .map((cost) => cost.flux ?? 0)
+      .filter((value) => value > 0 && value <= FLUX.softCap);
+    flux = reachable.length ? Math.min(...reachable) : 0;
   }
-  reserve.flux = Math.min(reserve.flux, FLUX.softCap - NEXUS_PULSE.useCost.flux);
-  return reserve;
+  return { cores, flux: Math.min(flux, FLUX.softCap - NEXUS_PULSE.useCost.flux) };
 }
 
 /**
  * Auto's test: enough enemies on the field, and after paying the bank still
- * covers the next cores and flux cost of the upgrade the player could buy next.
+ * covers `pulseReserve`.
  */
 function autoWants(state: GameState): boolean {
   if (pulseTargets(state).length < NEXUS_PULSE.autoMinEnemies) return false;
