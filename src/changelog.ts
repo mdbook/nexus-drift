@@ -16,6 +16,45 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.26.0",
+    badge: "New Ground",
+    summary:
+      "The rest of the field gets its new art: resource nodes, the city, shots and the small stuff. Plus a Tar Sprayer fix.",
+    sections: [
+      {
+        title: "Resource nodes",
+        items: [
+          "Nodes are no longer labelled circles. Ore is a pile of boulders, gold is nuggets in dark rock, gems are a crystal cluster growing out of the rock, and energy is a cracked shell with a live core.",
+          "A node shrinks as it is mined: boulders, nuggets and crystals drop out one by one.",
+          "The energy core draws in and swells, sends a charge racing down each crack and sparks off the rim. Gold and gems catch the light now and then.",
+        ],
+      },
+      {
+        title: "City",
+        items: [
+          "The skyline keeps its shapes and colours but is built of solid buildings with lit windows instead of see-through outlines. More windows are lit at night.",
+        ],
+      },
+      {
+        title: "Shots and small things",
+        items: [
+          "Turret shots are a slug with a muzzle flash and a spark where it hits.",
+          "A zapper's bolt creeps out, writhes across, lands with a bright swell and drains into what it hit.",
+          "New pictures for the tourist drone, the lost drone and tar patches.",
+          "The wisp's fins float free again and beat more slowly.",
+          "The dashed red ring around a scared worker is gone. You can still tell by the way it turns and runs.",
+        ],
+      },
+      {
+        title: "Tar Sprayer",
+        items: [
+          "Fixed: workers sprayed tar at cloaked wardens and phantoms they could not see. They now only spray at an enemy in plain sight.",
+          "A worker waits a little longer between patches: 14 seconds at level 1, up from 12.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.25.2",
     badge: "True Likeness",
     summary:

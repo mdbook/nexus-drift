@@ -1341,8 +1341,8 @@ export const WORKER_DEFENSE = {
     /** Enemy speed multiplier inside a patch at level 1, better by `slowPerLevel` each level. */
     slowBase: 0.62,
     slowPerLevel: 0.04,
-    /** Per-worker ticks between drops at level 1 (about 12 s), shorter by `cooldownPerLevel` each level. */
-    cooldownBase: 360,
+    /** Per-worker ticks between drops at level 1 (about 14 s), shorter by `cooldownPerLevel` each level. */
+    cooldownBase: 420,
     cooldownPerLevel: 24,
   },
   /**

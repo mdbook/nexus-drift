@@ -1,3 +1,4 @@
+import { isCloaked } from "@/game/enemyUtils";
 import {
   EVADE_BONUS_PER_THREAT,
   EVADE_ENTER_RADIUS,
@@ -390,8 +391,9 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       );
       agent.evadeTicks = Math.max(agent.evadeTicks, EVADE_PERSIST_TICKS + cascadeBonus);
 
-      // 4.12 - Tar Sprayer: leave a slowing patch behind for whatever is chasing.
-      tryDropTar(state, agent);
+      // 4.12 - Tar Sprayer: leave a slowing patch behind for whatever is chasing. A worker only
+      // sprays at something it can see: a cloaked warden or phantom nearby does not set it off.
+      if (evadeThreats.some(({ enemy }) => !isCloaked(enemy))) tryDropTar(state, agent);
 
       // Runner sprint: triggered when threatened with high enough panic and
       // the cooldown has elapsed. Gives a short speed burst during evasion.

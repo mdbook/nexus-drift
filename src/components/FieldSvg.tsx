@@ -31,11 +31,14 @@ import { REST_POSE, WORKER_HULL, WORKER_OUTLINE } from "@/lib/workerMotion";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
 import { useValueStore, type ValueStore } from "@/lib/valueStore";
 import { AGENT_STYLE, ENEMY_STYLE, NODE_STYLE } from "@/game/data";
-import type { DerivedState, GameState } from "@/game/types";
+import { NodeBody, NodeFx } from "@/components/NodeSprite";
+import { nodePieces } from "@/lib/nodeMotion";
+import type { DerivedState, GameState, ResourceNode } from "@/game/types";
 import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
 import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
 import { WorkerBody } from "@/components/WorkerSprite";
+import { LostDroneBody, TarSplat, TouristBody, TurretShot, ZapperBolt } from "@/components/FieldEffects";
 import {
   MISSILE_GOLD,
   MISSILE_PAINT,
@@ -233,7 +236,7 @@ type DistrictBuilding = {
   turretIndex: number;
 };
 
-type DistrictRenderData = {
+export type DistrictRenderData = {
   progress: number;
   stage: number;
   buildProgress: number;
@@ -255,7 +258,8 @@ function seededNoise(seed: number, salt: number) {
   return value - Math.floor(value);
 }
 
-function buildDistrict(seed: number, turretXs: number[]) {
+// eslint-disable-next-line react-refresh/only-export-components -- exported for the district markup test
+export function buildDistrict(seed: number, turretXs: number[]) {
   const buildings: DistrictBuilding[] = [];
   let index = 0;
 
@@ -341,7 +345,44 @@ function buildDistrict(seed: number, turretXs: number[]) {
   return buildings.sort((a, b) => a.x - b.x);
 }
 
-function renderHomeDistrict(
+// Solid skyline colours. The palette keeps the per-building accent hue (teal, mint, amber, pink, lilac);
+// each entry is flattened to opaque colours so no building is see-through.
+const CITY_HULLS = ["#16324f", "#1b446e", "#12283f"];
+const CITY_HULL_SIDE = ["#102841", "#16385a", "#0d2034"];
+const CITY_HULL_ROOF = "#244f7c";
+const CITY_GROUND = "#12283f";
+const CITY_DARK_WINDOW = "#0c1d31";
+
+function flatten(color: string, toward: [number, number, number], amount: number) {
+  const [r, g, b] = (color.match(/[\d.]+/g) ?? ["127", "222", "255"]).slice(0, 3).map(Number);
+  const mix = (v: number, t: number) => Math.round(v + (t - v) * amount);
+  return `rgb(${mix(r, toward[0])},${mix(g, toward[1])},${mix(b, toward[2])})`;
+}
+
+const CITY_SOLID = CITY_PALETTE.map((p) => ({
+  edge: flatten(p.stroke, [27, 68, 110], 0.2),
+  trim: flatten(p.stroke, [27, 68, 110], 0.45),
+  window: flatten(p.stroke, [27, 68, 110], 0.1),
+  lamp: flatten(p.accent, [27, 68, 110], 0.05),
+}));
+
+/** Rounded-rect outline as path data, so a whole building's outlines draw as one element. */
+function rectPath(x: number, y: number, w: number, h: number, r: number) {
+  const k = Math.min(r, w / 2, h / 2);
+  const f = (n: number) => +n.toFixed(2);
+  return (
+    `M${f(x + k)} ${f(y)}H${f(x + w - k)}Q${f(x + w)} ${f(y)} ${f(x + w)} ${f(y + k)}V${f(y + h)}` +
+    `H${f(x)}V${f(y + k)}Q${f(x)} ${f(y)} ${f(x + k)} ${f(y)}Z`
+  );
+}
+
+function windowPath(x: number, y: number, w: number, h: number) {
+  const f = (n: number) => +n.toFixed(2);
+  return `M${f(x)} ${f(y)}h${f(w)}v${h}h${f(-w)}z`;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components -- exported for the district markup test
+export function renderHomeDistrict(
   citySeed: number,
   district: DistrictRenderData | null,
   dayFactor: number,
@@ -354,7 +395,6 @@ function renderHomeDistrict(
     stage,
     buildProgress,
     chromatic,
-    districtOpacity,
     activeTurretXs,
     activeBuildings,
     sequentialCursor,
@@ -364,45 +404,43 @@ function renderHomeDistrict(
     activePalette,
   } = district;
   const towerScale = 0.76 + stage * 0.08;
+  const GROUND = 552;
+  // Lit share of windows: most at night, fewer by day. dayFactor is 0 at midnight, 1 at noon.
+  const litShare = 0.3 + 0.5 * (1 - dayFactor);
+
+  const progressAt = (index: number) =>
+    buildProgress >= 1
+      ? 1
+      : index < fullyBuiltCount
+        ? 1
+        : index === activeBuildIndex
+          ? clamp(sequentialCursor - fullyBuiltCount, 0, 1)
+          : 0;
+  const paletteAt = (base: number, index: number) =>
+    chromatic
+      ? Math.floor((base + paletteDrift + index) % activePalette.length)
+      : base % activePalette.length;
+
+  const platformFrom = Math.min(
+    ...activeBuildings.map((b) => b.x - b.sidecarWidth),
+    ...activeTurretXs.map((x) => x - 46)
+  );
+  const platformTo = Math.max(
+    ...activeBuildings.map((b) => b.x + b.width),
+    ...activeTurretXs.map((x) => x + 46)
+  );
 
   return (
     <g>
-      {activeTurretXs.map((turretX, index) => (
-        <g key={`district-zone-${turretX}`}>
-          <ellipse
-            cx={turretX}
-            cy="552"
-            rx={78 + index * 6}
-            ry="20"
-            fill="rgba(105, 210, 255, 0.06)"
-            stroke="rgba(150, 235, 255, 0.14)"
-            strokeWidth="1"
-          />
-          <path
-            d={`M ${turretX - 88} 558 C ${turretX - 36} 538, ${turretX + 34} 538, ${turretX + 88} 558`}
-            fill="none"
-            stroke="rgba(130, 220, 255, 0.14)"
-            strokeWidth="1.1"
-            strokeDasharray="4 7"
-          />
-        </g>
-      ))}
-
-      <path
-        d="M130 555 L170 538 L220 548 L290 520 L352 532 L426 505 L500 520 L572 486 L635 498 L708 466 L790 494 L858 478 L888 495"
-        fill="none"
-        stroke={`rgba(120,220,255,${(0.08 + stage * 0.022).toFixed(2)})`}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M122 566 L164 549 L222 558 L286 530 L352 542 L430 515 L500 530 L572 497 L634 508 L708 477 L790 505 L858 488 L894 504"
-        fill="none"
-        stroke={`rgba(170,255,215,${(0.06 + stage * 0.018).toFixed(2)})`}
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+      <rect
+        x={platformFrom - 8}
+        y={GROUND}
+        width={platformTo - platformFrom + 16}
+        height="6"
+        rx="1.5"
+        fill={CITY_GROUND}
+        stroke={CITY_SOLID[0].edge}
+        strokeWidth="1"
       />
 
       {Array.from({ length: districtSpines }, (_, index) => {
@@ -412,177 +450,155 @@ function renderHomeDistrict(
         const x = lane + laneOffset;
         const towerHeight =
           (20 + seededNoise(citySeed, 450 + index) * 18 + index * 4 + progress * 10) * towerScale;
-        const y = 548 - towerHeight;
-        const palette =
-          activePalette[
-            chromatic
-              ? Math.floor((index * 1.7 + paletteDrift + index * 0.6) % activePalette.length)
-              : index % activePalette.length
-          ];
+        const y = GROUND - towerHeight;
+        const solid =
+          CITY_SOLID[paletteAt(Math.floor(index * 1.7), Math.floor(index * 0.6)) % CITY_SOLID.length];
         return (
-          <g key={`spire-${index}`} opacity={districtOpacity * 0.72}>
-            <line
-              x1={x}
-              y1="552"
-              x2={x}
-              y2={y + 8}
-              stroke={palette.stroke}
-              strokeWidth="1.5"
-              opacity={0.45}
-            />
-            <circle cx={x} cy={y} r={3 + (index % 2)} fill={palette.accent} />
-            <circle cx={x} cy={y} r={9 + (index % 3) * 2} fill={palette.fill} />
+          <g key={`spire-${index}`}>
+            <line x1={x} y1={GROUND} x2={x} y2={y} stroke={solid.trim} strokeWidth="1.5" />
+            <circle cx={x} cy={y} r={2.2 + (index % 2) * 0.6} fill={solid.lamp} />
           </g>
         );
       })}
 
       {activeBuildings.map((building, index) => {
-        const buildingProgress =
-          buildProgress >= 1
-            ? 1
-            : index < fullyBuiltCount
-              ? 1
-              : index === activeBuildIndex
-                ? clamp(sequentialCursor - fullyBuiltCount, 0, 1)
-                : 0;
-        if (buildingProgress <= 0.001) return null;
+        if (!building.bridge || progressAt(index) < 1 || index === activeBuildings.length - 1) return null;
+        const nextBuilding = activeBuildings[index + 1];
+        if (progressAt(index + 1) < 1 || building.turretIndex !== nextBuilding.turretIndex) return null;
+        const startY = GROUND - building.baseHeight * 0.46;
+        const endY = GROUND - nextBuilding.baseHeight * 0.42;
+        const edge = CITY_SOLID[paletteAt(building.paletteIndex, index * 0.85) % CITY_SOLID.length].edge;
+        return (
+          <path
+            key={`bridge-${building.x}`}
+            d={`M ${building.x + building.width - 2} ${startY} C ${building.x + building.width + 10} ${startY - 6}, ${nextBuilding.x - 10} ${endY - 6}, ${nextBuilding.x + 2} ${endY}`}
+            fill="none"
+            stroke={edge}
+            strokeWidth="1.6"
+          />
+        );
+      })}
 
-        const revealProgress = clamp(buildingProgress, 0, 1);
-        const grownHeightFactor = 0.08 + revealProgress * 0.92;
-        const height = building.baseHeight * grownHeightFactor;
-        const y = 552 - height;
-        const lightRows = Math.max(1, Math.floor(height / 11));
-        const palette =
-          activePalette[
-            chromatic
-              ? Math.floor((building.paletteIndex + paletteDrift + index * 0.85) % activePalette.length)
-              : building.paletteIndex % activePalette.length
-          ];
-        const insetWidth = Math.max(6, building.width - building.inset * 2);
+      {activeBuildings.map((building, index) => {
+        const revealProgress = clamp(progressAt(index), 0, 1);
+        if (revealProgress <= 0.001) return null;
+
+        const height = building.baseHeight * (0.08 + revealProgress * 0.92);
+        const y = GROUND - height;
+        const solid = CITY_SOLID[paletteAt(building.paletteIndex, index * 0.85) % CITY_SOLID.length];
+        const hullIndex = (building.paletteIndex + building.bodyStyle) % CITY_HULLS.length;
+        const radius = building.bodyStyle === 0 ? 4 : building.bodyStyle === 3 ? 3 : 1.5;
+        const hasCrown = building.bodyStyle >= 2 && revealProgress >= 0.55;
         const crownWidth = Math.max(6, building.width * building.crownWidth);
         const crownX = building.x + (building.width - crownWidth) / 2;
-        const crownY = y - building.crownHeight * revealProgress;
-        const sidecarX = building.sidecarWidth > 0 ? building.x - building.sidecarWidth + 2 : building.x;
-        const bodyGlow = (building.bodyStyle === 3 ? 0.22 : 0.12) * (0.35 + revealProgress * 0.65);
+        const crownHeight = building.crownHeight * revealProgress;
+        const roofY = hasCrown ? y - crownHeight : y;
+        const hasAnnex = building.bodyStyle === 3 && building.sidecarWidth > 0 && revealProgress >= 0.68;
+        const annexY = y + Math.max(10, height * 0.35);
+        const annexX = building.x - building.sidecarWidth;
+
+        // Windows: one path for the lit ones, one for the dark ones.
+        let lit = "";
+        let dark = "";
+        const addWindows = (
+          x0: number,
+          x1: number,
+          top: number,
+          bottom: number,
+          cols: number,
+          salt: number
+        ) => {
+          const cw = (x1 - x0) / cols;
+          const ww = Math.max(2.4, cw - 2.6);
+          const rows = Math.max(0, Math.floor((bottom - top - 1) / 9));
+          for (let row = 0; row < rows; row += 1) {
+            for (let col = 0; col < cols; col += 1) {
+              const on = seededNoise(citySeed, index * 97 + salt + row * 7 + col * 3) < litShare;
+              const piece = windowPath(x0 + col * cw + 1.3, top + row * 9, ww, 4);
+              if (on) lit += piece;
+              else dark += piece;
+            }
+          }
+        };
+        const cols = Math.max(1, Math.min(4, Math.floor((building.width - 5) / 7)));
+        addWindows(building.x + 3, building.x + building.width - 3, y + 6, GROUND - 3, cols, 0);
+        if (hasAnnex) addWindows(annexX + 2, building.x - 2, annexY + 4, GROUND - 3, 1, 500);
+
+        const outline =
+          rectPath(building.x, y, building.width, height, radius) +
+          (hasCrown ? rectPath(crownX, roofY, crownWidth, crownHeight, 1.5) : "") +
+          (hasAnnex ? rectPath(annexX, annexY, building.sidecarWidth, GROUND - annexY, 1.5) : "");
+
+        const mastTop = roofY - 8 - building.unlockStage * 2;
+        const hasMast = building.width >= 18 && revealProgress >= 0.6;
+        const roofLights = revealProgress >= 0.78 ? building.beaconCount - (hasMast ? 1 : 0) : 0;
         return (
           <g key={`building-${building.x}`}>
-            <rect
-              x={building.x - 3}
-              y={y - 6}
-              width={building.width + 6}
-              height={height + 10}
-              rx="6"
-              fill={palette.fill}
-              opacity={bodyGlow}
-            />
+            {hasAnnex && (
+              <rect
+                x={annexX}
+                y={annexY}
+                width={building.sidecarWidth}
+                height={GROUND - annexY}
+                rx="1.5"
+                fill={CITY_HULL_SIDE[hullIndex]}
+              />
+            )}
             <rect
               x={building.x}
               y={y}
               width={building.width}
               height={height}
-              rx="4"
-              fill="rgba(18,34,56,0.74)"
-              stroke={palette.stroke}
-              strokeWidth="1"
-              opacity={districtOpacity * (0.38 + revealProgress * 0.62)}
+              rx={radius}
+              fill={CITY_HULLS[hullIndex]}
             />
             <rect
-              x={building.x + building.inset}
-              y={y + 2}
-              width={insetWidth}
-              height={Math.max(4, height * 0.22)}
-              rx="3"
-              fill={palette.fill}
-              opacity={0.28 + revealProgress * 0.37}
+              x={building.x + building.width * 0.7}
+              y={y + 1}
+              width={building.width * 0.3 - 1}
+              height={Math.max(1, height - 2)}
+              fill={CITY_HULL_SIDE[hullIndex]}
             />
             {building.bodyStyle >= 1 && revealProgress >= 0.35 && (
-              <rect
-                x={building.x + 3}
-                y={y + Math.max(8, height * 0.3)}
-                width={Math.max(5, building.width - 6)}
-                height={Math.max(5, height * 0.12)}
-                rx="2"
-                fill="rgba(255,255,255,0.04)"
-                stroke={palette.stroke}
-                strokeWidth="0.8"
-                opacity={0.55}
-              />
+              <rect x={building.x + 1} y={y + 1} width={building.width - 2} height="3" fill={solid.trim} />
             )}
-            {building.bodyStyle >= 2 && revealProgress >= 0.55 && (
+            {hasCrown && (
               <rect
                 x={crownX}
-                y={crownY}
+                y={roofY}
                 width={crownWidth}
-                height={building.crownHeight * revealProgress}
-                rx="3"
-                fill="rgba(20,40,62,0.86)"
-                stroke={palette.accent}
-                strokeWidth="0.9"
-                opacity={0.8}
+                height={crownHeight}
+                rx="1.5"
+                fill={CITY_HULL_ROOF}
               />
             )}
-            {building.bodyStyle === 3 && building.sidecarWidth > 0 && revealProgress >= 0.68 && (
-              <rect
-                x={sidecarX}
-                y={y + Math.max(10, height * 0.22)}
-                width={building.sidecarWidth}
-                height={Math.max(12, height * 0.44)}
-                rx="3"
-                fill="rgba(16,30,48,0.74)"
-                stroke={palette.stroke}
-                strokeWidth="0.9"
-                opacity={0.78}
-              />
-            )}
-            {Array.from({ length: Math.max(1, Math.floor(lightRows * revealProgress)) }, (_, lightIndex) => (
-              <g key={`window-${index}-${lightIndex}`}>
-                {Array.from({ length: building.windowColumns }, (_, columnIndex) => {
-                  const gutter = (building.width - 8) / building.windowColumns;
-                  const windowWidth = Math.max(2.2, gutter - 3);
-                  const wx = building.x + 4 + columnIndex * gutter;
-                  const wy = y + 8 + lightIndex * 10;
-                  return (
-                    <rect
-                      key={`window-${index}-${lightIndex}-${columnIndex}`}
-                      x={wx}
-                      y={wy}
-                      width={windowWidth}
-                      height="2"
-                      rx="1"
-                      fill={lightIndex % 2 === 0 ? palette.accent : palette.stroke}
-                      opacity={
-                        (0.4 + ((columnIndex + lightIndex) % 3) * 0.08) *
-                        revealProgress *
-                        (0.15 + dayFactor * 0.85)
-                      }
-                    />
-                  );
-                })}
-              </g>
-            ))}
-            {building.width >= 18 && revealProgress >= 0.6 && (
+            {dark && <path d={dark} fill={CITY_DARK_WINDOW} />}
+            {lit && <path d={lit} fill={solid.window} />}
+            {hasMast && (
               <line
                 x1={building.x + building.width / 2}
-                y1={crownY + (building.bodyStyle >= 2 ? 0 : building.crownHeight)}
+                y1={roofY}
                 x2={building.x + building.width / 2}
-                y2={crownY - 8 - building.unlockStage * 2}
-                stroke={palette.accent}
+                y2={mastTop}
+                stroke={solid.edge}
                 strokeWidth="1"
-                opacity={0.6}
               />
             )}
-            {Array.from({ length: revealProgress >= 0.78 ? building.beaconCount : 0 }, (_, beaconIndex) => {
-              const bx =
-                building.x + 4 + ((building.width - 8) * beaconIndex) / Math.max(1, building.beaconCount - 1);
-              const by = crownY - 6 - beaconIndex * 2;
+            <path d={outline} fill="none" stroke={solid.edge} strokeWidth="1" strokeLinejoin="round" />
+            {hasMast && revealProgress >= 0.78 && (
+              <circle cx={building.x + building.width / 2} cy={mastTop} r="1.6" fill={solid.lamp} />
+            )}
+            {Array.from({ length: Math.max(0, roofLights) }, (_, lightIndex) => {
+              const lx = building.x + 3 + (lightIndex % 2) * (building.width - 8);
+              const onCrown = hasCrown && lx + 2 > crownX && lx < crownX + crownWidth;
               return (
-                <circle
-                  key={`beacon-${index}-${beaconIndex}`}
-                  cx={bx}
-                  cy={by}
-                  r="1.3"
-                  fill={palette.accent}
-                  opacity={0.88}
+                <rect
+                  key={`beacon-${index}-${lightIndex}`}
+                  x={lx}
+                  y={(onCrown ? roofY : y) - 2.4 - 0.01}
+                  width="2.4"
+                  height="2.4"
+                  fill={solid.lamp}
                 />
               );
             })}
@@ -590,71 +606,15 @@ function renderHomeDistrict(
         );
       })}
 
-      {stage >= 2 && (
-        <g opacity={0.48 + progress * 0.16}>
-          <path
-            d="M252 552 C320 542, 390 532, 458 520 S602 504, 742 490"
-            fill="none"
-            stroke="rgba(110,215,255,0.4)"
-            strokeWidth="2"
-            strokeDasharray="6 7"
-          />
-          <path
-            d="M246 560 C318 550, 386 541, 460 528 S603 512, 748 500"
-            fill="none"
-            stroke="rgba(154,255,210,0.28)"
-            strokeWidth="1.4"
-            strokeDasharray="4 8"
-          />
-        </g>
-      )}
-
-      {activeBuildings.map((building, index) => {
-        const buildingProgress =
-          buildProgress >= 1
-            ? 1
-            : index < fullyBuiltCount
-              ? 1
-              : index === activeBuildIndex
-                ? clamp(sequentialCursor - fullyBuiltCount, 0, 1)
-                : 0;
-        if (!building.bridge || buildingProgress < 1 || index === activeBuildings.length - 1) return null;
-        const nextBuilding = activeBuildings[index + 1];
-        const nextProgress =
-          buildProgress >= 1
-            ? 1
-            : index + 1 < fullyBuiltCount
-              ? 1
-              : index + 1 === activeBuildIndex
-                ? clamp(sequentialCursor - fullyBuiltCount, 0, 1)
-                : 0;
-        if (nextProgress < 1) return null;
-        const startY = 552 - building.baseHeight * 0.46;
-        const endY = 552 - nextBuilding.baseHeight * 0.42;
-        if (building.turretIndex !== nextBuilding.turretIndex) return null;
-        return (
-          <path
-            key={`bridge-${building.x}`}
-            d={`M ${building.x + building.width - 2} ${startY} C ${building.x + building.width + 10} ${startY - 6}, ${nextBuilding.x - 10} ${endY - 6}, ${nextBuilding.x + 2} ${endY}`}
-            fill="none"
-            stroke="rgba(165,235,255,0.24)"
-            strokeWidth="1"
-            strokeDasharray="3 4"
-            opacity="0.75"
-          />
-        );
-      })}
-
       {stage >= 4 && (
-        <g opacity={0.68}>
+        <g>
           <path
             d="M686 458 L700 438 L714 458 Z"
-            fill="rgba(180,248,255,0.8)"
-            stroke="rgba(220,250,255,0.9)"
+            fill={CITY_HULL_ROOF}
+            stroke={CITY_SOLID[0].edge}
             strokeWidth="1"
           />
-          <circle cx="700" cy="430" r="5" fill="rgba(214,255,225,0.92)" />
-          <circle cx="700" cy="430" r="16" fill="rgba(120,220,255,0.12)" />
+          <circle cx="700" cy="430" r="3.4" fill={CITY_SOLID[0].lamp} />
         </g>
       )}
     </g>
@@ -862,7 +822,6 @@ type FieldStructuresProps = {
   tick: number;
   lowFxMode: boolean;
   coarsePointer: boolean;
-  prefersReducedMotion: boolean;
   onNodeClick?: (nodeId: number) => void;
   onPulse: (x: number, y: number, startTick: number) => void;
 };
@@ -876,7 +835,6 @@ const FieldStructures = memo(function FieldStructures({
   tick,
   lowFxMode,
   coarsePointer,
-  prefersReducedMotion,
   onNodeClick,
   onPulse,
 }: FieldStructuresProps) {
@@ -884,7 +842,6 @@ const FieldStructures = memo(function FieldStructures({
   return (
     <>
       {nodes.map((node) => {
-        const style = NODE_STYLE[node.kind];
         const hpPct = clamp((node.hp / node.maxHp) * 100, 0, 100);
         const minedPct = clamp(1 - node.hp / node.maxHp, 0, 1);
         const recentWorkAlpha = clamp(node.workTicks / 120, 0, 1);
@@ -896,10 +853,7 @@ const FieldStructures = memo(function FieldStructures({
         const showRecentWork = minedWidth > 1.5 && recentWorkAlpha > 0.02;
         const corruptionPct = clamp(node.corruption, 0, 100);
         const toxicGlow = node.corruption > 0 ? 0.1 + node.corruption / 200 : 0;
-        const nodeAlpha =
-          node.temporary && node.despawnAt !== undefined
-            ? Math.min(spawnAlpha(tick, node.spawnTick), despawnAlpha(tick, node.spawnTick, node.despawnAt))
-            : spawnAlpha(tick, node.spawnTick);
+        const nodeAlpha = nodeFade(node, tick);
 
         const nodeClick = () => {
           onNodeClick?.(node.id);
@@ -945,27 +899,15 @@ const FieldStructures = memo(function FieldStructures({
                 />
               </>
             )}
-            <circle
-              cx={node.x}
-              cy={node.y}
-              r={node.size + 16}
-              fill="url(#fieldGlow)"
-              opacity={prefersReducedMotion ? 0.26 : 0.18 + (Math.sin(node.pulse) + 1) * 0.08}
-            />
-            <circle
-              cx={node.x}
-              cy={node.y}
-              r={node.size}
-              fill={node.corrupted ? "rgba(175,90,255,0.2)" : style.fill}
-              stroke={node.corrupted ? "rgba(220,160,255,0.74)" : style.stroke}
-              strokeWidth="1.5"
-            />
-            <circle
-              cx={node.x - node.size * 0.25}
-              cy={node.y - node.size * 0.22}
-              r={node.size * 0.32}
-              fill={node.corrupted ? "rgba(220,150,255,0.32)" : style.core}
-            />
+            <g transform={`translate(${node.x} ${node.y})`}>
+              <NodeBody
+                kind={node.kind}
+                size={node.size}
+                seed={nodeSeed(node)}
+                pieces={nodePieces(node.kind, node.hp / node.maxHp)}
+                blighted={node.corrupted}
+              />
+            </g>
             <rect
               x={hpBarX}
               y={hpBarY}
@@ -1036,37 +978,52 @@ const FieldStructures = memo(function FieldStructures({
                 />
               </>
             )}
-            {!lowFxMode && (
-              <text
-                x={node.x}
-                y={node.y + 4}
-                textAnchor="middle"
-                fontSize="10"
-                fill="rgba(0,0,0,1)"
-                fontWeight="bold"
-                style={{ letterSpacing: 1.5 }}
-                filter="url(#textBlur)"
-              >
-                {node.kind.toUpperCase()}
-              </text>
-            )}
-            <text
-              x={node.x}
-              y={node.y + 4}
-              textAnchor="middle"
-              fontSize="10"
-              fill={style.label}
-              fontWeight="bold"
-              style={{ letterSpacing: 1.5 }}
-            >
-              {node.kind.toUpperCase()}
-            </text>
           </g>
         );
       })}
     </>
   );
 });
+
+/** A node keeps its shape for as long as it stands; a respawn at the same spot gets a new one. */
+const nodeSeed = (node: ResourceNode) => node.id * 131 + node.spawnTick;
+const nodeFade = (node: ResourceNode, tick: number) =>
+  node.temporary && node.despawnAt !== undefined
+    ? Math.min(spawnAlpha(tick, node.spawnTick), despawnAlpha(tick, node.spawnTick, node.despawnAt))
+    : spawnAlpha(tick, node.spawnTick);
+
+/** The moving parts of the nodes (glints, the energy core and its charge), redrawn every frame over the still bodies. */
+function FieldNodeFx({
+  nodes,
+  tick,
+  t,
+  still,
+}: {
+  nodes: ResourceNode[];
+  tick: number;
+  t: number;
+  still: boolean;
+}) {
+  return (
+    <g pointerEvents="none">
+      {nodes.map((node) =>
+        node.kind === "ore" ? null : (
+          <g key={node.id} transform={`translate(${node.x} ${node.y})`} opacity={nodeFade(node, tick)}>
+            <NodeFx
+              kind={node.kind}
+              size={node.size}
+              seed={nodeSeed(node)}
+              pieces={nodePieces(node.kind, node.hp / node.maxHp)}
+              blighted={node.corrupted}
+              t={t + node.id * 17}
+              still={still}
+            />
+          </g>
+        )
+      )}
+    </g>
+  );
+}
 
 function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvgProps) {
   const lowFxMode = useLowFxMode();
@@ -1525,16 +1482,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           opacity={Math.min(1, patch.ticks / 30)}
           pointerEvents="none"
         >
-          <circle
-            r={WORKER_DEFENSE.tar.radius}
-            fill="rgba(150,98,30,0.3)"
-            stroke="rgba(228,166,72,0.7)"
-            strokeWidth="1.5"
-            strokeDasharray="5 4"
-          />
-          <circle cx="-14" cy="9" r="17" fill="rgba(62,38,10,0.6)" />
-          <circle cx="15" cy="-11" r="13" fill="rgba(62,38,10,0.6)" />
-          <circle cx="6" cy="18" r="8" fill="rgba(62,38,10,0.6)" />
+          <TarSplat id={patch.id} radius={WORKER_DEFENSE.tar.radius} />
         </g>
       ))}
 
@@ -1555,9 +1503,14 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         tick={game.timers.tick}
         lowFxMode={lowFxMode}
         coarsePointer={coarsePointer}
-        prefersReducedMotion={Boolean(prefersReducedMotion)}
         onNodeClick={interactions?.onNodeClick}
         onPulse={setPulse}
+      />
+      <FieldNodeFx
+        nodes={game.nodes}
+        tick={game.timers.tick}
+        t={frameClock}
+        still={Boolean(prefersReducedMotion)}
       />
 
       {game.projectiles.map((projectile) => {
@@ -1599,16 +1552,37 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         }
         return (
           <g key={projectile.id}>
-            <line
-              x1={projectile.x1}
-              y1={projectile.y1}
-              x2={projectile.x2}
-              y2={projectile.y2}
-              stroke={projectile.color}
-              strokeWidth={projectile.width}
-              opacity={projectile.life / projectile.maxLife}
-              strokeLinecap="round"
-            />
+            {projectile.tag === "instant-beam" ? (
+              <TurretShot
+                x1={projectile.x1}
+                y1={projectile.y1}
+                x2={projectile.x2}
+                y2={projectile.y2}
+                progress={clamp(1 - (projectile.life + frameLag) / projectile.maxLife, 0, 1)}
+              />
+            ) : projectile.tag === "zapper-bolt" ? (
+              <ZapperBolt
+                x1={projectile.x1}
+                y1={projectile.y1}
+                x2={projectile.x2}
+                y2={projectile.y2}
+                id={projectile.id}
+                life={projectile.life + frameLag}
+                maxLife={projectile.maxLife}
+                still={Boolean(prefersReducedMotion)}
+              />
+            ) : (
+              <line
+                x1={projectile.x1}
+                y1={projectile.y1}
+                x2={projectile.x2}
+                y2={projectile.y2}
+                stroke={projectile.color}
+                strokeWidth={projectile.width}
+                opacity={projectile.life / projectile.maxLife}
+                strokeLinecap="round"
+              />
+            )}
             {projectile.tag === "zapper-bolt" && interactions?.onProjectileClick && (
               <line
                 x1={projectile.x1}
@@ -1747,37 +1721,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           style={lostDroneInteractive ? { cursor: "pointer" } : undefined}
         >
           {lostDroneInteractive && <circle r={coarsePointer ? 30 : 22} fill="rgba(0,0,0,0.001)" />}
-          <ellipse rx="15" ry="11" fill="rgba(209, 213, 219, 0.12)" />
-          <ellipse
-            rx="10.5"
-            ry="8.2"
-            fill="rgba(148, 163, 184, 0.55)"
-            stroke="rgba(229, 231, 235, 0.42)"
-            strokeWidth="1"
-          />
-          <path
-            d="M -7 -6 L 2 0 L -4 7"
-            fill="none"
-            stroke="rgba(31, 41, 55, 0.82)"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 4 -7 L 8 -2 L 3 4"
-            fill="none"
-            stroke="rgba(55, 65, 81, 0.75)"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-          <rect x="-3" y="-15" width="8" height="5" rx="1.5" fill="rgba(100, 116, 139, 0.85)" />
-          <circle
-            cx="2"
-            cy="-12"
-            r="2.1"
-            fill={game.timers.tick % 16 < 6 ? "rgba(148, 163, 184, 0.45)" : "rgba(248, 113, 113, 0.85)"}
-          />
-          <path d="M 8 5 L 16 10" stroke="rgba(100, 116, 139, 0.8)" strokeWidth="1.4" strokeLinecap="round" />
-          <circle cx="17.5" cy="10.5" r="1.4" fill="rgba(226, 232, 240, 0.4)" />
+          <LostDroneBody lit={game.timers.tick % 16 >= 6} />
         </g>
       )}
 
@@ -2175,10 +2119,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         >
           {/* Transparent hit area so the tiny tourist is still reasonably clickable. */}
           {touristInteractive && <circle r={coarsePointer ? 26 : 16} fill="rgba(0,0,0,0.001)" />}
-          <circle r="8" fill="rgba(253, 230, 138, 0.16)" />
-          <circle r="5" fill="#fde68a" stroke="#f59e0b" strokeWidth="1" />
-          <rect x="5" y="-3" width="6" height="4" rx="1" fill="#374151" />
-          <circle cx="8" cy="-1" r="1.5" fill={game.touristWorker.squishTicks > 0 ? "#93c5fd" : "#60a5fa"} />
+          <TouristBody squished={game.touristWorker.squishTicks > 0} />
         </g>
       )}
 
@@ -2191,7 +2132,6 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
               ? 0
               : Math.sin((game.timers.tick + agent.id * 8) / 7) * 2;
           const shieldActive = game.upgrades.shield > 0;
-          const panicOpacity = clamp(agent.panic / 100, 0, 1) * 0.22;
           const dotColor = AGENT_STYLE[agent.kind];
           const damaged = agent.hp < 35;
           const agentAlpha = spawnAlpha(game.timers.tick, agent.spawnTick);
@@ -2503,18 +2443,6 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                     opacity="0.8"
                   />
                 ))}
-              {/* Panic: a thin red ring, no filled disc behind the sprite. */}
-              {panicOpacity > 0 && (
-                <circle
-                  cx={agent.x}
-                  cy={agent.y + bob}
-                  r={22 + agent.panic * 0.04}
-                  fill="none"
-                  stroke={`rgba(255, 120, 120, ${(panicOpacity * 3).toFixed(2)})`}
-                  strokeWidth="1.5"
-                  strokeDasharray="3 5"
-                />
-              )}
               {shieldActive && (
                 <circle
                   cx={agent.x}

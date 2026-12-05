@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { WORKER_DEFENSE } from "@/game/balance";
 import { getUpgradeDef } from "@/game/data";
+import { isCloaked } from "@/game/enemyUtils";
 import { cloneGameState, createInitialGameState, migrateGameState, spawnEnemy } from "@/game/factories";
 import { purchaseFailReason } from "@/game/purchases";
 import { computeDerived } from "@/game/selectors";
@@ -54,6 +55,27 @@ describe("tar sprayer", () => {
     stepWorkers(state);
     expect(state.tarPatches).toHaveLength(1);
     expect(miner.tarCooldown).toBe(tarCooldownAtLevel(1) - 1);
+  });
+
+  it("a worker does not spray at a threat it cannot see", () => {
+    const { state, miner } = chasedMiner(1);
+    const warden = spawnEnemy(state.rng, state.nextEnemyId++, 0, "warden", state.timers.tick);
+    warden.x = miner.x + 20;
+    warden.y = miner.y;
+    state.enemies = [warden];
+    expect(isCloaked(warden)).toBe(true);
+    stepWorkers(state);
+    expect(miner.evadeTicks).toBeGreaterThan(0);
+    expect(state.tarPatches).toHaveLength(0);
+    expect(miner.tarCooldown).toBe(0);
+
+    // A mite in plain sight beside the cloaked warden does set it off.
+    const mite = spawnEnemy(state.rng, state.nextEnemyId++, 0, "mite", state.timers.tick);
+    mite.x = miner.x - 20;
+    mite.y = miner.y;
+    state.enemies.push(mite);
+    stepWorkers(state);
+    expect(state.tarPatches).toHaveLength(1);
   });
 
   it("an enemy standing in tar covers less ground than one on clean dirt", () => {
