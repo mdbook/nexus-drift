@@ -31,7 +31,8 @@ import { REST_POSE, WORKER_HULL, WORKER_OUTLINE } from "@/lib/workerMotion";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
 import { useValueStore, type ValueStore } from "@/lib/valueStore";
 import { AGENT_STYLE, ENEMY_STYLE, NODE_STYLE } from "@/game/data";
-import type { DerivedState, GameState } from "@/game/types";
+import { NodeBody, NodeFx, nodePieces } from "@/components/NodeSprite";
+import type { DerivedState, GameState, ResourceNode } from "@/game/types";
 import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
 import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
@@ -862,7 +863,6 @@ type FieldStructuresProps = {
   tick: number;
   lowFxMode: boolean;
   coarsePointer: boolean;
-  prefersReducedMotion: boolean;
   onNodeClick?: (nodeId: number) => void;
   onPulse: (x: number, y: number, startTick: number) => void;
 };
@@ -876,7 +876,6 @@ const FieldStructures = memo(function FieldStructures({
   tick,
   lowFxMode,
   coarsePointer,
-  prefersReducedMotion,
   onNodeClick,
   onPulse,
 }: FieldStructuresProps) {
@@ -884,7 +883,6 @@ const FieldStructures = memo(function FieldStructures({
   return (
     <>
       {nodes.map((node) => {
-        const style = NODE_STYLE[node.kind];
         const hpPct = clamp((node.hp / node.maxHp) * 100, 0, 100);
         const minedPct = clamp(1 - node.hp / node.maxHp, 0, 1);
         const recentWorkAlpha = clamp(node.workTicks / 120, 0, 1);
@@ -896,10 +894,7 @@ const FieldStructures = memo(function FieldStructures({
         const showRecentWork = minedWidth > 1.5 && recentWorkAlpha > 0.02;
         const corruptionPct = clamp(node.corruption, 0, 100);
         const toxicGlow = node.corruption > 0 ? 0.1 + node.corruption / 200 : 0;
-        const nodeAlpha =
-          node.temporary && node.despawnAt !== undefined
-            ? Math.min(spawnAlpha(tick, node.spawnTick), despawnAlpha(tick, node.spawnTick, node.despawnAt))
-            : spawnAlpha(tick, node.spawnTick);
+        const nodeAlpha = nodeFade(node, tick);
 
         const nodeClick = () => {
           onNodeClick?.(node.id);
@@ -945,27 +940,15 @@ const FieldStructures = memo(function FieldStructures({
                 />
               </>
             )}
-            <circle
-              cx={node.x}
-              cy={node.y}
-              r={node.size + 16}
-              fill="url(#fieldGlow)"
-              opacity={prefersReducedMotion ? 0.26 : 0.18 + (Math.sin(node.pulse) + 1) * 0.08}
-            />
-            <circle
-              cx={node.x}
-              cy={node.y}
-              r={node.size}
-              fill={node.corrupted ? "rgba(175,90,255,0.2)" : style.fill}
-              stroke={node.corrupted ? "rgba(220,160,255,0.74)" : style.stroke}
-              strokeWidth="1.5"
-            />
-            <circle
-              cx={node.x - node.size * 0.25}
-              cy={node.y - node.size * 0.22}
-              r={node.size * 0.32}
-              fill={node.corrupted ? "rgba(220,150,255,0.32)" : style.core}
-            />
+            <g transform={`translate(${node.x} ${node.y})`}>
+              <NodeBody
+                kind={node.kind}
+                size={node.size}
+                seed={nodeSeed(node)}
+                pieces={nodePieces(node.kind, node.hp / node.maxHp)}
+                blighted={node.corrupted}
+              />
+            </g>
             <rect
               x={hpBarX}
               y={hpBarY}
@@ -1036,37 +1019,52 @@ const FieldStructures = memo(function FieldStructures({
                 />
               </>
             )}
-            {!lowFxMode && (
-              <text
-                x={node.x}
-                y={node.y + 4}
-                textAnchor="middle"
-                fontSize="10"
-                fill="rgba(0,0,0,1)"
-                fontWeight="bold"
-                style={{ letterSpacing: 1.5 }}
-                filter="url(#textBlur)"
-              >
-                {node.kind.toUpperCase()}
-              </text>
-            )}
-            <text
-              x={node.x}
-              y={node.y + 4}
-              textAnchor="middle"
-              fontSize="10"
-              fill={style.label}
-              fontWeight="bold"
-              style={{ letterSpacing: 1.5 }}
-            >
-              {node.kind.toUpperCase()}
-            </text>
           </g>
         );
       })}
     </>
   );
 });
+
+/** A node keeps its shape for as long as it stands; a respawn at the same spot gets a new one. */
+const nodeSeed = (node: ResourceNode) => node.id * 131 + node.spawnTick;
+const nodeFade = (node: ResourceNode, tick: number) =>
+  node.temporary && node.despawnAt !== undefined
+    ? Math.min(spawnAlpha(tick, node.spawnTick), despawnAlpha(tick, node.spawnTick, node.despawnAt))
+    : spawnAlpha(tick, node.spawnTick);
+
+/** The moving parts of the nodes (glints, the energy core and its charge), redrawn every frame over the still bodies. */
+function FieldNodeFx({
+  nodes,
+  tick,
+  t,
+  still,
+}: {
+  nodes: ResourceNode[];
+  tick: number;
+  t: number;
+  still: boolean;
+}) {
+  return (
+    <g pointerEvents="none">
+      {nodes.map((node) =>
+        node.kind === "ore" ? null : (
+          <g key={node.id} transform={`translate(${node.x} ${node.y})`} opacity={nodeFade(node, tick)}>
+            <NodeFx
+              kind={node.kind}
+              size={node.size}
+              seed={nodeSeed(node)}
+              pieces={nodePieces(node.kind, node.hp / node.maxHp)}
+              blighted={node.corrupted}
+              t={t + node.id * 17}
+              still={still}
+            />
+          </g>
+        )
+      )}
+    </g>
+  );
+}
 
 function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvgProps) {
   const lowFxMode = useLowFxMode();
@@ -1555,9 +1553,14 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
         tick={game.timers.tick}
         lowFxMode={lowFxMode}
         coarsePointer={coarsePointer}
-        prefersReducedMotion={Boolean(prefersReducedMotion)}
         onNodeClick={interactions?.onNodeClick}
         onPulse={setPulse}
+      />
+      <FieldNodeFx
+        nodes={game.nodes}
+        tick={game.timers.tick}
+        t={frameClock}
+        still={Boolean(prefersReducedMotion)}
       />
 
       {game.projectiles.map((projectile) => {
@@ -2191,7 +2194,6 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
               ? 0
               : Math.sin((game.timers.tick + agent.id * 8) / 7) * 2;
           const shieldActive = game.upgrades.shield > 0;
-          const panicOpacity = clamp(agent.panic / 100, 0, 1) * 0.22;
           const dotColor = AGENT_STYLE[agent.kind];
           const damaged = agent.hp < 35;
           const agentAlpha = spawnAlpha(game.timers.tick, agent.spawnTick);
@@ -2503,18 +2505,6 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
                     opacity="0.8"
                   />
                 ))}
-              {/* Panic: a thin red ring, no filled disc behind the sprite. */}
-              {panicOpacity > 0 && (
-                <circle
-                  cx={agent.x}
-                  cy={agent.y + bob}
-                  r={22 + agent.panic * 0.04}
-                  fill="none"
-                  stroke={`rgba(255, 120, 120, ${(panicOpacity * 3).toFixed(2)})`}
-                  strokeWidth="1.5"
-                  strokeDasharray="3 5"
-                />
-              )}
               {shieldActive && (
                 <circle
                   cx={agent.x}

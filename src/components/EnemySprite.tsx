@@ -198,21 +198,21 @@ export function EnemyBody({
     }
 
     case "wisp": {
-      // Side fins flutter fast; the sensor slit blinks. The fins are rooted on
-      // the hull's edge and drawn under it, so its outline closes the join.
-      const flap = wave(1.1);
-      const tip = n(11 + flap * 2.2);
-      const drop = n(4 - flap);
+      // Two fins float free beside the hull and beat slowly; the sensor slit blinks.
+      const flap = wave(0.38);
+      const root = n(7.4 + flap * 0.3);
+      const tip = n(11.2 + flap * 1.1);
+      const drop = n(4 - flap * 0.5);
       return (
         <g transform={`translate(0 ${n(near ? -beat(0.7) * 3 : 0)})`}>
+          <path d="M0,-15 L5.5,0 L0,15 L-5.5,0 Z" fill={fill} stroke={stroke} strokeWidth="1.3" />
           <path
-            d={`M3.2,-5 L${tip},${drop} L1.9,9 Z M-3.2,-5 L${-tip},${drop} L-1.9,9 Z`}
+            d={`M${root},-4 L${tip},${drop} L${root},8 Z M${-root},-4 L${-tip},${drop} L${-root},8 Z`}
             fill={fill}
             stroke={stroke}
             strokeWidth="1"
             strokeLinejoin="round"
           />
-          <path d="M0,-15 L5.5,0 L0,15 L-5.5,0 Z" fill={fill} stroke={stroke} strokeWidth="1.3" />
           <rect x="-1" y="-6" width="2" height={n(8 - beat(0.3) * 1.2)} fill={DARK} />
         </g>
       );
