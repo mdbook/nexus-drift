@@ -331,19 +331,20 @@ export function EnemyBody({
     }
 
     case "phantom": {
-      // Glides with a slow flex of its wings, and snaps them in to strike. The
-      // cloak itself is the caller's fade (`cloakAlpha`); here the outline only
-      // breaks into drifting dashes while it is hidden.
-      const sway = near ? beat(0.6) * 4 : wave(0.25);
+      // Glides with no pulse at all: it only banks, one wing dipping as the
+      // other lifts, and slashes from side to side when it strikes. The cloak
+      // itself is the caller's fade (`cloakAlpha`); here the outline only
+      // breaks into slowly drifting dashes while it is hidden.
+      const bank = drift(0.12) * 1.6;
       return (
-        <>
+        <g transform={near ? `rotate(${n(wave(0.6) * 14)})` : undefined}>
           <path
-            d={`M0,-15 L${n(12 - sway)},11 L0,${n(5 + sway * 0.8)} L${n(-12 + sway)},11 Z`}
+            d={`M0,-15 L${n(12 + bank)},${n(11 - bank)} L0,5 L${n(-12 + bank)},${n(11 + bank)} Z`}
             fill={enemy.flash ? FLASH : "rgba(226,232,240,0.22)"}
             stroke={stroke}
             strokeWidth="1.6"
             strokeDasharray={cloaked ? "3 3" : undefined}
-            strokeDashoffset={cloaked ? n(t * 0.5) : undefined}
+            strokeDashoffset={cloaked ? n(t * 0.3) : undefined}
           />
           <path
             d="M-2.5,-3 L0,-8 L2.5,-3"
@@ -352,7 +353,7 @@ export function EnemyBody({
             strokeWidth="1.3"
             strokeLinejoin="round"
           />
-        </>
+        </g>
       );
     }
 
