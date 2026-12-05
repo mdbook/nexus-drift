@@ -96,6 +96,29 @@ export function secondsUntilAffordable(
   return wait;
 }
 
+/**
+ * How much of the slowest-to-arrive part of a price is already saved, 0 to 1. This is the resource
+ * that sets the wait, so the bar fills at the same pace as the countdown. 0 when nothing arrives.
+ */
+export function savedShare(
+  cost: Partial<Record<ResourceKey, number>>,
+  resources: ResourceMap,
+  rates: ResourceMap
+): number {
+  let wait = 0;
+  let share = 1;
+  for (const [key, price] of Object.entries(cost) as Array<[ResourceKey, number | undefined]>) {
+    const missing = (price ?? 0) - resources[key];
+    if (missing <= 0) continue;
+    const need = rates[key] > 0 ? missing / rates[key] : Infinity;
+    if (need >= wait) {
+      wait = need;
+      share = resources[key] / (price ?? 1);
+    }
+  }
+  return Math.min(1, Math.max(0, share));
+}
+
 /** Short wait label for a buy button: "45 sec", "3 min", "2 hr" (the button uppercases it, so a bare "m" would read as millions). Empty when there is no finite wait. */
 export function formatWait(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "";

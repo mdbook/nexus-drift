@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { cooldownSeconds } from "@/game/utils";
 import { cn } from "@/lib/cn";
 
@@ -24,7 +24,7 @@ export function AbilityControl({
   icon: ComponentType<{ className?: string }>;
   label: string;
   /** Shown after the label while the ability is ready, e.g. what using it would bring. */
-  detail?: string;
+  detail?: ReactNode;
   cooldownTicks: number;
   /** Ready and worth using right now. */
   usable: boolean;
@@ -38,22 +38,34 @@ export function AbilityControl({
   className?: string;
 }) {
   const seconds = cooldownSeconds(cooldownTicks);
+  // Counts uses, so each one restarts the quick flash on the button.
+  const [fired, setFired] = useState(0);
 
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
       <button
         type="button"
-        onClick={onUse}
+        onClick={() => {
+          setFired((n) => n + 1);
+          onUse();
+        }}
         disabled={!usable}
         title={title}
         aria-label={ariaLabel}
         className={cn(
-          "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-2xl border px-3 text-[11px] font-medium uppercase tracking-[0.16em] transition",
+          "relative inline-flex h-9 items-center gap-1.5 whitespace-nowrap coarse:h-11 rounded-2xl border px-3 text-[11px] font-medium uppercase tracking-[0.16em] transition",
           usable
             ? "border-slate-200/40 bg-slate-700 text-white hover:bg-slate-600"
             : "cursor-not-allowed border-white/10 bg-slate-950 text-white/45"
         )}
       >
+        {fired > 0 && (
+          <span
+            key={fired}
+            aria-hidden
+            className="fire-flash pointer-events-none absolute inset-0 rounded-2xl"
+          />
+        )}
         <Icon className="h-4 w-4" />
         <span>{label}</span>
         {seconds > 0 ? (
@@ -69,9 +81,9 @@ export function AbilityControl({
         aria-label={autoAriaLabel}
         title={autoTitle}
         className={cn(
-          "inline-flex h-9 items-center justify-center rounded-2xl border px-3 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors",
+          "inline-flex h-9 items-center justify-center rounded-2xl border px-3 text-[9px] coarse:h-11 font-medium uppercase tracking-[0.18em] transition-colors",
           auto
-            ? "border-emerald-300/30 bg-emerald-950 text-emerald-100"
+            ? "pop-in border-emerald-300/30 bg-emerald-950 text-emerald-100"
             : "border-white/10 bg-slate-950 text-white/40 hover:text-white/70"
         )}
       >

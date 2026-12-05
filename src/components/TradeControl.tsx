@@ -1,4 +1,5 @@
 import { Handshake } from "lucide-react";
+import { Cost } from "@/components/Cost";
 import { AbilityControl } from "@/components/AbilityControl";
 import { TRADE } from "@/game/balance";
 import type { TradeOffer } from "@/game/subsystems/trade";
@@ -33,7 +34,13 @@ export function TradeControl({
     <AbilityControl
       icon={Handshake}
       label="Sell"
-      detail={worthIt ? `+${fmt(offer.gold)} G` : undefined}
+      detail={
+        worthIt ? (
+          <span className="inline-flex items-center gap-0.5">
+            +<Cost cost={{ gold: offer.gold }} />
+          </span>
+        ) : undefined
+      }
       cooldownTicks={cooldownTicks}
       usable={ready && worthIt}
       title={

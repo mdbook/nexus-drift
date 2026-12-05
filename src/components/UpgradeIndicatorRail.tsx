@@ -1,9 +1,10 @@
-import { memo, type ComponentType } from "react";
+import { memo, useMemo, type ComponentType } from "react";
+import { Cost } from "@/components/Cost";
 import { useTooltip } from "@/hooks/useTooltip";
 import { TooltipPanel } from "@/components/Tooltip";
 import { upgradeDefs } from "@/game/data";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
-import { canAffordUpgrade, formatUpgradeCost, nextUpgradeCost } from "@/game/utils";
+import { canAffordUpgrade, lackingKeys, nextUpgradeCost } from "@/game/utils";
 import { cn } from "@/lib/cn";
 
 type Props = {
@@ -86,7 +87,8 @@ type DotProps = {
   level: number;
   category: UpgradeCategory;
   canAfford: boolean;
-  costLine: string;
+  /** Resources the next price still needs, as a comma list. */
+  lacking: string;
   Icon: ComponentType<{ className?: string }>;
   tooltipPlacement: "above" | "below";
 };
@@ -97,11 +99,12 @@ const UpgradeDot = memo(function UpgradeDot({
   level,
   category,
   canAfford,
-  costLine,
+  lacking,
   Icon,
   tooltipPlacement,
 }: DotProps) {
   const style = CATEGORY_STYLE[category];
+  const cost = useMemo(() => nextUpgradeCost(def, level), [def, level]);
   const owned = level > 0;
   const intensity = Math.min(1, level / 5);
   const tooltipId = `upgrade-dot-${def.key}`;
@@ -180,7 +183,7 @@ const UpgradeDot = memo(function UpgradeDot({
           <span className={canAfford ? "text-emerald-300" : "text-white/35"}>
             {canAfford ? "Buy Ready" : "Saving"}
           </span>
-          <span className="text-white/55 normal-case tracking-normal">{costLine}</span>
+          <Cost cost={cost} lacking={lacking} className="normal-case tracking-normal" />
         </div>
       </TooltipPanel>
     </>
@@ -226,7 +229,6 @@ export const UpgradeIndicatorRail = memo(function UpgradeIndicatorRail({
             const level = game.upgrades[def.key];
             const cost = nextUpgradeCost(def, level);
             const affordable = canAffordUpgrade(game.resources, cost);
-            const costLine = formatUpgradeCost(cost);
             const category = UPGRADE_CATEGORY[def.key];
             const Icon = upgradeIcons[def.key];
             return (
@@ -236,7 +238,7 @@ export const UpgradeIndicatorRail = memo(function UpgradeIndicatorRail({
                 level={level}
                 category={category}
                 canAfford={affordable}
-                costLine={costLine}
+                lacking={lackingKeys(cost, game.resources)}
                 Icon={Icon}
                 tooltipPlacement={tooltipPlacement}
               />

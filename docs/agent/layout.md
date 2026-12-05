@@ -1,7 +1,7 @@
 # Layout & HUD
 
-**Source files:** `src/App.tsx`, `src/components/FieldSvg.tsx`, `src/components/FieldPopover.tsx`, `src/components/Sidebar.tsx`, `src/components/idleModeButton.ts`, `src/components/V4OnboardingCard.tsx`, `src/components/FieldStatsStrip.tsx`, `src/components/EventChip.tsx`, `src/components/AbilityControl.tsx`, `src/components/UpgradeIndicatorRail.tsx`, `src/components/MobileTabs.tsx`, `src/lib/mobileTabs.ts`, `src/lib/landscapeQuery.ts`, `src/hooks/useLandscapePhone.ts`, `tailwind.config.ts`, `src/hooks/useLowFxMode.ts`, `src/hooks/useCoarsePointer.ts`, `src/hooks/useTooltip.ts`
-**Tests:** `src/lib/mobileTabs.test.ts`, `src/lib/tourPlacement.test.ts` (the rest is visual)
+**Source files:** `src/App.tsx`, `src/components/FieldSvg.tsx`, `src/components/FieldPopover.tsx`, `src/components/Sidebar.tsx`, `src/components/idleModeButton.ts`, `src/components/V4OnboardingCard.tsx`, `src/components/FieldStatsStrip.tsx`, `src/components/EventChip.tsx`, `src/components/AbilityControl.tsx`, `src/components/UpgradeIndicatorRail.tsx`, `src/components/MobileTabs.tsx`, `src/components/Cost.tsx`, `src/components/resourceVisuals.ts`, `src/lib/haptics.ts`, `src/lib/mobileTabs.ts`, `src/lib/landscapeQuery.ts`, `src/hooks/useLandscapePhone.ts`, `tailwind.config.ts`, `src/hooks/useLowFxMode.ts`, `src/hooks/useCoarsePointer.ts`, `src/hooks/useTooltip.ts`
+**Tests:** `src/lib/mobileTabs.test.ts`, `src/lib/tourPlacement.test.ts`, `src/components/Cost.test.tsx`, `src/components/UpgradeTile.test.tsx`, `src/lib/haptics.test.ts` (the rest is visual)
 **Key invariants:** `lg` breakpoint, not `xl`; grid/flex children carry `min-w-0`; HUD lives in the field card footer on mobile; fixed-position tooltips with viewport ref.
 
 ## Responsive Layout
@@ -30,6 +30,14 @@ Phones get a fixed `100dvh` shell with four tabs (`MobileTabBar`): Field, Upgrad
 - **Safe areas**: `index.html` sets `viewport-fit=cover`; the shell pads with `env(safe-area-inset-*)` on the bottom and, sideways, on both sides.
 - **Tour**: `TOUR_TAB` in `App` maps a tour target to its tab, and `Tour` calls `onTarget` so each step opens the tab that holds its element.
 - Check new HUD work at 390x844, 390x664 (browser toolbars showing), 360x640 and 844x390. Tablets held upright keep the stacked page on purpose.
+
+## Upgrade Cards: Prices, Buy Slot, Haptics
+
+- **Prices are icons.** `Cost` (`src/components/Cost.tsx`) draws each part of a price as the resource's own icon and colour (`RESOURCE_VISUALS` in `resourceVisuals.ts`, shared with the resource bar) plus the amount. Parts still short (`lackingKeys`, a comma list so memoized tiles compare a string) are dimmed. Screen readers get `costWords` ("744 gold and 812 ore"); button aria-labels use the same words. Use `Cost` for any new price, never letters.
+- **The buy slot is a button only when a buy is live.** `UpgradeTile` shows a solid emerald BUY button, or a flat `role="status"` slot for a wait (clock, time, and a thin bar from `savedShare`: how much of the slowest part of the price is saved), Save up, Maxed and Locked. A tap on the flat slot fires the refused cue.
+- **`coarse:` screen** (`tailwind.config.ts`, `(pointer: coarse)`, listed last so it wins): pressable things in the upgrade card are at least 44 px tall on touch screens.
+- **Click feedback** lives in `index.css`, flat fills only (no glow, no blur). Every enabled button dips (standalone `scale`, so no layout shift and no transform clash) and gets a flat white wash while held. One-shot classes a component restarts by changing a `key`: `tile-flash` + `buy-land` + `level-flash` + `cost-in` when an upgrade lands (only after the level changes, never on first draw), `row-shake` + `cost-refuse` (short prices flash red) on a tap on the flat wait slot, `pop-in` when a switch turns on, `fire-flash` on an ability use, and `seg-thumb` slides the autobuy master's selected fill. Under `prefers-reduced-motion` only the colour changes stay; nothing moves.
+- **Haptics** (`src/lib/haptics.ts`, `useHaptics`): named cues `buy`, `toggle`, `refused`, `ability` through `navigator.vibrate`. Default on, stored under `nexusDriftHaptics`, silent under reduced motion and where vibrate is missing. iPhone Safari has no vibrate API, and the hidden `<input type="checkbox" switch>` label trick stopped working in iOS 26.5, so iPhone is a silent no-op. The header switch shows only on touch screens that can vibrate.
 
 ## Full Screen Field (4.10.0)
 
