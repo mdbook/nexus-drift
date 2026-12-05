@@ -239,10 +239,7 @@ export function SentinelBody({ paint, deg, sinceStrike, rush, t, still }: Sentin
   );
 }
 
-export type SiloLook = "hatch" | "rack" | "tower";
-
 export type SiloBodyProps = Paint & {
-  look: SiloLook;
   /** Where its target is, in degrees, 0 being up. */
   aim: number;
   /** Ticks until it can fire again, and what that counts down from. */
@@ -260,161 +257,139 @@ const DOOR_R = 7.2;
  * after a launch it vents and closes up, then it reloads (its marks light one
  * by one), and for the last stretch it opens and shows the next missile.
  */
-export function SiloBody({ look, hull, outline, accent, aim, cooldown, interval, still }: SiloBodyProps) {
+export function SiloBody({ hull, outline, accent, aim, cooldown, interval, still }: SiloBodyProps) {
   const since = interval - cooldown;
   const arm = ease(1 - cooldown / SILO.arm);
   const reload = clamp01((since - SILO.settle) / Math.max(1, interval - SILO.settle - SILO.arm));
-  const kick = still ? 0 : recoilAt(since);
   const vent = !still && since < 14 ? since / 14 : -1;
-  const body = { fill: hull, stroke: outline, strokeLinejoin: "round" as const };
-  const lit = (i: number, of: number) => (reload >= (i + 1) / of ? 1 : 0.22);
+  const lit = (i: number) => (reload >= (i + 1) / 4 ? 1 : 0.22);
 
-  if (look === "hatch") {
-    // Doors stay open a beat after the launch, then shut and settle.
-    const shutting = ease((since - 14) / 16);
-    const bounce = since > 30 && since < 38 ? 0.06 * Math.sin((Math.PI * (since - 30)) / 8) : 0;
-    const open = cooldown <= SILO.arm ? ease(arm / 0.55) : since < SILO.settle ? 1 - shutting + bounce : 0;
-    const off = Math.min(DOOR_R - 0.3, open * DOOR_R);
-    const h = Math.sqrt(DOOR_R * DOOR_R - off * off);
-    const nose = cooldown <= SILO.arm ? ease((arm - 0.35) / 0.65) : 0;
-    return (
-      <>
-        <rect x="-13" y="-13" width="26" height="26" rx="3" fill={PAD} stroke={outline} strokeWidth="1.5" />
-        {[
-          [-1, -1],
-          [1, -1],
-          [1, 1],
-          [-1, 1],
-        ].map(([x, y], i) => (
-          <path
-            key={i}
-            d={`M${9.5 * x},${5.5 * y}V${9.5 * y}H${5.5 * x}`}
-            fill="none"
-            stroke={accent}
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity={lit(i, 4)}
-          />
-        ))}
-        <g transform={`rotate(${n(aim)})`}>
-          <circle r="8" fill={DARK} stroke={outline} strokeWidth="1.5" />
-          {nose > 0 && <circle r={n2(1.2 + 2.6 * nose)} fill={accent} stroke="#ffd2a0" strokeWidth="0.8" />}
-          {[-1, 1].map((side) => (
-            <path
-              key={side}
-              d={`M${n2(side * off)},${n2(-h)}A${DOOR_R},${DOOR_R} 0 0 ${side > 0 ? 1 : 0} ${n2(side * off)},${n2(h)}Z`}
-              fill={hull}
-              stroke={outline}
-              strokeWidth="1"
-              strokeLinejoin="round"
-            />
-          ))}
-          {vent >= 0 && (
-            <circle
-              r={n(8 + 9 * ease(vent))}
-              fill="none"
-              stroke={accent}
-              strokeWidth="1.2"
-              opacity={n2(0.6 * (1 - vent))}
-            />
-          )}
-        </g>
-      </>
-    );
-  }
-
-  if (look === "rack") {
-    return (
-      <>
-        <rect x="-12" y="-6" width="24" height="18" rx="3" fill={PAD} stroke={outline} strokeWidth="1.5" />
-        <path d="M-8.5,7V10.5M8.5,7V10.5" stroke={outline} strokeWidth="1.1" opacity="0.5" />
-        <g transform={`rotate(${n(aim)} 0 -4.5)${kick ? ` translate(0 ${n2(3 * kick)})` : ""}`}>
-          {vent >= 0 && (
-            <path
-              d={[-3.3, 3.3].map((x) => `M${x},4.5v${n(3 + 7 * ease(vent))}`).join("")}
-              stroke={accent}
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              opacity={n2(0.8 * (1 - vent))}
-            />
-          )}
-          <rect x="-7.6" y="-13" width="15.2" height="17" rx="2" {...body} strokeWidth="1.5" />
-          {[0, 1, 2, 3].map((i) => {
-            const cx = i % 2 ? 3.3 : -3.3;
-            const cy = i < 2 ? -0.4 : -7.6;
-            const fill = ease(reload * 4 - i);
-            return (
-              <g key={i}>
-                <circle cx={cx} cy={cy} r="2.3" fill={DARK} />
-                {fill > 0.05 && <circle cx={cx} cy={cy} r={n2(2.3 * fill)} fill={accent} />}
-              </g>
-            );
-          })}
-          {[-1, 1].map((side) => (
-            <rect
-              key={side}
-              x={n2(side < 0 ? -5.6 - 2.4 * arm : 0.4 + 2.4 * arm)}
-              y="-14.6"
-              width="5.2"
-              height="2"
-              rx="0.8"
-              fill={outline}
-            />
-          ))}
-        </g>
-      </>
-    );
-  }
-
-  // Tower: the cap is the missile. It climbs out of the tube as it arms and leaves with the launch.
-  const capY = cooldown <= SILO.arm ? -5 * arm : 9.5 * (1 - ease(reload));
-  const loaded = since >= SILO.settle || still;
+  // Doors stay open a beat after the launch, then shut and settle.
+  const shutting = ease((since - 14) / 16);
+  const bounce = since > 30 && since < 38 ? 0.06 * Math.sin((Math.PI * (since - 30)) / 8) : 0;
+  const open = cooldown <= SILO.arm ? ease(arm / 0.55) : since < SILO.settle ? 1 - shutting + bounce : 0;
+  const off = Math.min(DOOR_R - 0.3, open * DOOR_R);
+  const h = Math.sqrt(DOOR_R * DOOR_R - off * off);
+  const nose = cooldown <= SILO.arm ? ease((arm - 0.35) / 0.65) : 0;
   return (
-    <g transform={`translate(0 ${n2(9 + 1.3 * kick)})`}>
-      {vent >= 0 && (
+    <>
+      <rect x="-13" y="-13" width="26" height="26" rx="3" fill={PAD} stroke={outline} strokeWidth="1.5" />
+      {[
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([x, y], i) => (
         <path
-          d={`M-7,1.4h${n(-3 - 8 * ease(vent))}M7,1.4h${n(3 + 8 * ease(vent))}`}
+          key={i}
+          d={`M${9.5 * x},${5.5 * y}V${9.5 * y}H${5.5 * x}`}
+          fill="none"
           stroke={accent}
           strokeWidth="1.6"
           strokeLinecap="round"
-          opacity={n2(0.8 * (1 - vent))}
-        />
-      )}
-      {[-1, 1].map((side) => (
-        <path
-          key={side}
-          d={`M${5 * side},-4L${n((10.5 + 2.4 * arm) * side)},2H${5 * side}Z`}
-          fill={PAD}
-          stroke={outline}
-          strokeWidth="1.2"
           strokeLinejoin="round"
+          opacity={lit(i)}
         />
       ))}
-      {loaded && (
-        <g transform={`translate(0 ${n2(capY)})`}>
-          <rect x="-4" y="-18.5" width="8" height="6" fill="#ffd2a0" />
+      <g transform={`rotate(${n(aim)})`}>
+        <circle r="8" fill={DARK} stroke={outline} strokeWidth="1.5" />
+        {nose > 0 && <circle r={n2(1.2 + 2.6 * nose)} fill={accent} stroke="#ffd2a0" strokeWidth="0.8" />}
+        {[-1, 1].map((side) => (
           <path
-            d="M-6,-18Q0,-27 6,-18Z"
-            fill={accent}
-            stroke="#ffd2a0"
+            key={side}
+            d={`M${n2(side * off)},${n2(-h)}A${DOOR_R},${DOOR_R} 0 0 ${side > 0 ? 1 : 0} ${n2(side * off)},${n2(h)}Z`}
+            fill={hull}
+            stroke={outline}
             strokeWidth="1"
             strokeLinejoin="round"
           />
-        </g>
-      )}
-      <rect x="-6" y="-20" width="12" height="22" rx="2" {...body} strokeWidth="1.5" />
-      <rect x="-4.6" y="-19.2" width="9.2" height="1.8" rx="0.6" fill={DARK} opacity="0.8" />
-      {[0, 1, 2].map((i) => (
+        ))}
+        {vent >= 0 && (
+          <circle
+            r={n(8 + 9 * ease(vent))}
+            fill="none"
+            stroke={accent}
+            strokeWidth="1.2"
+            opacity={n2(0.6 * (1 - vent))}
+          />
+        )}
+      </g>
+    </>
+  );
+}
+
+export type MissilePaint = { body: string; nose: string; fin: string; edge: string; flame: string };
+export const MISSILE_PAINT: MissilePaint = {
+  body: "#e8eef5",
+  nose: "#ff9a3c",
+  fin: "#1b446e",
+  edge: "#9fe3ff",
+  flame: "#ffb347",
+};
+/** The one the player caught: all gold. */
+export const MISSILE_GOLD: MissilePaint = {
+  body: "#ffd700",
+  nose: "#ffec6e",
+  fin: "#d9a400",
+  edge: "#fff3b0",
+  flame: "#ffe650",
+};
+
+export type MissileBodyProps = {
+  paint: MissilePaint;
+  /** Ticks since it left the silo. It comes up out of the hatch, so it starts small. */
+  age: number;
+  t: number;
+  still: boolean;
+};
+
+/**
+ * A silo missile, drawn around 0,0 and facing up. The flame changes length,
+ * never brightness, puffs stream back along its wake, and a mark sliding
+ * across the band shows it rolling.
+ */
+export function MissileBody({ paint, age, t, still }: MissileBodyProps) {
+  const rise = still ? 1 : 0.55 + 0.45 * ease(age / 9);
+  const burn = still ? 0.5 : (Math.sin(t * 1.9) + 0.6 * Math.sin(t * 4.3 + 1)) / 1.6;
+  const flame = 6.5 + 2.6 * burn;
+  const roll = still ? 0 : 1.5 * Math.sin(t * 0.45);
+  const wake = still ? 0 : ease(age / 6);
+  return (
+    <g transform={rise < 1 ? `scale(${n2(rise)})` : undefined}>
+      {wake > 0 && (
         <path
-          key={i}
-          d={`M-3,${-4 - 4.5 * i}H3`}
-          stroke={accent}
+          d={`M0,${n(8 + flame)}V${n(8 + flame + 16 * wake)}`}
+          stroke={paint.body}
           strokeWidth="1.6"
           strokeLinecap="round"
-          opacity={lit(i, 3)}
+          strokeDasharray="0.1 4.2"
+          strokeDashoffset={n(-t * 1.4)}
+          opacity="0.45"
+        />
+      )}
+      <path d={`M-1.9,6.8L0,${n(6.8 + flame)}L1.9,6.8Z`} fill={paint.flame} />
+      <path d={`M-0.9,6.8L0,${n(6.8 + 0.5 * flame)}L0.9,6.8Z`} fill="#fff3d6" />
+      {[-1, 1].map((side) => (
+        <path
+          key={side}
+          d={`M${2 * side},1.6L${5.2 * side},7.4L${2 * side},6Z`}
+          fill={paint.fin}
+          stroke={paint.edge}
+          strokeWidth="0.8"
+          strokeLinejoin="round"
         />
       ))}
+      <rect x="-1.5" y="5.6" width="3" height="1.8" fill={DARK} />
+      <path d="M-2.3,-4.6V6H2.3V-4.6Z" fill={paint.body} />
+      <rect x="-2.3" y="-1.2" width="4.6" height="2.2" fill={paint.nose} />
+      <path d={`M${n2(roll - 0.5)},-1.2v2.2`} stroke={DARK} strokeWidth="0.9" opacity="0.55" />
+      <path
+        d="M-2.3,-4.6Q-2.2,-8.6 0,-10.4Q2.2,-8.6 2.3,-4.6Z"
+        fill={paint.nose}
+        stroke="#ffd2a0"
+        strokeWidth="0.7"
+        strokeLinejoin="round"
+      />
     </g>
   );
 }
