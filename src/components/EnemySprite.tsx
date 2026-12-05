@@ -163,10 +163,10 @@ export function EnemyBody({
     case "rusher": {
       // Twin blades work open and shut as it hunts. On contact it stabs
       // forward and the blades close on the same beat.
-      const shut = near ? beat(0.9) : 0.5 + wave(0.35) * 0.5;
+      const shut = near ? beat(0.5) : 0.5 + wave(0.35) * 0.5;
       const swing = n(14 - shut * 22);
       return (
-        <g transform={`translate(0 ${n(near ? -beat(0.9) * 5 : -beat(0.5) * 1.5)})`}>
+        <g transform={`translate(0 ${n(near ? -beat(0.5) * 5 : -beat(0.5) * 1.5)})`}>
           <path
             d={RUSHER_BLADE}
             transform={`rotate(${swing} 2 0)`}
