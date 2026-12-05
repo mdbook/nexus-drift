@@ -173,17 +173,18 @@ export function EnemyBody({
     case "raider": {
       // Horns flex slowly on the march and snap shut like pincers in a fight.
       // Three armour plates overlap down its back. They slide over each other
-      // as it walks, and on every snap they bunch forward and their edges
-      // bristle out past the hull.
+      // as it walks, and on every snap they bunch forward and their edges arch
+      // and brighten. They always stay inside the shell's outline.
       const bite = near ? beat(0.6) : 0;
       let plateEdges = "";
       let plateShade = "";
       RAIDER_PLATES.forEach((rest, i) => {
         const y = rest + (near ? -bite * (i + 1) * 0.9 : wave(0.22, -i * 1.1) * 1.3);
-        const edge = n(raiderHalf(y) - 0.5 + bite * 3.4);
+        const edge = n(raiderHalf(y) - 1.6);
+        const arch = n(y + 7 + bite * 2.5);
         const under = n(raiderHalf(y + 3) - 1.5);
-        plateEdges += `M${-edge},${n(y + bite * 2.4)} Q0,${n(y + 7)} ${edge},${n(y + bite * 2.4)}`;
-        plateShade += `M${-under},${n(y)} Q0,${n(y + 7)} ${under},${n(y)} V${n(y + 3)} Q0,${n(y + 10)} ${-under},${n(y + 3)} Z`;
+        plateEdges += `M${-edge},${n(y)} Q0,${arch} ${edge},${n(y)}`;
+        plateShade += `M${-under},${n(y)} Q0,${arch} ${under},${n(y)} V${n(y + 3)} Q0,${n(arch + 3)} ${-under},${n(y + 3)} Z`;
       });
       const shut = near ? bite : 0.5 + wave(0.1) * 0.5;
       const tip = n(8 - shut * (near ? 6 : 2));
