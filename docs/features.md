@@ -24,6 +24,7 @@ What the game does, grouped by area. For how to play, see the [Player Guide](../
 - **Pack Shield (4.14.0)**: a bubble on each worker soaks one hit per level, shoves the attackers back when it pops, and refills when the worker unloads at its pad. Passive, 6 levels, paid in ore and flux
 - **Smoke Bomb (4.16.0)**: a button on the field drops a smoke cloud on the worker in the most trouble; enemies inside lose sight of workers. One shared cooldown with a countdown, and an Auto switch that throws it for you. Open from the start, 5 levels, paid in energy
 - **Shock Prod (4.17.0)**: workers jolt every enemy that touches them, and turrets shoot those enemies first. Passive, opens at Tier 1, 8 levels, paid in gems
+- **Sound (4.20.0)**: eight short, quiet cues (buy, sell, smoke, achievement, new enemy, new tier, prestige, worker lost), synthesized in the browser. Off by default, switched on from the header, remembered across visits
 - **Trade Post (4.19.0)**: sells spare ore, gems and energy for gold, one shipment about every 20 seconds, from a Sell button in the economy card or on Auto. It keeps back what the next upgrades and a prestige need. Opens at Tier 2, 8 levels, paid in ore and energy
 - **Next goal (4.18.0)**: one line above the upgrades names the next threat tier, what it unlocks and how far off it is. Once every tier is open it tracks prestige and says what is still in the way
 - **Room to run (4.15.0)**: a chased worker near the edge of the field turns and runs along it instead of pinning itself against it

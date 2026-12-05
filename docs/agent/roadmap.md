@@ -16,7 +16,7 @@ Outstanding work, in rough priority order. Items here are not in flight; they're
 ## Nice To Have
 
 - Replay support beyond the current save/load snapshot.
-- Weather, sound hooks, and alternate visual themes beyond the synthwave easter egg.
+- Weather and alternate visual themes beyond the synthwave easter egg. (Sound shipped in 4.20.0; music and a volume control are not built.)
 - Export/import save flow (currently one local slot only).
 
 Future-release planning documents (e.g. `docs/4.0-plan.md`) live alongside this file when a milestone is being scoped.
