@@ -895,3 +895,33 @@ does not move.
 
 Next lever if the late game runs too fast: the prices, then the share. Leave
 `HAULING.loadShare` alone.
+
+## 4.20.1: jolt kill fix
+
+A bug fix with a small balance effect. An enemy killed by a Shock Prod jolt
+used to land its hit on the same combat tick (or use up the worker's dodge or
+shield charge). It no longer does. No values changed. Same 16 seeds, 40
+minutes, autobuy on All, against 4.19.0.
+
+| cut    | workers lost by 40 min | paired difference (standard error) | core upgrades @ 40 min | units mined | colony hp @ 40 min (worst seed) |
+| ------ | ---------------------- | ---------------------------------- | ---------------------- | ----------- | ------------------------------- |
+| 4.19.0 | 9.2                    |                                    | 24.9                   | 9,037       | 99.6 (96)                       |
+| 4.20.1 | 8.9                    | 0.3 fewer (0.2)                    | 26.2                   | 9,458       | 98.6 (87)                       |
+
+- Workers lost is inside the noise. Core upgrades at minute 40 are 1.2 ahead
+  (standard error 0.5, ahead on 11 of 16 seeds): a worker that is not hit does
+  not panic and keeps mining.
+- The colony reaches Tier 2 slightly sooner (mean tier 2.0 against 1.8), and
+  two seeds show colony hp dip to 90 and 87 at minute 40. Both recover.
+
+**8.3 hour check** (seeds 1 / 7, core upgrades include the Trade Post's levels):
+
+| metric                          | 4.19.0 (1 / 7)                            | 4.20.1 (1 / 7)                            |
+| ------------------------------- | ----------------------------------------- | ----------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h | 31 / 102 / 175 / 237, 28 / 91 / 170 / 233 | 34 / 103 / 182 / 243, 34 / 98 / 172 / 235 |
+| lowest colony hp, any step      | 94 / 76                                   | 84 / 96                                   |
+| first prestige                  | just before 4.5 h / just before 5 h       | just before 4.5 h / just before 5 h       |
+| prestige count @ 8 h            | 74 / 75                                   | 82 / 72                                   |
+| workers lost @ 8 h              | 27 / 16                                   | 23 / 19                                   |
+
+No stall, and the long run is within the spread between seeds.

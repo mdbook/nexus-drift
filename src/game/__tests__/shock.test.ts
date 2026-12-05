@@ -45,6 +45,22 @@ describe("shock prod", () => {
     expect(raider.maxHp - raider.hp).toBeCloseTo(shockDamageAtLevel(1));
   });
 
+  it("an enemy the jolt kills does not land its hit or use up the dodge", () => {
+    const { state, miner, raider } = attackedMiner(1);
+    state.upgrades.dodge = 1;
+    raider.hp = shockDamageAtLevel(1) / 2;
+    stepCombat(state);
+    expect(raider.hp).toBeLessThanOrEqual(0);
+    expect(miner.hp).toBe(miner.maxHp);
+    expect(miner.dodgeCooldown).toBe(0);
+
+    // Without the dodge the worker would have been hit: the dead raider still does nothing.
+    const bare = attackedMiner(1);
+    bare.raider.hp = shockDamageAtLevel(1) / 2;
+    stepCombat(bare.state);
+    expect(bare.miner.hp).toBe(bare.miner.maxHp);
+  });
+
   it("leaves enemies out of reach alone, and a disabled worker cannot fire", () => {
     const { state, miner, raider } = attackedMiner(2);
     const far = spawnEnemy(state.rng, state.nextEnemyId++, 0, "mite", state.timers.tick);

@@ -479,7 +479,7 @@ export function stepCombat(state: GameState) {
     // 3.0.0 Step 7: corrupted workers are immune to enemy contact damage.
     // Only sentinel cleanse attacks (in stepSentinels) can reduce their HP.
     if (agent.corrupted || agent.rebootTicks > 0) return;
-    const attackers = state.enemies.filter(
+    let attackers = state.enemies.filter(
       (enemy) =>
         enemy.hp > 0 &&
         enemy.role !== "corruptor" &&
@@ -491,6 +491,9 @@ export function stepCombat(state: GameState) {
     if (!attackers.length) return;
     // 4.17 - the Shock Prod jolts everything in contact, whether or not the hit below lands.
     shockAttackers(state, agent, attackers);
+    // 4.20.1 - an enemy the jolt just killed does not get its hit in, and costs no dodge or shield.
+    attackers = attackers.filter((enemy) => enemy.hp > 0);
+    if (!attackers.length) return;
     // 4.13 / 4.14 / 4.16 - Dodge Jets, the Pack Shield or an Auto Smoke Bomb: the hit does nothing.
     if (avoidsHit(state, agent)) return;
 
