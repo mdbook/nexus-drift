@@ -37,6 +37,7 @@ const UPGRADE_CATEGORY: Record<UpgradeKey, UpgradeCategory> = {
   smoke: "defense",
   shock: "defense",
   trade: "yield",
+  nexusPulse: "defense",
 };
 
 const CATEGORY_STYLE: Record<

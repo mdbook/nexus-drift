@@ -1,7 +1,7 @@
 import { PRESTIGE, TRADE } from "@/game/balance";
 import { upgradeDefs } from "@/game/data";
 import { computeDerived } from "@/game/selectors";
-import type { GameState } from "@/game/types";
+import type { GameState, ResourceKey } from "@/game/types";
 import { appendLog, fmt, nextUpgradeCost } from "@/game/utils";
 
 export const TRADE_KEYS = ["ore", "gems", "energy"] as const;
@@ -24,15 +24,21 @@ export function tradePriceAtLevel(level: number): number {
  * gems a prestige needs. `tier` is the capped threat tier that gates upgrades.
  */
 export function tradeReserve(state: GameState, tier: number): Record<TradeKey, number> {
-  const reserve: Record<TradeKey, number> = { ore: 0, gems: PRESTIGE.gemsGate, energy: 0 };
+  const open = openUpgradeCosts(state, tier);
+  return { ore: open.ore, gems: PRESTIGE.gemsGate + open.gems, energy: open.energy };
+}
+
+/** The next level of every open upgrade (not maxed, tier gate passed), summed per resource. */
+export function openUpgradeCosts(state: GameState, tier: number): Record<ResourceKey, number> {
+  const total: Record<ResourceKey, number> = { gold: 0, ore: 0, gems: 0, energy: 0, cores: 0, flux: 0 };
   for (const def of upgradeDefs) {
     const level = state.upgrades[def.key];
     if (def.maxLevel !== undefined && level >= def.maxLevel) continue;
     if (level === 0 && (def.minTier ?? 0) > tier) continue;
     const cost = nextUpgradeCost(def, level);
-    for (const key of TRADE_KEYS) reserve[key] += cost[key] ?? 0;
+    for (const key of Object.keys(total) as ResourceKey[]) total[key] += cost[key] ?? 0;
   }
-  return reserve;
+  return total;
 }
 
 /** The shipment the post would send right now, whether or not it is ready. */

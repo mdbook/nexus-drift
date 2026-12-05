@@ -16,6 +16,7 @@ import {
   HAULING,
   LEAD_GESTURE,
   MISSILE_SILO,
+  NEXUS_PULSE,
   SCOUT_HP,
   SENTINEL,
   SENTINEL_HP,
@@ -2921,6 +2922,25 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
           <circle cx="32" cy="14" r="18" fill="rgba(203,213,225,0.2)" />
         </g>
       ))}
+
+      {/* 4.22 - Nexus Pulse: one flat ring spreads out from the city and fades over a second. Flat stroke, no glow.
+          Under reduced motion it is one static ring that only fades. */}
+      {game.pulseRingTicks > 0 &&
+        (() => {
+          const t = 1 - game.pulseRingTicks / NEXUS_PULSE.ringTicks;
+          return (
+            <circle
+              cx={500}
+              cy={540}
+              r={reduceFx ? 360 : 30 + t * 700}
+              fill="none"
+              stroke="rgb(165,180,252)"
+              strokeWidth="3"
+              opacity={0.8 * (1 - t)}
+              pointerEvents="none"
+            />
+          );
+        })()}
 
       {clickPulse &&
         (() => {

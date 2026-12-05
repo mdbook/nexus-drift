@@ -38,6 +38,8 @@ export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> 
   shock: { baseCost: 60, growth: 1.35 },
   // 4.19.0: no gold. baseCost is ore; the energy share is ENERGY_UPGRADE_COST.trade.
   trade: { baseCost: 600, growth: 1.45 },
+  // 4.22.0: no gold. baseCost is cores; the flux share is FLUX_UPGRADE_COST.nexusPulse.
+  nexusPulse: { baseCost: 40, growth: 1.5 },
 };
 
 export const WORKER = {
@@ -1231,6 +1233,7 @@ export const GEM_UPGRADE_COST = {
  */
 export const FLUX_UPGRADE_COST = {
   packShield: 40,
+  nexusPulse: 60,
 } as const;
 
 /**
@@ -1418,7 +1421,14 @@ export const WORKER_DEFENSE = {
  * `weightedUpgradeScore`, so buying worker gear does not raise the director
  * score: the tier curve stays where the core upgrades put it.
  */
-export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = ["tar", "dodge", "packShield", "smoke", "shock"];
+export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = [
+  "tar",
+  "dodge",
+  "packShield",
+  "smoke",
+  "shock",
+  "nexusPulse",
+];
 
 /**
  * 4.19.0: the Trade Post (`trade` upgrade). From the third hour on, ore, gems
@@ -1446,4 +1456,35 @@ export const TRADE = {
   priceBonusPerLevel: 0.08,
   /** A shipment worth less gold than this stays home and the cooldown does not start. */
   minGold: 5,
+} as const;
+
+/**
+ * 4.22.0: the Nexus Pulse (`nexusPulse` upgrade). Cores and flux piled up
+ * unused: cores until the first prestige wipes them, flux at its soft cap from
+ * the first hour. The pulse is paid only in those two, never gold: a shockwave
+ * from the city that hurts every combat enemy on the field and knocks
+ * corruption back on every node.
+ *
+ * One cooldown serves the button and Auto, like the Smoke Bomb. Auto fires
+ * when enough enemies are on the field and the bank stays above the reserve
+ * (the next cores and flux cost of every open upgrade) after paying. Numbers
+ * and the sim runs behind them: balance-log.md "4.22.0: Nexus Pulse".
+ */
+export const NEXUS_PULSE = {
+  minTier: 4,
+  maxLevel: 5,
+  /** Ticks between pulses (30 s at 1x). */
+  cooldownTicks: 900,
+  /** Paid on every use, whatever the level. */
+  useCost: { cores: 15, flux: 30 },
+  /** Damage to every combat enemy at level 1, more by `damagePerLevel` each level. */
+  damageBase: 40,
+  damagePerLevel: 25,
+  /** Corruption (of 100) knocked off every node at level 1, more by `corruptionPerLevel` each level. */
+  corruptionBase: 20,
+  corruptionPerLevel: 10,
+  /** Auto waits for at least this many combat enemies on the field. */
+  autoMinEnemies: 8,
+  /** Ticks the ring on the field takes to expand and fade (1 s at 1x). */
+  ringTicks: 30,
 } as const;

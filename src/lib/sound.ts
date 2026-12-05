@@ -6,7 +6,16 @@
  * and unit-tested. `createSoundPlayer` is the thin Web Audio layer on top.
  */
 
-export type SoundName = "buy" | "sell" | "smoke" | "achievement" | "enemy" | "tier" | "prestige" | "lost";
+export type SoundName =
+  | "buy"
+  | "sell"
+  | "smoke"
+  | "pulse"
+  | "achievement"
+  | "enemy"
+  | "tier"
+  | "prestige"
+  | "lost";
 
 export type SoundNote = {
   /** Pitch in Hz. */
@@ -35,6 +44,7 @@ export const SOUNDS: Record<SoundName, SoundNote[]> = {
     { freq: 1319, at: 0.07, dur: 0.16 },
   ],
   smoke: [{ freq: 240, to: 110, at: 0, dur: 0.22, wave: "triangle" }],
+  pulse: [{ freq: 120, to: 300, at: 0, dur: 0.3, wave: "triangle" }],
   achievement: [
     { freq: 523, at: 0, dur: 0.14 },
     { freq: 659, at: 0.1, dur: 0.14 },
