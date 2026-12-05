@@ -3,6 +3,7 @@ import { TICK_WRAP } from "@/game/constants";
 import { cloneGameState } from "@/game/factories";
 import { elapsedTicks } from "@/game/utils";
 import { stepAutobuy } from "@/game/subsystems/autobuy";
+import { stepNexusPulse } from "@/game/subsystems/nexusPulse";
 import { stepTrade } from "@/game/subsystems/trade";
 import { stepAchievements } from "@/game/subsystems/achievements";
 import { stepCombat, stepZapperFire, resolveEnemyDeaths, tickDeathFades } from "@/game/subsystems/combat";
@@ -99,6 +100,8 @@ export function advanceGame(prev: GameState, ctx?: SimTraceCtx): GameState {
   stepAutobuy(state, ctx);
   // 4.19 - after autobuy, on the beat it just reset: the shipment sells what the upgrades did not want.
   stepTrade(state);
+  // 4.25 - Nexus Pulse: after the death passes, so what it kills pays out next tick. Auto reads the bank autobuy left.
+  stepNexusPulse(state);
   stepProjectiles(state);
   tickDeathFades(state);
   stepEvents(state);

@@ -13,6 +13,7 @@ import {
   Hammer,
   Handshake,
   Hexagon,
+  Orbit,
   Maximize2,
   Minimize2,
   Pickaxe,
@@ -40,6 +41,7 @@ import { FpsOverlay } from "@/components/FpsOverlay";
 import { AdminPanel } from "@/components/AdminPanel";
 import { ResourcePill, StatusBadge } from "@/components/HudPrimitives";
 import { Sidebar } from "@/components/Sidebar";
+import { PulseControl } from "@/components/PulseControl";
 import { SmokeControl } from "@/components/SmokeControl";
 import { MobileTabBar } from "@/components/MobileTabs";
 import { onTabs, type MobileTab } from "@/lib/mobileTabs";
@@ -99,6 +101,7 @@ import { cn } from "@/lib/cn";
 import { isBetaBuild } from "@/lib/isBetaBuild";
 import { ADMIN_SPEED_PRESETS } from "@/game/adminCommands";
 import { useGameLoop } from "@/hooks/useGameLoop";
+import { firePulseByHand, pulseHasTarget, pulseReady } from "@/game/subsystems/nexusPulse";
 import { sellSurplusByHand } from "@/game/subsystems/trade";
 import { smokeTarget, throwSmoke } from "@/game/subsystems/workerDefense";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
@@ -158,6 +161,7 @@ const upgradeIcons: Record<UpgradeKey, ComponentType<{ className?: string }>> = 
   smoke: Cloud,
   shock: PlugZap,
   trade: Handshake,
+  nexusPulse: Orbit,
 };
 
 const PUBLIC_SPEEDS = [1, 2, 4] as const;
@@ -898,6 +902,21 @@ export default function App() {
     });
   }, [mutateGame]);
 
+  // 4.25 - Nexus Pulse: the field button and its Auto switch.
+  const onFirePulse = useCallback(() => {
+    let fired = false;
+    mutateGame((next) => {
+      fired = firePulseByHand(next);
+    });
+    if (fired) playSound("pulse");
+  }, [mutateGame, playSound]);
+  const onTogglePulseAuto = useCallback(() => {
+    mutateGame((next) => {
+      next.pulseAuto = !next.pulseAuto;
+    });
+  }, [mutateGame]);
+  const pulseUsable = useMemo(() => pulseReady(uiGame) && pulseHasTarget(uiGame), [uiGame]);
+
   // 4.0 Phase 3 — popover action buttons route through the same store.
   const onPopoverSendHome = useCallback(
     (agentId: number) => {
@@ -1245,6 +1264,23 @@ export default function App() {
                     fieldFull.full
                       ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))] phone:portrait:bottom-14"
                       : "top-[max(0.5rem,env(safe-area-inset-top))]"
+                  )}
+                />
+              )}
+              {uiGame.upgrades.nexusPulse > 0 && (
+                <PulseControl
+                  cooldownTicks={uiGame.pulseCooldown}
+                  auto={uiGame.pulseAuto}
+                  usable={pulseUsable}
+                  onFire={onFirePulse}
+                  onToggleAuto={onTogglePulseAuto}
+                  className={cn(
+                    "absolute left-[max(0.5rem,env(safe-area-inset-left))] z-20",
+                    // Same corner as the Smoke Bomb: a row beyond it when that is built.
+                    fieldFull.full
+                      ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))] phone:portrait:bottom-14"
+                      : "top-[max(0.5rem,env(safe-area-inset-top))]",
+                    uiGame.upgrades.smoke > 0 && (fieldFull.full ? "mb-11" : "mt-11")
                   )}
                 />
               )}

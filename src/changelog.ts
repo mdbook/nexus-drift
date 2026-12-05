@@ -16,6 +16,24 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.25.0",
+    badge: "Nexus Pulse",
+    summary: "A new ability that finally gives your spare cores and flux something to do.",
+    sections: [
+      {
+        title: "Nexus Pulse",
+        items: [
+          "New Tier 4 upgrade: the Nexus Pulse. The city sends out a shockwave that hurts every enemy on the field at once and pushes corruption back on every node.",
+          "It is paid for in cores and flux only, never gold. Cores used to pile up until your first prestige wiped them, and flux sat at its cap. Now they turn into firepower.",
+          "Each pulse takes a share of every enemy's full health, so it keeps its bite as enemies get tougher. Five levels take it from 12% to 28%.",
+          "A Pulse button appears on the field next to the Smoke Bomb once you own it. Each use costs 15 cores and 30 flux and it recharges in 30 seconds.",
+          "Leave it on Auto and the colony fires it when the field fills up. Auto saves up for the next Pulse level first, then spends only what your other upgrades do not need.",
+          "The pulse shows as one ring spreading out from the city.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.24.0",
     badge: "New Guard",
     summary: "Your defenses are redrawn to match the new crew, and each one shows what it is doing.",

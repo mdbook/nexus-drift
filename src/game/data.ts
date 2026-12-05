@@ -3,6 +3,7 @@ import {
   FLUX_UPGRADE_COST,
   GEM_UPGRADE_COST,
   ORE_UPGRADE_COST,
+  NEXUS_PULSE,
   TRADE,
   UPGRADES,
   WORKER_DEFENSE,
@@ -214,6 +215,17 @@ export const upgradeDefs: UpgradeDef[] = [
       "Sells spare ore, gems and energy for gold, one shipment at a time. It never touches what your next upgrades need. Better prices per level (costs ore + energy).",
     minTier: TRADE.minTier,
     maxLevel: TRADE.maxLevel,
+  },
+  {
+    key: "nexusPulse",
+    label: "Nexus Pulse",
+    // 4.25.0: cores and flux only, the two resources that pile up. No gold.
+    baseCost: { cores: UPGRADES.nexusPulse.baseCost, flux: FLUX_UPGRADE_COST.nexusPulse },
+    growth: UPGRADES.nexusPulse.growth,
+    effectText:
+      "A shockwave from the city hurts every enemy on the field and pushes corruption back. Harder per level. Each use burns some cores + flux too (costs cores + flux).",
+    minTier: NEXUS_PULSE.minTier,
+    maxLevel: NEXUS_PULSE.maxLevel,
   },
 ];
 

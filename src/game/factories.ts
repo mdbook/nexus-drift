@@ -499,6 +499,7 @@ export function createInitialGameState(seed?: number): GameState {
       smoke: 0,
       shock: 0,
       trade: 0,
+      nexusPulse: 0,
     },
     // 4.0 identity: fresh players buy manually. Autobuy is opt-in from here.
     upgradeAutoMaster: "none",
@@ -529,6 +530,9 @@ export function createInitialGameState(seed?: number): GameState {
     tradeCooldown: 0,
     tradeAuto: true,
     tradeLastGold: 0,
+    pulseCooldown: 0,
+    pulseAuto: true,
+    pulseRingTicks: 0,
     city: makeCityState(),
     stats: {
       mined: 0,
@@ -550,6 +554,7 @@ export function createInitialGameState(seed?: number): GameState {
       turretsBroken: 0,
       workersLost: 0,
       tradeGold: 0,
+      pulseUses: 0,
       eventsExperienced: [],
       eventTagsInspected: [],
       touristClicks: 0,
@@ -694,6 +699,7 @@ export function migrateGameState(raw: SerializedGameState): GameState {
       turretsBroken: raw.stats?.turretsBroken ?? 0,
       workersLost: raw.stats?.workersLost ?? 0,
       tradeGold: raw.stats?.tradeGold ?? 0,
+      pulseUses: raw.stats?.pulseUses ?? 0,
       eventsExperienced: Array.isArray(raw.stats?.eventsExperienced)
         ? [
             ...new Set(
@@ -912,6 +918,10 @@ export function migrateGameState(raw: SerializedGameState): GameState {
     tradeCooldown: raw.tradeCooldown ?? 0,
     tradeAuto: raw.tradeAuto ?? true,
     tradeLastGold: raw.tradeLastGold ?? 0,
+    // 4.25 - saves from before the Nexus Pulse: ready, Auto on, no ring.
+    pulseCooldown: raw.pulseCooldown ?? 0,
+    pulseAuto: raw.pulseAuto ?? true,
+    pulseRingTicks: 0,
     notifications: migrateNotifications(raw),
     archiveLog: Array.isArray(raw.archiveLog)
       ? raw.archiveLog.map((entry) =>

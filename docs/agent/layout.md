@@ -166,7 +166,7 @@ A text button after New Game and Tour in `HeaderControls` (`App.tsx`): "Sound of
 
 ## Ability Controls (`AbilityControl`)
 
-`src/components/AbilityControl.tsx` is the one control for anything the player can fire by hand or leave on Auto: a use button that counts down in seconds while the ability recharges (and can show a `detail`, such as what using it would bring) and an Auto switch beside it. `SmokeControl` (on the field) and `TradeControl` (bottom row of the Economy card, shown once the Trade Post is bought) are thin wrappers that supply icon, labels and hover text. A new ability with a cooldown gets a wrapper, not a new button style. The Trade row wraps onto two lines in narrow columns (a phone held sideways) instead of squeezing the button text.
+`src/components/AbilityControl.tsx` is the one control for anything the player can fire by hand or leave on Auto: a use button that counts down in seconds while the ability recharges (and can show a `detail`, such as what using it would bring) and an Auto switch beside it. `SmokeControl` and `PulseControl` (both on the field, same corner, the pulse a row below the bomb when both are built) and `TradeControl` (bottom row of the Economy card, shown once the Trade Post is bought) are thin wrappers that supply icon, labels and hover text. A new ability with a cooldown gets a wrapper, not a new button style. The Trade row wraps onto two lines in narrow columns (a phone held sideways) instead of squeezing the button text.
 
 ## Idle Mode Status Indicator (Sidebar)
 
