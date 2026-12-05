@@ -193,7 +193,9 @@ function NotificationFrame({
 }) {
   return (
     <div
-      className={`flex h-[5.5rem] w-full items-start gap-3 rounded-2xl border ${tone.border} ${tone.bg} px-3 py-2.5`}
+      // Little height (sideways phone, or upright with the browser bars showing): two lines instead of
+      // three, so a full stack of toasts does not cover the screen.
+      className={`relative flex h-[5.5rem] w-full items-start gap-3 rounded-2xl border ${tone.border} ${tone.bg} px-3 py-2.5 land:h-[3.25rem] land:py-2 short:h-[3.25rem] short:py-2`}
       role="status"
       aria-live="polite"
       aria-label={ariaLabel}
@@ -248,7 +250,9 @@ function AchievementBody({
           {rarityLabel}
         </div>
         <div className={`mt-0.5 truncate text-sm font-semibold ${tone.accent}`}>{def.label}</div>
-        <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/55">{def.description}</div>
+        <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/55 land:hidden short:hidden">
+          {def.description}
+        </div>
       </div>
       <DismissButton onClick={onDismiss} accent="text-white/70" />
     </NotificationFrame>
@@ -280,8 +284,11 @@ function EnemyDiscoveredBody({
           New enemy spotted
         </div>
         <div className={`mt-0.5 truncate text-sm font-semibold ${tone.accent}`}>{info.title}</div>
-        <div className="mt-0.5 flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate text-[11px] leading-snug text-white/55">{info.tagline}</p>
+        {/* Compact: the tagline goes and the archive button moves up beside the name. */}
+        <div className="mt-0.5 flex items-center gap-2 land:absolute land:bottom-1.5 land:right-10 land:mt-0 short:absolute short:bottom-1.5 short:right-10 short:mt-0">
+          <p className="min-w-0 flex-1 truncate text-[11px] leading-snug text-white/55 land:hidden short:hidden">
+            {info.tagline}
+          </p>
           <button
             type="button"
             onClick={() => {
@@ -315,16 +322,17 @@ function AwayBody({ notification, onDismiss }: { notification: AwayNotification;
         <Clock className="h-4 w-4" />
       </div>
       <div className="min-w-0 flex-1">
+        {/* Compact: the label gives way so the gains keep their line. */}
         <div
-          className={`flex items-center gap-1.5 text-[9px] uppercase tracking-[0.22em] ${tone.badge.split(" ").slice(-1)[0]}`}
+          className={`flex items-center gap-1.5 text-[9px] uppercase tracking-[0.22em] land:hidden short:hidden ${tone.badge.split(" ").slice(-1)[0]}`}
         >
           <span className={`h-1 w-1 rounded-full ${tone.dot}`} />
           While you were away
         </div>
-        <div className={`mt-0.5 truncate text-sm font-semibold ${tone.accent}`}>
+        <div className={`mt-0.5 truncate text-sm font-semibold land:mt-0 short:mt-0 ${tone.accent}`}>
           {duration} of passive income
         </div>
-        <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/55">
+        <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/55 land:line-clamp-1 short:line-clamp-1">
           {gains || "The colony held steady."}
         </div>
       </div>
