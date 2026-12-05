@@ -33,7 +33,7 @@ Always start at [`AGENTS.md`](../../AGENTS.md) (procedural rules: docs / commits
 - [layout.md](layout.md) — responsive layout, HUD, tooltip and indicator conventions
 - [workers.md](workers.md) — worker AI, slot activation, evasion, death/reboot, corruption, worker sprites / heading
 - [enemies.md](enemies.md) — combat kinds, archetypes, multi-class targeting, shields, warden, enemy sprites / heading / animation clock
-- [defenses.md](defenses.md) — turrets, missile silos, scouts, sentinels, disable system
+- [defenses.md](defenses.md) — turrets, missile silos, scouts, sentinels, disable system, defender sprites / pose tracker
 - [economy.md](economy.md) — resources, mining, autobuy, prestige, city
 - [balance-log.md](balance-log.md) — audit trail of balance-constant changes (old→new, why, BEFORE/AFTER harness measurements)
 - [events-achievements.md](events-achievements.md) — random events, achievements, activity log, notifications, easter eggs, admin terminal
