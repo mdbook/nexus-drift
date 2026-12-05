@@ -321,9 +321,8 @@ const SectorStatusCard = memo(function SectorStatusCard({
   className?: string;
 }) {
   return (
-    <Card
+    <div
       className={cn(
-        PANEL_CLASS,
         "p-3",
         // The smallest upright phones give this row to the field: the combo also shows in the stats row.
         inPanel
@@ -387,7 +386,7 @@ const SectorStatusCard = memo(function SectorStatusCard({
           </StatusBadge>
         </div>
       </div>
-    </Card>
+    </div>
   );
 });
 
@@ -1190,14 +1189,12 @@ export default function App() {
         )}
 
         <div className="hidden lg:absolute lg:right-4 lg:top-[80px] lg:z-20 lg:block lg:w-full lg:max-w-[420px]">
-          <Card className={`${PANEL_CLASS} overflow-hidden p-0`}>
-            <UpgradeIndicatorRail
-              game={uiGame}
-              derived={uiDerived}
-              upgradeIcons={upgradeIcons}
-              tooltipPlacement="below"
-            />
-          </Card>
+          <UpgradeIndicatorRail
+            game={uiGame}
+            derived={uiDerived}
+            upgradeIcons={upgradeIcons}
+            tooltipPlacement="below"
+          />
         </div>
 
         <ResourceBar game={uiGame} derived={uiDerived} floating={fieldFull.full} />
@@ -1221,7 +1218,7 @@ export default function App() {
                 fieldFull.full && "!hidden"
               )}
             >
-              <div className="relative flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-2 md:hidden">
+              <div className="relative flex shrink-0 items-center justify-center p-2 md:hidden">
                 <Shield className="h-4 w-4 text-white/55" />
                 <Zap
                   className="absolute h-2 w-2 translate-y-px text-white/90"
@@ -1229,7 +1226,7 @@ export default function App() {
                   strokeWidth={0}
                 />
               </div>
-              <div className="hidden flex-1 items-center justify-between rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-xs uppercase tracking-[0.24em] text-white/55 md:flex">
+              <div className="hidden flex-1 items-center justify-between px-1 py-2 text-xs uppercase tracking-[0.24em] text-white/55 md:flex">
                 <span>active field // perimeter defense + purge wing</span>
                 <div className="relative ml-3 shrink-0">
                   <Shield className="h-4 w-4 text-white/55" />

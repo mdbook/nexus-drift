@@ -1,7 +1,6 @@
 import { memo, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { Cost } from "@/components/Cost";
-import { Card } from "@/components/ui/card";
 import type { PurchaseFailReason } from "@/game/purchases";
 import type { StatusTone, UpgradeDef, UpgradeKey } from "@/game/types";
 import { costWords, fmt, nextUpgradeCost } from "@/game/utils";
@@ -9,17 +8,24 @@ import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/cn";
 
 export function StatusBadge({ tone, children }: { tone: StatusTone; children: ReactNode }) {
-  const toneClass =
+  // A readout, not a button: coloured text and a dot, no pill behind it.
+  const [textClass, dotClass] =
     tone === "danger"
-      ? "border-rose-300/20 bg-rose-300/10 text-rose-100"
+      ? ["text-rose-200", "bg-rose-300"]
       : tone === "toxic"
-        ? "border-fuchsia-300/20 bg-fuchsia-300/10 text-fuchsia-100"
+        ? ["text-fuchsia-200", "bg-fuchsia-300"]
         : tone === "ready"
-          ? "border-emerald-300/20 bg-emerald-300/10 text-emerald-100"
-          : "border-cyan-300/20 bg-cyan-300/10 text-cyan-100";
+          ? ["text-emerald-200", "bg-emerald-300"]
+          : ["text-cyan-200", "bg-cyan-300"];
 
   return (
-    <div className={cn("rounded-2xl border px-3 py-2 text-[11px] uppercase tracking-[0.22em]", toneClass)}>
+    <div
+      className={cn(
+        "flex items-center gap-1.5 whitespace-nowrap px-1 py-2 text-[11px] uppercase tracking-[0.22em]",
+        textClass
+      )}
+    >
+      <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dotClass)} />
       {children}
     </div>
   );
@@ -61,12 +67,12 @@ export function ResourcePill({
   }
   return (
     // Phones: the icon stands in for the label and the rate sits under the amount (beside it when sideways).
-    <Card
+    <div
       aria-label={label}
-      className="flex items-center gap-2.5 rounded-3xl border-white/10 bg-white/5 px-3 py-1.5 phone:grid phone:grid-cols-[auto_minmax(0,1fr)] phone:gap-x-1.5 phone:gap-y-0 phone:rounded-2xl phone:px-2 phone:py-1 land:grid-cols-[auto_auto_minmax(0,1fr)]"
+      className="flex items-center gap-2.5 px-3 py-1.5 lg:border-l lg:border-white/10 lg:first:border-l-0 lg:first:pl-1 phone:grid phone:grid-cols-[auto_minmax(0,1fr)] phone:gap-x-1.5 phone:gap-y-0 phone:px-2 phone:py-1 land:grid-cols-[auto_auto_minmax(0,1fr)]"
     >
-      <div className="rounded-2xl bg-white/[0.08] p-1.5 phone:row-span-2 phone:rounded-xl phone:p-1 land:row-span-1">
-        <Icon className="h-4 w-4" style={{ color: tint }} />
+      <div className="phone:row-span-2 land:row-span-1">
+        <Icon className="h-5 w-5 phone:h-4 phone:w-4" style={{ color: tint }} />
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-[10px] uppercase tracking-[0.22em] text-white/45 phone:hidden">{label}</div>
@@ -80,13 +86,13 @@ export function ResourcePill({
           {rateText}
         </div>
       </div>
-    </Card>
+    </div>
   );
 }
 
 export function StatTile({ label, value, tint }: { label: string; value: string | number; tint?: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-1.5">
+    <div className="border-l border-white/10 py-0.5 pl-3">
       <div className="text-[10px] uppercase tracking-[0.22em] text-white/40">{label}</div>
       <div className="text-lg font-semibold leading-6" style={{ color: tint ?? "rgba(255,255,255,0.95)" }}>
         {value}
@@ -166,22 +172,20 @@ export const UpgradeTile = memo(function UpgradeTile({
     <div
       className={cn(
         // A column, so the buy row can sit on the bottom edge and line up with its neighbours in the grid row.
-        "relative flex flex-col rounded-3xl border px-3 py-2 transition-colors",
-        purchasable ? "border-emerald-300/25 bg-emerald-300/[0.06]" : "border-white/10 bg-white/5"
+        "relative flex flex-col border-t px-1 pb-1 pt-2.5 transition-colors",
+        purchasable ? "border-emerald-300/40" : "border-white/10"
       )}
     >
       {landed && (
         <span
           key={level}
           aria-hidden
-          className="tile-flash pointer-events-none absolute inset-0 rounded-3xl"
+          className="tile-flash pointer-events-none absolute inset-0"
         />
       )}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="shrink-0 rounded-2xl bg-white/10 p-1.5">
-            <Icon className="h-4 w-4 text-white/85" />
-          </div>
+          <Icon className="h-4 w-4 shrink-0 text-white/85" />
           <div className="min-w-0 text-sm font-medium leading-tight text-white">{def.label}</div>
         </div>
         <div className="flex shrink-0 items-center gap-2">

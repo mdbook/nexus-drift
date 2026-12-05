@@ -83,7 +83,7 @@ export const Sidebar = memo(function Sidebar({
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Economy</div>
             <div className="mt-0.5 text-base font-semibold text-white">Autonomous throughput</div>
           </div>
-          <div className="rounded-2xl bg-white/10 p-2">
+          <div className="p-2">
             <TrendingUp className="h-4 w-4 text-white/80" />
           </div>
         </div>
@@ -136,7 +136,7 @@ export const Sidebar = memo(function Sidebar({
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Automation</div>
             <div className="mt-0.5 text-base font-semibold text-white">Colony brain upgrade queue</div>
           </div>
-          <div className="rounded-2xl bg-white/10 p-2">
+          <div className="p-2">
             <Bot className="h-4 w-4 text-white/80" />
           </div>
         </div>
@@ -263,7 +263,7 @@ export const Sidebar = memo(function Sidebar({
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Threat / Activity</div>
             <div className="mt-0.5 text-base font-semibold text-white">Perimeter pressure and logs</div>
           </div>
-          <div className="rounded-2xl bg-white/10 p-2">
+          <div className="p-2">
             <AlertTriangle className="h-4 w-4 text-white/80" />
           </div>
         </div>
@@ -316,15 +316,15 @@ export const Sidebar = memo(function Sidebar({
         )}
 
         <div className={cn("mt-2 grid grid-cols-3 gap-2", onTabs(mobileTab, "colony"))}>
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+          <div className="border-l border-white/10 py-0.5 pl-3">
             <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">Ore Rot</div>
             <div className="mt-1 text-sm font-medium text-white/80">{derived.corruptedByType.ore}</div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+          <div className="border-l border-white/10 py-0.5 pl-3">
             <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">Gem Rot</div>
             <div className="mt-1 text-sm font-medium text-white/80">{derived.corruptedByType.gems}</div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+          <div className="border-l border-white/10 py-0.5 pl-3">
             <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">Energy Rot</div>
             <div className="mt-1 text-sm font-medium text-white/80">{derived.corruptedByType.energy}</div>
           </div>
