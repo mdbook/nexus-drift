@@ -16,6 +16,24 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.29.0",
+    badge: "Plated",
+    summary: "Sappers fight their way past turrets instead of melting at the edge of range.",
+    sections: [
+      {
+        title: "Enemies",
+        items: [
+          "Sappers now break into their dash the moment a turret has them in range, instead of creeping in slowly.",
+          "Sappers carry armor plating and shrug off most of each turret shot. About 1 in 10 now gets past late-game turrets, up from 1 in 25. Scouts and sentinels are the real counter.",
+        ],
+      },
+      {
+        title: "Defenses",
+        items: ["Fixed turrets and scouts wasting shots on enemies that were already dead."],
+      },
+    ],
+  },
+  {
     version: "4.28.0",
     badge: "Push Through",
     summary:

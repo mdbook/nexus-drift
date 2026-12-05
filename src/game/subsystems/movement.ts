@@ -1017,10 +1017,21 @@ export function stepEnemies(state: GameState) {
       const dxRaw = target.x - enemy.x;
       const dyRaw = target.y - enemy.y;
       const dRaw = Math.hypot(dxRaw, dyRaw);
+      // A sapper inside a working turret's range stops creeping and dashes through it.
+      const underFire =
+        enemy.kind === "sapper" &&
+        ENEMY_SPECIAL.sapper.dashUnderFire &&
+        state.turrets.some(
+          (turret, index) =>
+            index < derived.activeTurrets &&
+            turret.brokenTicks <= 0 &&
+            turret.disabledTicks <= 0 &&
+            dist(enemy.x, enemy.y, turret.x, turret.y) <= turret.range
+        );
       if ((enemy.dashTicks ?? 0) > 0) {
         speedMultiplier *= ENEMY_AI.ambusherDashSpeedScale;
         enemy.dashTicks = (enemy.dashTicks ?? 0) - 1;
-      } else if (dRaw < ENEMY_AI.ambusherDashTrigger) {
+      } else if (dRaw < ENEMY_AI.ambusherDashTrigger || underFire) {
         enemy.dashTicks = ENEMY_AI.ambusherDashDuration;
         speedMultiplier *= ENEMY_AI.ambusherDashSpeedScale;
       } else {

@@ -311,6 +311,10 @@ export const ENEMY_SPECIAL = {
     explosionRadius: 60,
     explosionDamage: 18,
     triggerRadius: 22,
+    /** Share of turret damage a sapper takes: armor plating, so roughly 1 in 10 gets past late-game turrets. */
+    turretDamageTaken: 0.15,
+    /** Inside a working turret's range the sapper drops its creep and dashes (ENEMY_AI.ambusherDash*). */
+    dashUnderFire: true,
   },
   corruptor: {
     corruptionRatePerTick: 0.12,

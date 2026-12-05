@@ -1,4 +1,11 @@
-import { FOCUSED_BEAM, PRIORITY_MARK, TURRET, TURRET_HP, WORKER_DEFENSE } from "@/game/balance";
+import {
+  ENEMY_SPECIAL,
+  FOCUSED_BEAM,
+  PRIORITY_MARK,
+  TURRET,
+  TURRET_HP,
+  WORKER_DEFENSE,
+} from "@/game/balance";
 import { damageEnemy, isCloaked } from "@/game/enemyUtils";
 import { isPriorityMarked } from "@/game/interactions";
 import { addProjectile } from "@/game/factories";
@@ -123,6 +130,7 @@ export function stepTurrets(state: GameState) {
       .filter(
         (enemy) =>
           enemy.role !== "corruptor" &&
+          enemy.hp > 0 &&
           !isCloaked(enemy) &&
           dist(enemy.x, enemy.y, turret.x, turret.y) <= turret.range
       )
@@ -169,7 +177,10 @@ export function stepTurrets(state: GameState) {
         TURRET.projectileLife,
         "instant-beam"
       );
-      damageEnemy(target, baseDamage);
+      damageEnemy(
+        target,
+        target.kind === "sapper" ? baseDamage * ENEMY_SPECIAL.sapper.turretDamageTaken : baseDamage
+      );
       target.flash = 6;
     }
   });

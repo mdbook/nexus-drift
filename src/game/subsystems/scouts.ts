@@ -26,7 +26,8 @@ function scoutAvoidance(state: GameState, sx: number, sy: number): { ax: number;
 }
 
 export function stepScouts(state: GameState) {
-  const corruptors = state.enemies.filter((enemy) => enemy.role === "corruptor");
+  // A corruptor killed this tick stays in the list until cleanup: never chase or shoot a wreck.
+  const corruptors = state.enemies.filter((enemy) => enemy.role === "corruptor" && enemy.hp > 0);
   const corruptedNodes = [...state.nodes].filter(
     (node) => node.kind !== "gold" && (node.corrupted || node.corruption > 3)
   );
