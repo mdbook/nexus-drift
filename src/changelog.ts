@@ -16,6 +16,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.20.2",
+    badge: "On the Way",
+    summary: "The Next line now tells you when a worker you paid for will actually show up.",
+    sections: [
+      {
+        title: "Next goal",
+        items: [
+          "A second or third worker needs two things: the upgrade level and a sector level (10, then 22). If you have bought the upgrade and the sector level is not there yet, the Next line says so, for example Sector 10 sends out your second miner, with a bar for how close it is.",
+          "The line shows whichever is closer, that worker or the next threat tier.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.20.1",
     badge: "Clean Kill",
     summary: "An enemy finished off by the Shock Prod no longer gets one last hit in.",

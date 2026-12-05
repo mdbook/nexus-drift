@@ -1,6 +1,7 @@
-import { PRESTIGE, PROGRESSION } from "@/game/balance";
+import { PRESTIGE, PROGRESSION, WORKER_SLOTS_BY_LEVEL, WORKER_SLOTS_BY_UPGRADE } from "@/game/balance";
 import { upgradeDefs } from "@/game/data";
 import { THREAT_LABELS } from "@/game/progression";
+import { WORKER_KINDS, WORKER_SLOT_UPGRADE } from "@/game/subsystems/workers";
 import type { DerivedState, GameState } from "@/game/types";
 import { clamp, fmt } from "@/game/utils";
 
@@ -17,11 +18,46 @@ export type NextGoal = {
 
 const SHOWN_UNLOCKS = 2;
 
+const ORDINALS = ["first", "second", "third"];
+
+/**
+ * A worker that is already paid for but still waits on the sector level. Without
+ * this the player buys the slot and nothing visibly happens until the level lands.
+ */
+function waitingWorkerGoal(game: GameState, derived: DerivedState): NextGoal | null {
+  const open = WORKER_SLOTS_BY_LEVEL[Math.min(game.level, WORKER_SLOTS_BY_LEVEL.length - 1)];
+  const waiting = WORKER_KINDS.filter((kind) => {
+    const slots = WORKER_SLOTS_BY_UPGRADE[kind];
+    return slots[Math.min(game.upgrades[WORKER_SLOT_UPGRADE[kind]], slots.length - 1)] > open;
+  });
+  const target = WORKER_SLOTS_BY_LEVEL.findIndex((slots) => slots > open);
+  if (!waiting.length || target < 0) return null;
+
+  const from = WORKER_SLOTS_BY_LEVEL.indexOf(open);
+  const level = game.level + clamp(game.xp / Math.max(1, derived.targetXp), 0, 1);
+  // All three kinds waiting reads better, and fits the line, as one crew.
+  const pair = waiting.length === 2;
+  const who = `${ORDINALS[open]} ${waiting.length === 3 ? "crew" : waiting.join(" and ")}`;
+  return {
+    title: `Sector ${target}`,
+    detail: `sends out your ${who}`,
+    full: `Your ${who} ${pair ? "are" : "is"} paid for and ${pair ? "deploy" : "deploys"} at sector level ${target}. The sector level climbs on its own, faster with a Reactor.`,
+    pct: clamp((level - from) / (target - from), 0, 1) * 100,
+  };
+}
+
 /**
  * The one thing the colony is working toward: the next threat tier that opens
- * new upgrades, and prestige once every tier gate is behind it.
+ * new upgrades, and prestige once every tier gate is behind it. A paid-for
+ * worker waiting on the sector level takes the line while it is the closer of the two.
  */
 export function nextGoal(game: GameState, derived: DerivedState): NextGoal {
+  const main = tierOrPrestigeGoal(game, derived);
+  const worker = waitingWorkerGoal(game, derived);
+  return worker && worker.pct > main.pct ? worker : main;
+}
+
+function tierOrPrestigeGoal(game: GameState, derived: DerivedState): NextGoal {
   const { tier, score } = derived.progression;
   const gated = upgradeDefs.filter((def) => (def.minTier ?? 0) > tier);
   if (gated.length) {
