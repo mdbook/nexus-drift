@@ -918,7 +918,7 @@ export function migrateGameState(raw: SerializedGameState): GameState {
     tradeCooldown: raw.tradeCooldown ?? 0,
     tradeAuto: raw.tradeAuto ?? true,
     tradeLastGold: raw.tradeLastGold ?? 0,
-    // 4.22 - saves from before the Nexus Pulse: ready, Auto on, no ring.
+    // 4.25 - saves from before the Nexus Pulse: ready, Auto on, no ring.
     pulseCooldown: raw.pulseCooldown ?? 0,
     pulseAuto: raw.pulseAuto ?? true,
     pulseRingTicks: 0,

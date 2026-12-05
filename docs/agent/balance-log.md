@@ -959,7 +959,7 @@ Same 16 seeds, 40 minutes, autobuy on All, against 4.20.1.
 
 No stall. A feel change for the first hour, neutral for the economy.
 
-## 4.22.0: Nexus Pulse
+## 4.25.0: Nexus Pulse
 
 A sink for the cores and flux pile ([workers.md](workers.md), Nexus Pulse). Over
 8.3 hours cores reached 610 to 660 by hour 4 to 4.5 and were then wiped by the

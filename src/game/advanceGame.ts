@@ -100,7 +100,7 @@ export function advanceGame(prev: GameState, ctx?: SimTraceCtx): GameState {
   stepAutobuy(state, ctx);
   // 4.19 - after autobuy, on the beat it just reset: the shipment sells what the upgrades did not want.
   stepTrade(state);
-  // 4.22 - Nexus Pulse: after the death passes, so what it kills pays out next tick. Auto reads the bank autobuy left.
+  // 4.25 - Nexus Pulse: after the death passes, so what it kills pays out next tick. Auto reads the bank autobuy left.
   stepNexusPulse(state);
   stepProjectiles(state);
   tickDeathFades(state);

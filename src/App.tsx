@@ -902,7 +902,7 @@ export default function App() {
     });
   }, [mutateGame]);
 
-  // 4.22 - Nexus Pulse: the field button and its Auto switch.
+  // 4.25 - Nexus Pulse: the field button and its Auto switch.
   const onFirePulse = useCallback(() => {
     let fired = false;
     mutateGame((next) => {

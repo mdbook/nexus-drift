@@ -38,8 +38,8 @@ export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> 
   shock: { baseCost: 60, growth: 1.35 },
   // 4.19.0: no gold. baseCost is ore; the energy share is ENERGY_UPGRADE_COST.trade.
   trade: { baseCost: 600, growth: 1.45 },
-  // 4.22.0: no gold. baseCost is cores; the flux share is FLUX_UPGRADE_COST.nexusPulse.
-  nexusPulse: { baseCost: 40, growth: 1.5 },
+  // 4.25.0: no gold. baseCost is cores; the flux share is FLUX_UPGRADE_COST.nexusPulse.
+  nexusPulse: { baseCost: 30, growth: 1.4 },
 };
 
 export const WORKER = {
@@ -1233,7 +1233,7 @@ export const GEM_UPGRADE_COST = {
  */
 export const FLUX_UPGRADE_COST = {
   packShield: 40,
-  nexusPulse: 60,
+  nexusPulse: 30,
 } as const;
 
 /**
@@ -1459,7 +1459,7 @@ export const TRADE = {
 } as const;
 
 /**
- * 4.22.0: the Nexus Pulse (`nexusPulse` upgrade). Cores and flux piled up
+ * 4.25.0: the Nexus Pulse (`nexusPulse` upgrade). Cores and flux piled up
  * unused: cores until the first prestige wipes them, flux at its soft cap from
  * the first hour. The pulse is paid only in those two, never gold: a shockwave
  * from the city that hurts every combat enemy on the field and knocks
@@ -1468,7 +1468,7 @@ export const TRADE = {
  * One cooldown serves the button and Auto, like the Smoke Bomb. Auto fires
  * when enough enemies are on the field and the bank stays above the reserve
  * (the next cores and flux cost of every open upgrade) after paying. Numbers
- * and the sim runs behind them: balance-log.md "4.22.0: Nexus Pulse".
+ * and the sim runs behind them: balance-log.md "4.25.0: Nexus Pulse".
  */
 export const NEXUS_PULSE = {
   minTier: 4,
@@ -1477,9 +1477,13 @@ export const NEXUS_PULSE = {
   cooldownTicks: 900,
   /** Paid on every use, whatever the level. */
   useCost: { cores: 15, flux: 30 },
-  /** Damage to every combat enemy at level 1, more by `damagePerLevel` each level. */
-  damageBase: 40,
-  damagePerLevel: 25,
+  /**
+   * Share of its full health every combat enemy loses at level 1, more by
+   * `damageSharePerLevel` each level. A share, not a number: enemy health grows
+   * about tenfold between the unlock and hour 8, and a flat hit stops mattering.
+   */
+  damageShare: 0.12,
+  damageSharePerLevel: 0.04,
   /** Corruption (of 100) knocked off every node at level 1, more by `corruptionPerLevel` each level. */
   corruptionBase: 20,
   corruptionPerLevel: 10,

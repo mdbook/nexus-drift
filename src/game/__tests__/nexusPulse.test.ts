@@ -9,11 +9,12 @@ import {
   firePulse,
   firePulseByHand,
   pulseCorruptionAtLevel,
-  pulseDamageAtLevel,
+  pulseDamageShareAtLevel,
   pulseReserve,
   stepNexusPulse,
 } from "@/game/subsystems/nexusPulse";
 import type { EnemyKind, GameState } from "@/game/types";
+import { nextUpgradeCost } from "@/game/utils";
 
 /** A colony with the Pulse at `level`, a full bank and `crowd` enemies on the field. */
 function pulsing(level = 1, crowd = 3): GameState {
@@ -78,14 +79,15 @@ describe("Nexus Pulse", () => {
     expect(firePulse(state)).toBe(true);
     state.enemies.forEach((enemy, i) => {
       if (enemy === corruptor) expect(enemy.hp).toBe(hp[i]);
-      else expect(enemy.hp).toBe(hp[i] - pulseDamageAtLevel(2));
+      else expect(enemy.hp).toBe(hp[i] - Math.ceil(enemy.maxHp * pulseDamageShareAtLevel(2)));
     });
   });
 
   it("hits harder per level, up to the cap", () => {
-    expect(pulseDamageAtLevel(2)).toBeGreaterThan(pulseDamageAtLevel(1));
+    expect(pulseDamageShareAtLevel(2)).toBeGreaterThan(pulseDamageShareAtLevel(1));
     expect(pulseCorruptionAtLevel(2)).toBeGreaterThan(pulseCorruptionAtLevel(1));
-    expect(pulseDamageAtLevel(NEXUS_PULSE.maxLevel + 3)).toBe(pulseDamageAtLevel(NEXUS_PULSE.maxLevel));
+    expect(pulseDamageShareAtLevel(NEXUS_PULSE.maxLevel + 3)).toBe(pulseDamageShareAtLevel(NEXUS_PULSE.maxLevel));
+    expect(pulseDamageShareAtLevel(NEXUS_PULSE.maxLevel)).toBeLessThan(0.5);
     expect(getUpgradeDef("nexusPulse").maxLevel).toBe(NEXUS_PULSE.maxLevel);
   });
 
@@ -151,6 +153,20 @@ describe("Nexus Pulse", () => {
     stepNexusPulse(flux);
     expect(flux.stats.pulseUses).toBe(0);
     expect(firePulse(flux)).toBe(true);
+  });
+
+  it("Auto saves for the next pulse level, and every level fits under the flux cap", () => {
+    const state = pulsing(2, NEXUS_PULSE.autoMinEnemies);
+    const def = getUpgradeDef("nexusPulse");
+    const next = nextUpgradeCost(def, 2);
+    expect(pulseReserve(state, 5).cores).toBe(next.cores);
+    expect(pulseReserve(state, 5).flux).toBe(next.flux);
+    for (let level = 0; level < NEXUS_PULSE.maxLevel; level++) {
+      expect(nextUpgradeCost(def, level).flux).toBeLessThanOrEqual(FLUX.softCap - NEXUS_PULSE.useCost.flux);
+    }
+    // Maxed: back to the cheapest open purchase.
+    state.upgrades.nexusPulse = NEXUS_PULSE.maxLevel;
+    expect(pulseReserve(state, 5).cores).toBeLessThan(next.cores ?? 0);
   });
 
   it("Auto treats a flux bank at its cap as spare, even when the next upgrade costs more than the cap", () => {

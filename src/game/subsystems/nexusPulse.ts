@@ -1,13 +1,16 @@
 import { CORRUPTION, FLUX, NEXUS_PULSE } from "@/game/balance";
+import { getUpgradeDef } from "@/game/data";
 import { damageEnemy } from "@/game/enemyUtils";
 import { computeDerived } from "@/game/selectors";
 import { openUpgradeCostList } from "@/game/subsystems/trade";
 import type { Enemy, GameState } from "@/game/types";
-import { appendLog, canAffordUpgrade } from "@/game/utils";
+import { appendLog, canAffordUpgrade, nextUpgradeCost } from "@/game/utils";
 
-/** Damage the pulse deals to each enemy at an upgrade level. */
-export function pulseDamageAtLevel(level: number): number {
-  return NEXUS_PULSE.damageBase + (Math.min(level, NEXUS_PULSE.maxLevel) - 1) * NEXUS_PULSE.damagePerLevel;
+/** Share of its full health the pulse takes off each enemy at an upgrade level. */
+export function pulseDamageShareAtLevel(level: number): number {
+  return (
+    NEXUS_PULSE.damageShare + (Math.min(level, NEXUS_PULSE.maxLevel) - 1) * NEXUS_PULSE.damageSharePerLevel
+  );
 }
 
 /** Corruption the pulse knocks off each node at an upgrade level. */
@@ -45,7 +48,8 @@ export function firePulse(state: GameState): boolean {
   const targets = pulseTargets(state);
   const corrupted = state.nodes.filter((node) => node.corruption > 0);
   const level = state.upgrades.nexusPulse;
-  for (const enemy of targets) damageEnemy(enemy, pulseDamageAtLevel(level));
+  const share = pulseDamageShareAtLevel(level);
+  for (const enemy of targets) damageEnemy(enemy, Math.ceil(enemy.maxHp * share));
   const knock = pulseCorruptionAtLevel(level);
   for (const node of corrupted) {
     node.corruption = Math.max(0, node.corruption - knock);
@@ -71,15 +75,25 @@ export function firePulseByHand(state: GameState): boolean {
 }
 
 /**
- * What Auto keeps back: per resource, the cheapest next level among the open
- * upgrades that cost it, i.e. the very next thing the player could buy. (The
- * sum of all of them runs past the flux cap, so Auto would never fire.) Flux is
- * held to the soft cap less one use: a Pack Shield level can cost more flux than
- * the bank can ever hold, and a full bank earns nothing, so it is spare.
+ * What Auto keeps back. While the pulse has levels left, its own next level:
+ * Auto saves up for a stronger pulse before it spends on more of them, or the
+ * bank would never get there. Once maxed, per resource the cheapest next level
+ * among the open upgrades that cost it, i.e. the very next thing the player
+ * could buy. (The sum of all of them runs past the flux cap, so Auto would
+ * never fire.) Flux is held to the soft cap less one use: a Pack Shield level
+ * can cost more flux than the bank can ever hold, and a full bank earns
+ * nothing, so it is spare.
  */
 export function pulseReserve(state: GameState, tier: number): { cores: number; flux: number } {
   const reserve = { cores: 0, flux: 0 };
+  const level = state.upgrades.nexusPulse;
+  const own =
+    level > 0 && level < NEXUS_PULSE.maxLevel ? nextUpgradeCost(getUpgradeDef("nexusPulse"), level) : null;
   for (const key of ["cores", "flux"] as const) {
+    if (own) {
+      reserve[key] = own[key] ?? 0;
+      continue;
+    }
     const costs = openUpgradeCostList(state, tier)
       .map((cost) => cost[key] ?? 0)
       .filter((value) => value > 0);

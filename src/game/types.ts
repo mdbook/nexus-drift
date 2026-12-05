@@ -436,7 +436,7 @@ export type Stats = {
   workersLost: number;
   /** 4.19 - gold earned by Trade Post shipments this run. */
   tradeGold: number;
-  /** 4.22 - Nexus Pulses fired this run. */
+  /** 4.25 - Nexus Pulses fired this run. */
   pulseUses: number;
   eventsExperienced: string[];
   eventTagsInspected: string[];
@@ -580,11 +580,11 @@ export type GameState = {
   tradeAuto: boolean;
   /** 4.19 - gold the last shipment brought in, for the readout beside the button. */
   tradeLastGold: number;
-  /** 4.22 - ticks until the Nexus Pulse can fire again. One cooldown for the button and Auto. */
+  /** 4.25 - ticks until the Nexus Pulse can fire again. One cooldown for the button and Auto. */
   pulseCooldown: number;
-  /** 4.22 - Auto: the colony fires the pulse itself when enough enemies are on the field and the bank can spare it. */
+  /** 4.25 - Auto: the colony fires the pulse itself when enough enemies are on the field and the bank can spare it. */
   pulseAuto: boolean;
-  /** 4.22 - ticks left on the expanding ring the renderer draws after a pulse. Not used by the sim. */
+  /** 4.25 - ticks left on the expanding ring the renderer draws after a pulse. Not used by the sim. */
   pulseRingTicks: number;
   city: CityState;
   stats: Stats;

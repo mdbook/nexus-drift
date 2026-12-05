@@ -4,7 +4,7 @@ import { NEXUS_PULSE } from "@/game/balance";
 import { cooldownSeconds } from "@/game/utils";
 
 /**
- * 4.22 - the Nexus Pulse on the field: the fire button, which counts down while the pulse recharges,
+ * 4.25 - the Nexus Pulse on the field: the fire button, which counts down while the pulse recharges,
  * and the Auto switch beside it. Both run off the same cooldown.
  */
 export function PulseControl({

@@ -219,7 +219,7 @@ export const upgradeDefs: UpgradeDef[] = [
   {
     key: "nexusPulse",
     label: "Nexus Pulse",
-    // 4.22.0: cores and flux only, the two resources that pile up. No gold.
+    // 4.25.0: cores and flux only, the two resources that pile up. No gold.
     baseCost: { cores: UPGRADES.nexusPulse.baseCost, flux: FLUX_UPGRADE_COST.nexusPulse },
     growth: UPGRADES.nexusPulse.growth,
     effectText:
