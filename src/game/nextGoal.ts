@@ -86,7 +86,7 @@ function tierOrPrestigeGoal(game: GameState, derived: DerivedState): NextGoal {
       ? "needs Autobuy on"
       : banked < 1
         ? `at ${gates}`
-        : game.enemies.length >= PRESTIGE.maxEnemies
+        : game.enemies.filter((enemy) => enemy.hp > 0).length >= PRESTIGE.maxEnemies
           ? `waits for under ${PRESTIGE.maxEnemies} hostiles`
           : derived.corruptedNodes > 0
             ? "waits for corrupted nodes to clear"

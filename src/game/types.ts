@@ -181,6 +181,10 @@ export type Agent = {
    * doesn't path right back through the lane it just fled from.
    */
   spookedTicks: number;
+  /** 4.28 - while > 0 a surrounded worker holds its breakout heading (breakoutDx / breakoutDy). */
+  breakoutTicks: number;
+  breakoutDx: number;
+  breakoutDy: number;
   /** 4.11 — what the worker is carrying, by resource. Banked only when it reaches its home pad. */
   cargo: Record<VisibleResourceKey, number>;
   /** 4.11 — how full the pack is, in mining ticks spent loading (see `HAULING.capacity`). */
@@ -715,6 +719,8 @@ export type DerivedState = {
   activeCorruptionNodes: number;
   corruptedNodes: number;
   combatThreats: number;
+  /** combatThreats without cloaked enemies: the number the HUD shows. */
+  visibleCombatThreats: number;
   activeTurrets: number;
   activeScouts: number;
   activeSentinels: number;

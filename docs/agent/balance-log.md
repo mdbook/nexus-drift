@@ -1046,3 +1046,23 @@ in): 8.9 workers lost and 25.8 core upgrades, against 8.9 and 26.2 on 4.21.0.
 | after  | 8.9          | 25.6        | 9183  | 99.2          |
 
 Paired workers-lost difference -0.1 (se 0.3): no measurable cost.
+
+---
+
+## 4.28.0 - Worker panic sign fix, breakout when surrounded
+
+**Finding 1 (ticket #3845).** Calm states never lowered panic. The working, recovering and traversing branches of `stepWorkers` did `agent.panic - WORKER.panicDelta.x`, and those deltas are already negative, so calm work raised panic. Every worker sat at 100: evade speed at its cap, runners sprinting at any threat, the regroup bias always on.
+
+**Finding 2 (operator report).** A worker with enemies on most sides weaved in circles. The evade vector is re-blended every tick (0.7 old, 0.3 new), and with threats all around the push vector keeps flipping.
+
+**Change.** The calm branches add the signed delta, like the evading branch already did. New breakout (`WORKER_AI.breakout*`): with at least 3 threats in range (field edges within 60 px count) and no gap between them wider than 160 degrees, the worker picks the middle of the widest gap and holds that heading for 36 ticks, taking hits on the way out. The lock clears on reboot.
+
+**Measurement.** 16 seeds, 40 minutes (72728 ticks), autobuy all. "panic fix" has the breakout switched off (`breakoutMinThreats` 99).
+
+| build                | workers lost | core levels | mined | colony health (min) |
+| -------------------- | ------------ | ----------- | ----- | ------------------- |
+| before (4.26.0)      | 8.9          | 25.6        | 9183  | 99.2 (91)           |
+| panic fix            | 7.5          | 26.5        | 9392  | 99.2 (94)           |
+| panic fix + breakout | 7.9          | 26.1        | 9432  | 99.8 (97)           |
+
+Paired workers-lost difference against before: -1.4 (se 1.0) for the panic fix, -1.0 (se 1.0) with the breakout. Fewer losses, slightly more mined, no retune needed. The breakout costs back a little of the panic fix's gain (pushing through means eating a hit) and reads far better on the field.

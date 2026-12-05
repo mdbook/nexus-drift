@@ -1,6 +1,6 @@
 import { CORRUPTION, FLUX, NEXUS_PULSE } from "@/game/balance";
 import { getUpgradeDef } from "@/game/data";
-import { damageEnemy } from "@/game/enemyUtils";
+import { damageEnemy, isCloaked } from "@/game/enemyUtils";
 import { computeDerived } from "@/game/selectors";
 import { openUpgradeCostList } from "@/game/subsystems/trade";
 import type { Enemy, GameState } from "@/game/types";
@@ -25,9 +25,14 @@ function pulseTargets(state: GameState): Enemy[] {
   return state.enemies.filter((e) => e.role === "combat" && e.hp > 0 && e.dyingTicks === 0);
 }
 
-/** Something for the pulse to hit: a combat enemy or a node with corruption on it. */
+/** Pulse targets the player can see. The blast still hits hidden ones; the button and Auto ignore them. */
+function seenPulseTargets(state: GameState): number {
+  return pulseTargets(state).filter((e) => !isCloaked(e)).length;
+}
+
+/** Something for the pulse to hit: a combat enemy in sight or a node with corruption on it. */
 export function pulseHasTarget(state: GameState): boolean {
-  return pulseTargets(state).length > 0 || state.nodes.some((node) => node.corruption > 0);
+  return seenPulseTargets(state) > 0 || state.nodes.some((node) => node.corruption > 0);
 }
 
 export function pulseReady(state: GameState): boolean {
@@ -108,7 +113,7 @@ export function pulseReserve(state: GameState, tier: number): { cores: number; f
  * covers `pulseReserve`.
  */
 function autoWants(state: GameState): boolean {
-  if (pulseTargets(state).length < NEXUS_PULSE.autoMinEnemies) return false;
+  if (seenPulseTargets(state) < NEXUS_PULSE.autoMinEnemies) return false;
   const reserve = pulseReserve(state, computeDerived(state).progression.tier);
   return (
     state.resources.cores - NEXUS_PULSE.useCost.cores >= reserve.cores &&

@@ -269,7 +269,11 @@ export const Sidebar = memo(function Sidebar({
         </div>
 
         <div className={cn("mt-2 grid grid-cols-2 gap-2", onTabs(mobileTab, "colony"))}>
-          <StatTile label="Combat Contacts" value={derived.combatThreats} tint="rgba(255,170,170,0.95)" />
+          <StatTile
+            label="Combat Contacts"
+            value={derived.visibleCombatThreats}
+            tint="rgba(255,170,170,0.95)"
+          />
           <StatTile label="Corruptors" value={derived.corruptorCount} tint="rgba(220,170,255,0.95)" />
           <StatTile label="Corrupted Nodes" value={derived.corruptedNodes} tint="rgba(220,170,255,0.95)" />
           <StatTile

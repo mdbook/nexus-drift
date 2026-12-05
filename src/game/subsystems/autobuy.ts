@@ -241,7 +241,7 @@ export function stepAutobuy(state: GameState, ctx?: SimTraceCtx) {
     state.upgradeAutoMaster !== "none" &&
     state.resources.gold > PRESTIGE.goldGate &&
     state.resources.gems > PRESTIGE.gemsGate &&
-    state.enemies.length < PRESTIGE.maxEnemies &&
+    state.enemies.filter((enemy) => enemy.hp > 0).length < PRESTIGE.maxEnemies &&
     derived.corruptedNodes === 0
   ) {
     state.resources.gold *= PRESTIGE.resetMultipliers.gold;

@@ -1164,6 +1164,16 @@ describe("zapper enemy", () => {
 });
 
 describe("worker damage funnel (3.1.0)", () => {
+  it("calm workers shed panic instead of building it", () => {
+    let state = createInitialGameState();
+    state.enemies = [];
+    for (const agent of state.agents) agent.panic = 60;
+    for (let i = 0; i < 30; i += 1) state = advanceGame(state);
+    const active = state.agents.filter((a) => a.active);
+    expect(active.length).toBeGreaterThan(0);
+    for (const agent of active) expect(agent.panic).toBeLessThan(60);
+  });
+
   it("damageWorker clamps hp at 0 and flags damage + panic", () => {
     const state = createInitialGameState();
     const agent = state.agents.find((a) => a.active)!;

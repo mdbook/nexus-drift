@@ -2492,7 +2492,7 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
 
       {/* 4.17 - Shock Prod: four yellow sparks fly off an enemy a worker just jolted. Flat strokes, no glow. */}
       {game.enemies.map((enemy) => {
-        if (enemy.hp <= 0 || enemy.calledOutAt === undefined) return null;
+        if (enemy.hp <= 0 || enemy.calledOutAt === undefined || isCloaked(enemy)) return null;
         const age = elapsedTicks(game.timers.tick, enemy.calledOutAt);
         if (age >= WORKER_DEFENSE.shock.sparkTicks) return null;
         const inner = ENEMY_STYLE[enemy.kind].radius + 2 + age;

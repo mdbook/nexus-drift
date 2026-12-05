@@ -1,5 +1,5 @@
 import { COMBAT, HAULING, WORKER_DEFENSE } from "@/game/balance";
-import { damageEnemy } from "@/game/enemyUtils";
+import { damageEnemy, isCloaked } from "@/game/enemyUtils";
 import type { Agent, Enemy, GameState } from "@/game/types";
 import { elapsedTicks } from "@/game/utils";
 
@@ -141,7 +141,8 @@ function canBeHit(agent: Agent): boolean {
  */
 export function smokeTarget(state: GameState): Agent | null {
   const hunters = state.enemies.filter(
-    (enemy) => enemy.hp > 0 && enemy.role !== "corruptor" && !inSmoke(state, enemy.x, enemy.y)
+    (enemy) =>
+      enemy.hp > 0 && enemy.role !== "corruptor" && !isCloaked(enemy) && !inSmoke(state, enemy.x, enemy.y)
   );
   let best: Agent | null = null;
   let bestCount = 0;

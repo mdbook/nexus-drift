@@ -1,11 +1,13 @@
 import { EnemyBody } from "@/components/EnemySprite";
 import { ScoutBody, SentinelBody, SiloBody, TurretBody } from "@/components/DefenderSprite";
+import { NodeBody, NodeFx } from "@/components/NodeSprite";
 import { WorkerBody } from "@/components/WorkerSprite";
 import { ENEMY_SPECIAL } from "@/game/balance";
 import { AGENT_STYLE, ENEMY_STYLE } from "@/game/data";
 import { spawnEnemy } from "@/game/factories";
 import { Rng } from "@/game/rng";
-import type { EnemyKind, WorkerKind } from "@/game/types";
+import type { EnemyKind, VisibleResourceKey, WorkerKind } from "@/game/types";
+import { NODE_PIECES } from "@/lib/nodeMotion";
 import { SCOUT_PAINT, SENTINEL_PAINT, SILO_PAINT, TURRET_PAINT } from "@/lib/defenderMotion";
 import { REST_POSE, WORKER_HULL, WORKER_OUTLINE } from "@/lib/workerMotion";
 
@@ -13,7 +15,8 @@ export type DefenderKind = "turret" | "scout" | "sentinel" | "silo";
 export type PortraitUnit =
   | { type: "worker"; kind: WorkerKind }
   | { type: "enemy"; kind: EnemyKind }
-  | { type: "defender"; kind: DefenderKind };
+  | { type: "defender"; kind: DefenderKind }
+  | { type: "resource"; kind: VisibleResourceKey };
 
 /** The box every portrait is drawn in, and the half-width a unit should fill inside it. */
 const BOX = 80;
@@ -49,7 +52,20 @@ const ENEMY_FRAME: Record<EnemyKind, Frame> = {
   corruptor: { reach: 18, dy: 2 },
 };
 
+/** Resource nodes are drawn whole at this field radius; the frame scales them like the units. */
+const NODE_SIZE = 22;
+const RESOURCE_FRAME: Frame = { reach: 26 };
+
 function body(unit: PortraitUnit) {
+  if (unit.type === "resource") {
+    const pieces = NODE_PIECES[unit.kind];
+    return (
+      <>
+        <NodeBody kind={unit.kind} size={NODE_SIZE} seed={3} pieces={pieces} blighted={false} />
+        <NodeFx kind={unit.kind} size={NODE_SIZE} seed={3} pieces={pieces} blighted={false} t={0} still />
+      </>
+    );
+  }
   if (unit.type === "worker") {
     return (
       <WorkerBody
@@ -93,6 +109,7 @@ function body(unit: PortraitUnit) {
 function frame(unit: PortraitUnit): Frame {
   if (unit.type === "worker") return WORKER_FRAME[unit.kind];
   if (unit.type === "defender") return DEFENDER_FRAME[unit.kind];
+  if (unit.type === "resource") return RESOURCE_FRAME;
   return ENEMY_FRAME[unit.kind];
 }
 

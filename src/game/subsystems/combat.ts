@@ -184,6 +184,7 @@ export function killWorker(state: GameState, agent: Agent) {
   // 3.2.1 — clear post-flee spook memory on death/reboot so the resurrected
   // worker doesn't carry the previous body's caution into its first frame.
   agent.spookedTicks = 0;
+  agent.breakoutTicks = 0;
   agent.target = null;
   agent.task = "Rebooting";
   appendLog(state, `${agent.kind} drone lost. Rebooting from backup.`, "combat");

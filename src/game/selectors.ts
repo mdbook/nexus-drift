@@ -13,6 +13,7 @@ import {
   xpForLevel,
 } from "@/game/balance";
 import { TICK_MS } from "@/game/constants";
+import { isCloaked } from "@/game/enemyUtils";
 import { computeProgressionDirector } from "@/game/progression";
 import type { DerivedState, GameState, VisibleResourceKey } from "@/game/types";
 
@@ -67,6 +68,10 @@ export function computeDerived(state: GameState): DerivedState {
 
   const combatThreats = state.enemies.filter((enemy) => enemy.hp > 0 && enemy.role === "combat").length;
   const corruptorCount = state.enemies.filter((enemy) => enemy.hp > 0 && enemy.role === "corruptor").length;
+  // 4.28 - what the HUD may show: a roaming warden or a faded phantom is not on the counter.
+  const visibleCombatThreats = state.enemies.filter(
+    (enemy) => enemy.hp > 0 && enemy.role === "combat" && !isCloaked(enemy)
+  ).length;
 
   state.nodes.forEach((node) => {
     if (node.corrupted && node.kind in corruptedByType) {
@@ -273,6 +278,7 @@ export function computeDerived(state: GameState): DerivedState {
     activeCorruptionNodes,
     corruptedNodes,
     combatThreats,
+    visibleCombatThreats,
     activeTurrets,
     activeScouts,
     activeSentinels,
