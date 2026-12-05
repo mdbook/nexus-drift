@@ -24,7 +24,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         title: "Enemies",
         items: [
           "Sappers now break into their dash the moment a turret has them in range, instead of creeping in slowly.",
-          "Sappers carry armor plating and shrug off most of each turret shot. About 1 in 10 now gets past late-game turrets, up from 1 in 25. Scouts and sentinels are the real counter.",
+          "Sappers carry armor plating and shrug off most of each turret shot. In a long game about 1 in 7 now gets through, up from 1 in 9. Scouts and sentinels are the real counter.",
         ],
       },
       {
