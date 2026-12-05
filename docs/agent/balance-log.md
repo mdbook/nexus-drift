@@ -925,3 +925,36 @@ minutes, autobuy on All, against 4.19.0.
 | workers lost @ 8 h              | 27 / 16                                   | 23 / 19                                   |
 
 No stall, and the long run is within the spread between seeds.
+
+## 4.21.0: second worker at sector 6
+
+`WORKER_SLOTS_BY_LEVEL` opens the second slot at sector level 6 instead of 10.
+The third slot stays at 22. The upgrade gate (level 3 / 6) is unchanged.
+
+Why: autobuy takes the miner upgrade to level 3 at about minute 3 and level 6
+at about minute 10, but sector 10 lands near minute 60 and sector 22 near
+minute 115. A second worker that was paid for waited about 55 minutes. The 4.1
+note promised it "in the first ~30-40 min". Sector 6 lands near minute 30.
+
+Same 16 seeds, 40 minutes, autobuy on All, against 4.20.1.
+
+| cut    | active workers @ 30 min | workers lost by 40 min | core upgrades @ 40 min | units mined | colony hp @ 40 min (worst seed) |
+| ------ | ----------------------- | ---------------------- | ---------------------- | ----------- | ------------------------------- |
+| 4.20.1 | 3                       | 8.9                    | 26.2                   | 9,458       | 98.6 (87)                       |
+| 4.21.0 | 5                       | 8.9                    | 25.8                   | 9,234       | 100.0 (100)                     |
+
+- The second miner and runner are out at minute 30. Income and upgrade pace
+  are inside the noise between seeds.
+- Workers lost is level, so the extra workers are not extra casualties.
+
+**8.3 hour check** (seeds 1 / 7):
+
+| metric                          | 4.20.1 (1 / 7)                            | 4.21.0 (1 / 7)                            |
+| ------------------------------- | ----------------------------------------- | ----------------------------------------- |
+| core upgrades @ 1 / 2 / 4 / 8 h | 34 / 103 / 182 / 243, 34 / 98 / 172 / 235 | 38 / 98 / 179 / 242, 40 / 101 / 172 / 234 |
+| lowest colony hp, any step      | 84 / 96                                   | 91 / 91                                   |
+| first prestige                  | just before 4.5 h / just before 5 h       | just before 4.5 h / just before 5 h       |
+| prestige count @ 8 h            | 82 / 72                                   | 79 / 69                                   |
+| workers lost @ 8 h              | 23 / 19                                   | 23 / 24                                   |
+
+No stall. A feel change for the first hour, neutral for the economy.

@@ -51,14 +51,14 @@ export const upgradeDefs: UpgradeDef[] = [
     label: "Auto Miner",
     baseCost: UPGRADES.miner.baseCost,
     growth: UPGRADES.miner.growth,
-    effectText: "+ Gold + Ore flow, extra crews at sector 10 / 22; unlock steps cost extra gold + ore",
+    effectText: "+ Gold + Ore flow, extra crews at sector 6 / 22; unlock steps cost extra gold + ore",
   },
   {
     key: "drill",
     label: "Deep Drill",
     baseCost: { gold: UPGRADES.drill.baseCost, ore: ORE_UPGRADE_COST.drill },
     growth: UPGRADES.drill.growth,
-    effectText: "+ Ore + Gems extraction, extra drones at sector 10 / 22; unlock steps cost extra gold + ore",
+    effectText: "+ Ore + Gems extraction, extra drones at sector 6 / 22; unlock steps cost extra gold + ore",
   },
   {
     key: "reactor",
@@ -75,7 +75,7 @@ export const upgradeDefs: UpgradeDef[] = [
     baseCost: UPGRADES.bot.baseCost,
     growth: UPGRADES.bot.growth,
     effectText:
-      "Adaptive counter-build logic, extra runners at sector 10 / 22; unlock steps cost extra gold + ore",
+      "Adaptive counter-build logic, extra runners at sector 6 / 22; unlock steps cost extra gold + ore",
   },
   {
     key: "turret",

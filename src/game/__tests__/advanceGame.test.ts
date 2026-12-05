@@ -291,7 +291,11 @@ describe("advanceGame simulation invariants", () => {
     // 4.1: WORKER_SLOTS_BY_LEVEL gates the second slot at L10 and the third at
     // L22 (was L22 / L42). Pulled in as part of the Tier-0 deadlock fix so
     // mining isn't single-worker for hours after the economy is unblocked.
-    state.level = 10;
+    // 4.21.0: second slot L10 -> L6.
+    state.level = 5;
+    stepWorkerSlots(state);
+    expect(state.agents.filter((agent) => agent.active)).toHaveLength(3);
+    state.level = 6;
     stepWorkerSlots(state);
     expect(state.agents.filter((agent) => agent.kind === "miner" && agent.active)).toHaveLength(2);
     expect(state.agents.filter((agent) => agent.kind === "runner" && agent.active)).toHaveLength(2);
