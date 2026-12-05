@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ZAPPER } from "@/game/balance";
 import type { Enemy } from "@/game/types";
+import { phantomSolid } from "@/lib/enemyCloak";
 
 const DARK = "#0b0f17";
 const FLASH = "rgba(255,255,255,0.9)";
@@ -9,6 +10,11 @@ const n = (value: number) => Math.round(value * 10) / 10;
 /** Two decimals, for scales where a tenth is a visible jump. */
 const n2 = (value: number) => Math.round(value * 100) / 100;
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+/** 0 to 1 with no speed at either end, so a move built from it never starts or stops with a jolt. */
+const ease = (value: number) => {
+  const x = clamp01(value);
+  return x * x * (3 - 2 * x);
+};
 /** Repeatable 0..1 noise, so a spark keeps its shape for the frames it is held. */
 const noise = (a: number, b: number) => {
   const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
@@ -42,6 +48,57 @@ const BLIGHT_PODS = [
 ] as const;
 const BLIGHT_STAR = "M0,-7 Q1.6,-1.6 7,0 Q1.6,1.6 0,7 Q-1.6,1.6 -7,0 Q-1.6,-1.6 0,-7 Z";
 const RUSHER_BLADE = "M2.5,2 Q13,0 5.5,-15 Q7.5,-5 1.5,-3 Z";
+const RUSHER_CHOP_TICKS = 28;
+/**
+ * One rusher chop, `at` running 0..1: -1 is wound back with the blades spread,
+ * 1 is slammed shut. The speed never jumps: an eased wind-up, then the blades
+ * are let go like a spring (they speed up into the bite, overshoot a touch and
+ * settle), then an eased release.
+ */
+const rusherChop = (at: number) => {
+  const wound = 0.42;
+  if (at < wound) return -ease(at / wound);
+  const ticks = (at - wound) * RUSHER_CHOP_TICKS;
+  const spring = 1 - 2 * Math.exp(-0.7 * ticks) * (Math.cos(0.714 * ticks) + 0.98 * Math.sin(0.714 * ticks));
+  return spring * (1 - ease((at - 0.72) / 0.28));
+};
+/** How wide a latched warden opens: its ring has to clear the worker it is wrapped around. */
+const WARDEN_GRIP_R = 21;
+/** A point turned to the warden's `i`th third of a circle (plus `shift` thirds), as "x,y". */
+const spun = (x: number, y: number, i: number, shift = 0) => {
+  const by = ((i + shift) * 2 * Math.PI) / 3;
+  return `${n(x * Math.cos(by) - y * Math.sin(by))},${n(x * Math.sin(by) + y * Math.cos(by))}`;
+};
+/** Where the raider's three back plates rest, front to back. */
+const RAIDER_PLATES = [-4, 4, 11];
+/** Half the width of the raider's hull at a given height, to seat the plates inside it. */
+const raiderHalf = (y: number) => (y < 6 ? 15 + (y + 10) / 8 : 17 - ((y - 6) * 2) / 3);
+/**
+ * The phantom as loose dots: where each sits on the whole shape (x, y), which
+ * way it floats off (x, y), and how far. Sixteen of them, on the outline and
+ * a few inside.
+ */
+const PHANTOM_DUST = [
+  [0, -15],
+  [3, -8.5],
+  [6, -2],
+  [9, 4.5],
+  [12, 11],
+  [6, 8],
+  [0, 5],
+  [-6, 8],
+  [-12, 11],
+  [-9, 4.5],
+  [-6, -2],
+  [-3, -8.5],
+  [0, -6],
+  [3.5, 2],
+  [-3.5, 2],
+  [0, -1],
+].map(([x, y], i) => {
+  const a = Math.atan2(y + 1, x) + (noise(i, 3) - 0.5) * 1.4;
+  return [x, y, Math.cos(a), Math.sin(a), 5 + noise(i, 7) * 9] as const;
+});
 
 export type EnemyBodyProps = {
   enemy: Enemy;
@@ -115,11 +172,24 @@ export function EnemyBody({
 
     case "raider": {
       // Horns flex slowly on the march and snap shut like pincers in a fight.
-      const shut = near ? beat(0.6) : 0.5 + wave(0.1) * 0.5;
+      // Three armour plates overlap down its back. They slide over each other
+      // as it walks, and on every snap they bunch forward and their edges
+      // bristle out past the hull.
+      const bite = near ? beat(0.6) : 0;
+      let plateEdges = "";
+      let plateShade = "";
+      RAIDER_PLATES.forEach((rest, i) => {
+        const y = rest + (near ? -bite * (i + 1) * 0.9 : wave(0.22, -i * 1.1) * 1.3);
+        const edge = n(raiderHalf(y) - 0.5 + bite * 3.4);
+        const under = n(raiderHalf(y + 3) - 1.5);
+        plateEdges += `M${-edge},${n(y + bite * 2.4)} Q0,${n(y + 7)} ${edge},${n(y + bite * 2.4)}`;
+        plateShade += `M${-under},${n(y)} Q0,${n(y + 7)} ${under},${n(y)} V${n(y + 3)} Q0,${n(y + 10)} ${-under},${n(y + 3)} Z`;
+      });
+      const shut = near ? bite : 0.5 + wave(0.1) * 0.5;
       const tip = n(8 - shut * (near ? 6 : 2));
       const bend = n(17 - shut * (near ? 5 : 1.5));
       return (
-        <g transform={`rotate(${n(wave(0.22) * 3)}) translate(0 ${n(near ? -beat(0.6) * 2 : 0)})`}>
+        <g transform={`rotate(${n(wave(0.22) * 3)}) translate(0 ${n(-bite * 2)})`}>
           <path
             d={`M9,-14 Q${bend},-22 ${tip},-27 M-9,-14 Q${-bend},-22 ${-tip},-27`}
             fill="none"
@@ -134,7 +204,15 @@ export function EnemyBody({
             strokeWidth="2"
             strokeLinejoin="round"
           />
-          <path d="M0,-8 V16 M-15,-1 H15" fill="none" stroke={stroke} strokeWidth="1.4" opacity="0.55" />
+          <path d={plateShade} fill="rgba(0,0,0,0.22)" />
+          <path
+            d={plateEdges}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={n(1.4 + bite * 0.6)}
+            strokeLinecap="round"
+            opacity={n(0.7 + bite * 0.3)}
+          />
           <path d="M3,-12 L9,-11 L8,-8 Z M-3,-12 L-9,-11 L-8,-8 Z" fill={near ? "#ffffff" : "#ffe1e5"} />
         </g>
       );
@@ -162,16 +240,13 @@ export function EnemyBody({
 
     case "rusher": {
       // Twin blades work open and shut as it hunts. On contact it hits hard:
-      // it draws back with the blades spread wide, snaps forward as they slam
-      // shut, holds the bite for a moment, then lets go.
-      const blow = still || !near ? -1 : (((t / 28) % 1) + 1) % 1;
-      const pull =
-        blow < 0 ? 0 : blow < 0.45 ? 1 - (1 - blow / 0.45) ** 2 : blow < 0.55 ? (0.55 - blow) / 0.1 : 0;
-      const hit =
-        blow < 0.45 ? 0 : blow < 0.55 ? ((blow - 0.45) / 0.1) ** 2 : blow < 0.78 ? 1 : (1 - blow) / 0.22;
-      const swing = near ? n(14 + pull * 10 - hit * 32) : n(14 - (0.5 + wave(0.35) * 0.5) * 22);
+      // it draws back with the blades spread wide, they slam shut as it lunges,
+      // and it eases off. `rusherChop` keeps that one smooth motion.
+      const chop = still || !near ? 0 : rusherChop((((t / RUSHER_CHOP_TICKS) % 1) + 1) % 1);
+      const swing = near ? n(14 - 21 * chop - 11 * chop * chop) : n(14 - (0.5 + wave(0.35) * 0.5) * 22);
+      const lunge = near ? -(4.25 * chop + 1.75 * chop * chop) : -(0.5 + wave(0.5) * 0.5) * 1.5;
       return (
-        <g transform={`translate(0 ${n(near ? pull * 2.5 - hit * 7 : -beat(0.5) * 1.5)})`}>
+        <g transform={`translate(0 ${n(lunge)})`}>
           <path
             d={RUSHER_BLADE}
             transform={`rotate(${swing} 2 0)`}
@@ -337,27 +412,44 @@ export function EnemyBody({
 
     case "phantom": {
       // Glides with no pulse at all: it only banks, one wing dipping as the
-      // other lifts, and slashes from side to side when it strikes. The cloak
-      // itself is the caller's fade (`cloakAlpha`); here the outline only
-      // breaks into slowly drifting dashes while it is hidden.
+      // other lifts, and slashes from side to side when it strikes. To cloak it
+      // comes apart into dots, tail first, that float off and thin out; they
+      // gather back into the arrow when it shows itself again.
       const bank = drift(0.12) * 1.6;
+      const loose = 1 - phantomSolid(enemy, lag);
+      let dust = "";
+      if (loose > 0) {
+        PHANTOM_DUST.forEach(([x, y, dx, dy, far], i) => {
+          const gone = ease((loose - (11 - y) * 0.012) / 0.68);
+          const out = gone * far;
+          dust += circlePath(
+            x + dx * out + gone * wave(0.07, i * 2.4) * 1.3,
+            y + dy * out + gone * wave(0.06, i * 3.1 + 1) * 1.3,
+            1.7 - gone * 0.7
+          );
+        });
+      }
+      const whole = 1 - ease(loose * 1.5);
       return (
         <g transform={near ? `rotate(${n(wave(0.6) * 14)})` : undefined}>
-          <path
-            d={`M0,-15 L${n(12 + bank)},${n(11 - bank)} L0,5 L${n(-12 + bank)},${n(11 + bank)} Z`}
-            fill={enemy.flash ? FLASH : "rgba(226,232,240,0.22)"}
-            stroke={stroke}
-            strokeWidth="1.6"
-            strokeDasharray={cloaked ? "3 3" : undefined}
-            strokeDashoffset={cloaked ? n(t * 0.3) : undefined}
-          />
-          <path
-            d="M-2.5,-3 L0,-8 L2.5,-3"
-            fill="none"
-            stroke={stroke}
-            strokeWidth="1.3"
-            strokeLinejoin="round"
-          />
+          {whole > 0 && (
+            <g opacity={whole < 1 ? n2(whole) : undefined}>
+              <path
+                d={`M0,-15 L${n(12 + bank)},${n(11 - bank)} L0,5 L${n(-12 + bank)},${n(11 + bank)} Z`}
+                fill={enemy.flash ? FLASH : "rgba(226,232,240,0.22)"}
+                stroke={stroke}
+                strokeWidth="1.6"
+              />
+              <path
+                d="M-2.5,-3 L0,-8 L2.5,-3"
+                fill="none"
+                stroke={stroke}
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+            </g>
+          )}
+          {dust && <path d={dust} fill={stroke} opacity={n2(clamp01(loose * 3))} />}
         </g>
       );
     }
@@ -408,45 +500,30 @@ export function EnemyBody({
 
     case "warden": {
       // Three claws circle the ring while it prowls. Latched on a worker it
-      // stops dead: the claws clamp, three tentacles lash around the host, and
-      // rings of stolen energy close in on the eye.
-      const latched = enemy.latchedWorkerId != null;
-      const clench = latched ? 0.7 + beat(0.5) * 0.3 : near ? beat(0.4) * 0.5 : 0;
+      // stops dead and opens wide: the ring stretches around its host and three
+      // tentacles lash outward. The claws biting into the host and the energy
+      // it draws off are `WardenGrip`, which the field draws over the worker.
+      if (enemy.latchedWorkerId != null) {
+        let tendrils = "";
+        for (let i = 0; i < 3; i++) {
+          const lash = wave(0.3, i * 2.1) * 5;
+          tendrils += `M${spun(0, -WARDEN_GRIP_R, i, 0.5)}C${spun(7 + lash, -27, i, 0.5)} ${spun(-7 - lash, -33, i, 0.5)} ${spun(lash * 0.8, -38, i, 0.5)}`;
+        }
+        return (
+          <>
+            <path d={tendrils} fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
+            <circle r={WARDEN_GRIP_R} fill="rgba(96,40,150,0.35)" stroke={stroke} strokeWidth="2.6" />
+          </>
+        );
+      }
+      const clench = near ? beat(0.4) * 0.5 : 0;
       const tip = 18 - clench * 7;
       const base = 9 - clench * 2;
       let claws = "";
-      let tendrils = "";
-      for (let i = 0; i < 3; i++) {
-        const turn = (i * 2 * Math.PI) / 3;
-        const at = (x: number, y: number, by = turn) =>
-          `${n(x * Math.cos(by) - y * Math.sin(by))},${n(x * Math.sin(by) + y * Math.cos(by))}`;
-        claws += `M${at(0, -tip)}L${at(4.5, -base)}L${at(-4.5, -base)}Z`;
-        if (latched) {
-          // Between the claws: a tentacle that lashes outward in an S.
-          const mid = turn + Math.PI / 3;
-          const lash = wave(0.3, i * 2.1) * 5;
-          tendrils += `M${at(0, -11, mid)}C${at(7 + lash, -15, mid)} ${at(-7 - lash, -21, mid)} ${at(lash * 0.8, -26, mid)}`;
-        }
-      }
-      const pull = (offset: number) => (((t / 22 + offset) % 1) + 1) % 1;
+      for (let i = 0; i < 3; i++)
+        claws += `M${spun(0, -tip, i)}L${spun(4.5, -base, i)}L${spun(-4.5, -base, i)}Z`;
       return (
         <>
-          {latched &&
-            !still &&
-            [0, 0.5].map((offset) => (
-              <circle
-                key={offset}
-                r={n(24 - pull(offset) * 18)}
-                fill="none"
-                stroke="#f3e8ff"
-                strokeWidth="1.2"
-                strokeDasharray="2 4"
-                opacity={n(pull(offset) * 0.75)}
-              />
-            ))}
-          {latched && (
-            <path d={tendrils} fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
-          )}
           <circle
             r="11"
             fill="rgba(96,40,150,0.35)"
@@ -460,12 +537,9 @@ export function EnemyBody({
             fill={fill}
             stroke={stroke}
             strokeWidth="1.2"
-            transform={latched || still ? undefined : `rotate(${n(t * 2.5)})`}
+            transform={still ? undefined : `rotate(${n(t * 2.5)})`}
           />
-          <circle
-            r={n(3.4 + (latched ? beat(0.5) * 1.4 : wave(0.15) * 0.5))}
-            fill={latched ? "#ffffff" : "#f3e8ff"}
-          />
+          <circle r={n(3.4 + wave(0.15) * 0.5)} fill="#f3e8ff" />
         </>
       );
     }
@@ -535,6 +609,45 @@ export function EnemyBody({
       );
     }
   }
+}
+
+type WardenGripProps = {
+  fill: string;
+  stroke: string;
+  /** The same clock the warden's body is drawn with. */
+  t: number;
+  still: boolean;
+};
+
+/**
+ * The part of a latched warden that lies over its host: three claws that reach
+ * in from the ring and squeeze, motes of energy drawn out along each claw, and
+ * the eye, which has moved out onto the ring and swells with every gulp. Drawn
+ * around 0,0 like `EnemyBody`, in a layer above the workers.
+ */
+export function WardenGrip({ fill, stroke, t, still }: WardenGripProps) {
+  const squeeze = still ? 0.5 : 0.5 - 0.5 * Math.cos(t * 0.3);
+  const tip = 12.5 - squeeze * 3.5;
+  let claws = "";
+  let motes = "";
+  for (let i = 0; i < 3; i++) {
+    claws += `M${spun(0, -tip, i)}L${spun(4.5, -WARDEN_GRIP_R, i)}L${spun(-4.5, -WARDEN_GRIP_R, i)}Z`;
+    if (still) continue;
+    for (let k = 0; k < 2; k++) {
+      const drawn = (((t / 20 + k / 2 + i / 3) % 1) + 1) % 1;
+      const [x, y] = spun(0, -(4 + drawn * 15), i)
+        .split(",")
+        .map(Number);
+      motes += circlePath(x, y, 0.5 + 1.2 * Math.sin(drawn * Math.PI));
+    }
+  }
+  return (
+    <g data-warden-grip="">
+      <path d={claws} fill={fill} stroke={stroke} strokeWidth="1.2" strokeLinejoin="round" />
+      {motes && <path d={motes} fill="#f3e8ff" />}
+      <circle cy={-WARDEN_GRIP_R} r={n(3.2 + squeeze * 1.2)} fill="#ffffff" stroke={stroke} strokeWidth="1" />
+    </g>
+  );
 }
 
 type EnemyWreckProps = {

@@ -30,7 +30,7 @@ import { AGENT_STYLE, ENEMY_STYLE, NODE_STYLE } from "@/game/data";
 import type { DerivedState, GameState } from "@/game/types";
 import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
-import { EnemyBody, EnemyWreck } from "@/components/EnemySprite";
+import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
 import { isPriorityMarked, isSuggestionHonored } from "@/game/interactions";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { useCoarsePointer } from "@/hooks/useCoarsePointer";
@@ -2856,6 +2856,24 @@ function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvg
             </g>
           );
         })}
+
+      {/* 4.22 - a latched warden's claws and the energy it drains go over its host (WardenGrip). */}
+      {game.enemies.map((enemy) =>
+        enemy.kind === "warden" && enemy.latchedWorkerId != null && enemy.hp > 0 ? (
+          <g
+            key={`grip-${enemy.id}`}
+            transform={`translate(${enemy.x} ${enemy.y}) rotate(${(poses.get(enemy.id)?.deg ?? 0).toFixed(1)})`}
+            style={{ pointerEvents: "none" }}
+          >
+            <WardenGrip
+              fill={ENEMY_STYLE.warden.fill}
+              stroke={ENEMY_STYLE.warden.stroke}
+              t={frameClock + enemy.id * 7}
+              still={Boolean(prefersReducedMotion)}
+            />
+          </g>
+        ) : null
+      )}
 
       {/* 4.17 - Shock Prod: four yellow sparks fly off an enemy a worker just jolted. Flat strokes, no glow. */}
       {game.enemies.map((enemy) => {
