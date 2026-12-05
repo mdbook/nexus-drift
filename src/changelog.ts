@@ -16,6 +16,31 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.24.0",
+    badge: "New Guard",
+    summary: "Your defenses are redrawn to match the new crew, and each one shows what it is doing.",
+    sections: [
+      {
+        title: "Defenses",
+        items: [
+          "The turret is a twin gun. It swings round to its target and the two barrels kick back one after the other as it fires.",
+          "The missile silo is a hatch in the ground. Its corner marks light up as it reloads, the doors open on the next missile, and it vents after a launch.",
+          "Missiles are small white rockets with an orange nose, fins, a flame and a puff trail. The one you freeze turns gold.",
+          "The scout is a lantern that sweeps a search cone and sends out sonar pings, with a dish circling its rim. When it locks on, the cone narrows and the dish swings to the front.",
+          "The sentinel is a big amber gem. Its facets catch the light as it turns, and when it strikes it pulls back, slams forward and settles.",
+          "Turrets, silos, scouts and sentinels all turn smoothly to face what they are shooting at or chasing.",
+        ],
+      },
+      {
+        title: "Cleaner field",
+        items: [
+          "The discs behind turrets and scouts are gone. A hit shows as a thin red ring.",
+          "A broken turret goes a dull red and stops moving until it is repaired.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.23.0",
     badge: "New Crew",
     summary: "The three workers are redrawn as proper machines, and each one shows what it is doing.",
