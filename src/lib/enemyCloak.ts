@@ -6,8 +6,8 @@ import type { Enemy } from "@/game/types";
 const CLOAKED_ALPHA = 0.2;
 /** A cloaked phantom is only a few small dots, so they draw stronger than a cloaked outline would. */
 const PHANTOM_DUST_ALPHA = 0.5;
-/** Ticks a phantom takes to melt out before its cloak closes, and to return after. */
-const FADE_OUT_TICKS = 18;
+/** Ticks a phantom takes to melt out before its cloak closes (the sim's own fade), and to return after. */
+const FADE_OUT_TICKS = ENEMY_SPECIAL.phantom.fadeOutTicks;
 const FADE_IN_TICKS = 10;
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));

@@ -43,32 +43,32 @@ const UPGRADE_CATEGORY: Record<UpgradeKey, UpgradeCategory> = {
 
 const CATEGORY_STYLE: Record<
   UpgradeCategory,
-  { dot: string; ring: string; glow: string; tooltipBorder: string; label: string }
+  { dot: string; ready: string; glow: string; tooltipBorder: string; label: string }
 > = {
   yield: {
     dot: "bg-amber-300",
-    ring: "ring-amber-300/40",
+    ready: "bg-amber-300/80",
     glow: "0 0 10px rgba(253,230,138,0.55)",
     tooltipBorder: "border-amber-300/40",
     label: "text-amber-200",
   },
   defense: {
     dot: "bg-cyan-300",
-    ring: "ring-cyan-300/40",
+    ready: "bg-cyan-300/80",
     glow: "0 0 10px rgba(103,232,249,0.55)",
     tooltipBorder: "border-cyan-300/40",
     label: "text-cyan-200",
   },
   support: {
     dot: "bg-fuchsia-300",
-    ring: "ring-fuchsia-300/40",
+    ready: "bg-fuchsia-300/80",
     glow: "0 0 10px rgba(240,171,252,0.55)",
     tooltipBorder: "border-fuchsia-300/40",
     label: "text-fuchsia-200",
   },
   elite: {
     dot: "bg-indigo-300",
-    ring: "ring-indigo-300/40",
+    ready: "bg-indigo-300/80",
     glow: "0 0 10px rgba(165,180,252,0.55)",
     tooltipBorder: "border-indigo-300/40",
     label: "text-indigo-200",
@@ -118,14 +118,7 @@ const UpgradeDot = memo(function UpgradeDot({
         aria-label={`${def.label} level ${level}`}
         {...triggerProps}
         className={cn(
-          "group relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:h-8 md:w-8",
-          owned
-            ? canAfford
-              ? "border-white/25 bg-white/[0.08] hover:bg-white/[0.14]"
-              : "border-white/15 bg-white/5 hover:bg-white/10"
-            : canAfford
-              ? "border-white/20 bg-white/5 hover:bg-white/10"
-              : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+          "group relative flex h-7 w-7 shrink-0 items-center justify-center rounded transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:h-8 md:w-8"
         )}
       >
         <Icon className={cn("h-3.5 w-3.5 md:h-4 md:w-4", owned ? "text-white/85" : "text-white/40")} />
@@ -142,13 +135,13 @@ const UpgradeDot = memo(function UpgradeDot({
             opacity: owned ? 0.7 + intensity * 0.3 : 0.4,
           }}
         />
-        {/* affordability ping — a subtle outer ring when the next level is buyable */}
+        {/* affordability cue: a pulsing underline when the next level is buyable */}
         {canAfford && (
           <span
             aria-hidden
             className={cn(
-              "pointer-events-none absolute inset-0 animate-pulse rounded-full ring-2",
-              style.ring
+              "pointer-events-none absolute inset-x-1.5 -bottom-1 h-px animate-pulse",
+              style.ready
             )}
           />
         )}
@@ -171,7 +164,7 @@ const UpgradeDot = memo(function UpgradeDot({
           </div>
           <div
             className={cn(
-              "shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-[0.2em]",
+              "shrink-0 text-[10px] uppercase tracking-[0.2em]",
               owned ? "text-white/80" : "text-white/40"
             )}
           >

@@ -9,7 +9,7 @@
 `mite`, `raider`, `wisp`, `rusher`, `brute`, `sapper`, `leech`, `phantom`, `zapper`, `warden`.
 
 - **Workers / structures**: combat enemies pursue workers, apply pressure, get targeted by turrets.
-- **Phantoms** cycle cloak and disappear from turret targeting while hidden.
+- **Phantoms** choose when to cloak and disappear from turret targeting while hidden (see the ghost archetype below).
 - **Sappers** detonate near workers.
 - **Brutes and phantoms** yield Core fragments on death.
 - **Zappers** (tier 6+) hold at firing range and fire energy bolts (`tag: "zapper-bolt"`) that disable the struck target for `ZAPPER.disableDurationTicks` (210, ≈7 s). See [defenses.md](defenses.md) for the disable system.
@@ -43,7 +43,7 @@ Every enemy carries an `archetype` field derived from `ENEMY_ARCHETYPE` in `bala
 - **direct** (mite, rusher, brute) — straight-line pursuit; prefer wounded or stationary workers; brute ignores crowding so it anchors through groups. Brutes also reuse a valid target for short `ENEMY_AI.tankTargetRefreshTicks` windows to prevent slow tank movement from jittering.
 - **flanker** (raider, wisp) — aim at the worker's predicted position (`target + workerVelocity * ENEMY_AI.flankerLeadTicks`) with a tangent blend so the arrival arcs in; prefer isolated, unalert workers.
 - **ambusher** (sapper) — approach at `ambusherApproachScale`; once inside `ambusherDashTrigger`, flip on `dashTicks` for a `ambusherDashDuration`-tick burst at `ambusherDashSpeedScale` (1.8×). Since 4.29 a sapper inside a working turret's range also dashes (`ENEMY_SPECIAL.sapper.dashUnderFire`), and its armor plating means it takes only `turretDamageTaken` (0.25) of each turret shot, so roughly 1 in 7 reaches a worker in a long game (1 in 9 before).
-- **ghost** (phantom) — while cloaked, reposition behind the worker's movement vector by `ghostRepositionOffset` px so it uncloaks behind the victim.
+- **ghost** (phantom) — since 4.30 the phantom picks its moment. After it appears it stays visible for at least `ENEMY_SPECIAL.phantom.readyTicks` (150, 5 s) and closes in head on. Once ready it holds there until a hit lands (`damageEnemy`) or it gets within `nearTargetRange` (56 px) of the worker it hunts; then it melts out over `fadeOutTicks` (18) and stays hidden for at most `cloakedTicks` (60, 2 s) before it gathers again and the wait starts over. `cloakTicks` counts along that path (`isCloaked` = `cloakTicks >= visibleTicks`). While fading and hidden (`phantomFading` in `enemyUtils.ts`) it repositions behind the worker's movement vector by `ghostRepositionOffset` px, so it reappears behind the victim. Wardens (permanent cloak) always reposition.
 - **skirmisher** (zapper) — keeps the existing hold-distance logic; picks targets with fewest nearby allies AND fewest nearby hostiles (avoid dogpiling).
 - **driver** (leech) — home-district rush, unchanged.
 - **infester** (corruptor, blight) — node-attach behaviour, unchanged.

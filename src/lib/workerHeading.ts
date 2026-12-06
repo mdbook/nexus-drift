@@ -13,6 +13,8 @@ export type WorkerPose = {
   rush: number;
   /** A phase that only ever runs forward, faster while working: drill grooves, rim lights. */
   spin: number;
+  /** How hard it is turning, -1 left to 1 right. Biggest as a turn starts, settles to 0 as it lines up. */
+  bank: number;
 };
 
 type Entry = WorkerPose & { x: number; y: number; want: number; t: number; seen: number };
@@ -25,6 +27,8 @@ const AT_NODE: ReadonlySet<TaskState> = new Set<TaskState>([
   "Working",
   "Purging residue",
 ]);
+/** Degrees still to turn that count as a full bank. */
+const BANK_DEG = 60;
 /** Ticks to set up at a node or pack up again. */
 const SETTLE_TICKS = 14;
 const RUSH_TICKS = 10;
@@ -60,7 +64,17 @@ export class WorkerHeadingTracker {
       let entry = entries.get(agent.id);
       if (!entry) {
         const want = tdx !== 0 || tdy !== 0 ? toDeg(tdx, tdy) : 0;
-        entry = { x: agent.x, y: agent.y, want, deg: want, t, seen: stamp, travel: 0, spin: 0 } as Entry;
+        entry = {
+          x: agent.x,
+          y: agent.y,
+          want,
+          deg: want,
+          t,
+          seen: stamp,
+          travel: 0,
+          spin: 0,
+          bank: 0,
+        } as Entry;
         entry.work = working ? 1 : 0;
         entry.rush = rushing ? 1 : 0;
         entries.set(agent.id, entry);
@@ -91,6 +105,7 @@ export class WorkerHeadingTracker {
       entry.work = snap || jumped ? Number(working) : toward(entry.work, Number(working), dt / SETTLE_TICKS);
       entry.rush = snap || jumped ? Number(rushing) : toward(entry.rush, Number(rushing), dt / RUSH_TICKS);
       entry.spin += dt * (SPIN.idle + SPIN.work * entry.work);
+      entry.bank = snap ? 0 : Math.max(-1, Math.min(1, turn(entry.deg, entry.want) / BANK_DEG));
     }
     if (entries.size > agents.length + 8) {
       for (const [id, entry] of entries) if (entry.seen !== stamp) entries.delete(id);

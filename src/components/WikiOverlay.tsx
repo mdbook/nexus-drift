@@ -1125,7 +1125,7 @@ export function WikiOverlay({
 
       {/* panel */}
       <div
-        className="relative z-10 flex h-full max-h-[96vh] w-full max-w-[1200px] flex-col overflow-hidden rounded-[28px] border border-cyan-400/25 bg-slate-950/80 backdrop-blur-xl shadow-[0_0_80px_-20px_rgba(34,211,238,0.45)] animate-[wiki-pop_180ms_ease-out]"
+        className="relative z-10 flex h-full max-h-[96vh] w-full max-w-[1200px] flex-col overflow-hidden rounded-lg border border-cyan-400/25 bg-slate-950/80 backdrop-blur-xl shadow-[0_0_80px_-20px_rgba(34,211,238,0.45)] animate-[wiki-pop_180ms_ease-out]"
         style={
           {
             // inline keyframe via style for a soft scale+fade in
@@ -1142,9 +1142,9 @@ export function WikiOverlay({
         {/* header */}
         <header className="relative flex shrink-0 items-center justify-between gap-3 border-b border-cyan-400/15 bg-[#050814]/60 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-400/10">
+            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded border border-cyan-400/40 bg-cyan-400/10">
               <Database className="h-4 w-4 text-cyan-300" />
-              <span className="absolute inset-0 rounded-xl border border-cyan-300/20 animate-pulse" />
+              <span className="absolute inset-0 rounded border border-cyan-300/20 animate-pulse" />
             </div>
             <div className="min-w-0">
               <div className="whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.16em] text-cyan-300/75 sm:tracking-[0.32em]">
@@ -1159,7 +1159,7 @@ export function WikiOverlay({
             <button
               type="button"
               onClick={() => setMobileSidebarOpen((v) => !v)}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-[10px] font-medium uppercase tracking-[0.24em] text-white/70 transition hover:border-cyan-400/40 hover:text-cyan-100 md:hidden"
+              className="flex h-9 items-center gap-1.5 rounded border border-white/10 bg-white/5 px-3 text-[10px] font-medium uppercase tracking-[0.24em] text-white/70 transition hover:border-cyan-400/40 hover:text-cyan-100 md:hidden"
               aria-expanded={mobileSidebarOpen}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -1168,7 +1168,7 @@ export function WikiOverlay({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/70 transition hover:border-rose-400/40 hover:bg-rose-400/10 hover:text-rose-200"
+              className="flex h-9 w-9 items-center justify-center rounded border border-white/10 bg-white/5 text-white/70 transition hover:border-rose-400/40 hover:bg-rose-400/10 hover:text-rose-200"
               aria-label="Close field archive"
             >
               <X className="h-4 w-4" />
@@ -1280,9 +1280,9 @@ export function WikiOverlay({
             {selected && selectedLocked && (
               <article>
                 {/* redacted entry — content gated until the unlock condition is met */}
-                <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-white/12 bg-black/40 p-4 sm:p-5">
+                <div className="mb-6 flex flex-col gap-4 rounded-lg border border-white/12 bg-black/40 p-4 sm:p-5">
                   <div className="flex items-start gap-4">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-black/60">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-white/12 bg-black/60">
                       <Lock className="h-5 w-5 text-white/40" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1324,7 +1324,7 @@ export function WikiOverlay({
                 </div>
 
                 {/* recovery condition — the one readable line */}
-                <div className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.04] p-4 sm:p-5">
+                <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.04] p-4 sm:p-5">
                   <div className="mb-3 flex items-center gap-2">
                     <EyeOff className="h-3.5 w-3.5 text-amber-300/80" />
                     <div className="text-[10px] font-medium uppercase tracking-[0.32em] text-amber-200/80">
@@ -1346,11 +1346,11 @@ export function WikiOverlay({
               <article>
                 {/* entry header block */}
                 <div
-                  className={`mb-6 flex flex-col gap-4 rounded-2xl border ${ACCENT_BORDER[accent]} bg-black/30 p-4 sm:p-5 ${ACCENT_GLOW[accent]}`}
+                  className={`mb-6 flex flex-col gap-4 rounded-lg border ${ACCENT_BORDER[accent]} bg-black/30 p-4 sm:p-5 ${ACCENT_GLOW[accent]}`}
                 >
                   <div className="flex items-start gap-4">
                     <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${ACCENT_BORDER[accent]} bg-black/50`}
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded border ${ACCENT_BORDER[accent]} bg-black/50`}
                     >
                       <SelectedIcon className={`h-5 w-5 ${ACCENT_TEXT[accent]}`} />
                     </div>
@@ -1370,7 +1370,7 @@ export function WikiOverlay({
                     </div>
                     {selected.preview && (
                       <div
-                        className="relative flex h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10"
+                        className="relative flex h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded border border-white/10"
                         style={{ background: "linear-gradient(135deg, #0a0e1a 0%, #0d1220 100%)" }}
                       >
                         <div
@@ -1403,7 +1403,7 @@ export function WikiOverlay({
 
                 {/* notes */}
                 {selected.notes && selected.notes.length > 0 && (
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-5">
+                  <div className="rounded-lg border border-white/10 bg-white/[0.02] p-4 sm:p-5">
                     <div className="mb-3 flex items-center gap-2">
                       <Target className={`h-3.5 w-3.5 ${ACCENT_TEXT[accent]}`} />
                       <div className="text-[10px] font-medium uppercase tracking-[0.32em] text-white/70">

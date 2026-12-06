@@ -420,12 +420,15 @@ describe("idle mode status indicator (4.1.0)", () => {
     expect(isIdleModeActive("custom")).toBe(false);
   });
 
-  it("applies the lit/glowing treatment only when active", () => {
-    expect(idleModeButtonClass(true)).toContain("shadow-");
+  it("lights up in emerald only when active, with no glow either way", () => {
     expect(idleModeButtonClass(true)).toContain("emerald");
-    expect(idleModeButtonClass(false)).not.toContain("shadow-");
-    expect(idleModeDotClass(true)).toContain("shadow-");
-    expect(idleModeDotClass(false)).not.toContain("shadow-");
+    expect(idleModeButtonClass(false)).not.toContain("emerald");
+    expect(idleModeDotClass(true)).toContain("emerald");
+    expect(idleModeDotClass(false)).not.toContain("emerald");
+    for (const active of [true, false]) {
+      expect(idleModeButtonClass(active)).not.toContain("shadow-");
+      expect(idleModeDotClass(active)).not.toContain("shadow-");
+    }
   });
 });
 

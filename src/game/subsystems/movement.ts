@@ -1,4 +1,4 @@
-import { isCloaked } from "@/game/enemyUtils";
+import { isCloaked, phantomFading } from "@/game/enemyUtils";
 import {
   EVADE_BONUS_PER_THREAT,
   EVADE_ENTER_RADIUS,
@@ -966,16 +966,9 @@ export function stepEnemies(state: GameState) {
           desiredY = agentTarget.y + (wdy / wmag) * lead;
         }
       } else if (archetype === "ghost") {
-        // 3.1.0 — permanentCloak enemies (wardens) have no cycle to gate on,
-        // so they're always in the reposition phase.
-        const alwaysReposition = enemy.permanentCloak === true;
-        const cloakPhase = alwaysReposition
-          ? (ENEMY_AI.ghostRepositionPhaseStart + ENEMY_AI.ghostRepositionPhaseEnd) / 2
-          : (enemy.cloakTicks ?? 0) / ENEMY_SPECIAL.phantom.cycleTicks;
-        if (
-          alwaysReposition ||
-          (cloakPhase > ENEMY_AI.ghostRepositionPhaseStart && cloakPhase < ENEMY_AI.ghostRepositionPhaseEnd)
-        ) {
+        // Wardens (permanentCloak) always slip behind; a phantom closes in head on while it is
+        // visible and only slips behind once it has started to fade.
+        if (enemy.permanentCloak === true || phantomFading(enemy)) {
           const wdx = agentTarget.tx - agentTarget.x;
           const wdy = agentTarget.ty - agentTarget.y;
           const wmag = Math.hypot(wdx, wdy);
@@ -1121,7 +1114,13 @@ export function stepEnemies(state: GameState) {
     }
 
     if (enemy.kind === "phantom" && enemy.cloakTicks !== undefined) {
-      enemy.cloakTicks = (enemy.cloakTicks + 1) % ENEMY_SPECIAL.phantom.cycleTicks;
+      const { readyTicks, cycleTicks, nearTargetRange } = ENEMY_SPECIAL.phantom;
+      const closeToPrey =
+        targetIsAgent && Math.hypot(target.x - enemy.x, target.y - enemy.y) <= nearTargetRange;
+      // Ready and waiting: hold until it gets close (a hit also starts the fade, see damageEnemy).
+      if (enemy.cloakTicks !== readyTicks || closeToPrey) {
+        enemy.cloakTicks = (enemy.cloakTicks + 1) % cycleTicks;
+      }
     }
   });
 

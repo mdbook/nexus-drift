@@ -20,6 +20,15 @@ export function isCloaked(enemy: Enemy) {
   );
 }
 
+/** True once a phantom has started to melt out and until it gathers again: it slips behind its prey then. */
+export function phantomFading(enemy: Enemy) {
+  return (
+    enemy.kind === "phantom" &&
+    enemy.cloakTicks !== undefined &&
+    enemy.cloakTicks > ENEMY_SPECIAL.phantom.readyTicks
+  );
+}
+
 /**
  * Apply `amount` damage to an enemy, routing it through the shield first.
  * Shield damage does not spill over into HP in the same hit. Mutates
@@ -32,6 +41,8 @@ export function isCloaked(enemy: Enemy) {
  */
 export function damageEnemy(enemy: Enemy, amount: number): void {
   if (amount <= 0) return;
+  // A phantom that is ready to cloak starts to fade the moment it is hit.
+  if (enemy.kind === "phantom" && enemy.cloakTicks === ENEMY_SPECIAL.phantom.readyTicks) enemy.cloakTicks++;
 
   if (enemy.shield !== undefined && enemy.shield > 0) {
     const absorbed = Math.min(enemy.shield, amount);

@@ -45,7 +45,7 @@ describe("phantomSolid", () => {
 
 describe("cloakAlpha", () => {
   it("keeps a cloaked phantom's dots readable and a visible one solid", () => {
-    expect(cloakAlpha(make("phantom", { cloakTicks: 100 }))).toBe(0.5);
+    expect(cloakAlpha(make("phantom", { cloakTicks: ENEMY_SPECIAL.phantom.visibleTicks + 10 }))).toBe(0.5);
     expect(cloakAlpha(make("phantom", { cloakTicks: 45 }))).toBe(1);
   });
 

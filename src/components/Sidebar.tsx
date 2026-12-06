@@ -5,7 +5,6 @@ import { onTabs, type MobileTab } from "@/lib/mobileTabs";
 import { Cost } from "@/components/Cost";
 import { StatTile, UpgradeTile } from "@/components/HudPrimitives";
 import { TradeControl } from "@/components/TradeControl";
-import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
 import { idleModeButtonClass, idleModeDotClass, isIdleModeActive } from "@/components/idleModeButton";
@@ -21,7 +20,7 @@ import {
 } from "@/game/purchases";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
 import { lackingKeys, nextUpgradeCost, fmt, stateSafe } from "@/game/utils";
-import { PANEL_CLASS } from "@/theme";
+import { SECTION_CLASS } from "@/theme";
 
 type AutoMaster = GameState["upgradeAutoMaster"];
 
@@ -77,13 +76,13 @@ export const Sidebar = memo(function Sidebar({
         onTabs(mobileTab, "upgrades", "colony", "log")
       )}
     >
-      <Card className={cn(PANEL_CLASS, "shrink-0 p-3", onTabs(mobileTab, "colony"))}>
+      <div className={cn(SECTION_CLASS, "shrink-0 px-1 py-3", onTabs(mobileTab, "colony"))}>
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Economy</div>
             <div className="mt-0.5 text-base font-semibold text-white">Autonomous throughput</div>
           </div>
-          <div className="rounded-2xl bg-white/10 p-2">
+          <div className="p-2">
             <TrendingUp className="h-4 w-4 text-white/80" />
           </div>
         </div>
@@ -128,15 +127,18 @@ export const Sidebar = memo(function Sidebar({
             />
           </div>
         )}
-      </Card>
+      </div>
 
-      <Card data-tour="upgrades" className={cn(PANEL_CLASS, "shrink-0 p-3", onTabs(mobileTab, "upgrades"))}>
+      <div
+        data-tour="upgrades"
+        className={cn(SECTION_CLASS, "shrink-0 px-1 py-3", onTabs(mobileTab, "upgrades"))}
+      >
         <div className="flex items-center justify-between land:hidden">
           <div>
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Automation</div>
             <div className="mt-0.5 text-base font-semibold text-white">Colony brain upgrade queue</div>
           </div>
-          <div className="rounded-2xl bg-white/10 p-2">
+          <div className="p-2">
             <Bot className="h-4 w-4 text-white/80" />
           </div>
         </div>
@@ -169,12 +171,12 @@ export const Sidebar = memo(function Sidebar({
             <div
               role="group"
               aria-label="Autobuy master switch"
-              className="relative grid grid-cols-3 items-center rounded-full border border-white/10 bg-white/5 p-0.5 phone:flex-1"
+              className="relative ml-1 grid grid-cols-3 items-center phone:ml-0 phone:flex-1"
             >
-              {/* The selected fill slides to the chosen segment. */}
+              {/* The underline slides to the chosen segment. */}
               <span
                 aria-hidden
-                className="seg-thumb pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-full bg-emerald-300/15"
+                className="seg-thumb pointer-events-none absolute bottom-0 left-0 h-0.5 w-1/3 bg-emerald-300/70"
                 style={{
                   transform: `translateX(${
                     Math.max(
@@ -193,7 +195,7 @@ export const Sidebar = memo(function Sidebar({
                     onClick={() => onSetAutoMaster(option.value)}
                     aria-pressed={active}
                     className={cn(
-                      "relative inline-flex min-h-[36px] items-center justify-center rounded-full px-3 text-[10px] font-medium uppercase tracking-[0.18em] transition-colors coarse:min-h-[44px]",
+                      "relative inline-flex min-h-[36px] items-center justify-center px-2 text-[10px] font-medium uppercase tracking-[0.18em] transition-colors coarse:min-h-[44px]",
                       active ? "text-emerald-100" : "text-white/45 hover:text-white/75"
                     )}
                   >
@@ -247,12 +249,12 @@ export const Sidebar = memo(function Sidebar({
             );
           })}
         </div>
-      </Card>
+      </div>
 
-      <Card
+      <div
         className={cn(
-          PANEL_CLASS,
-          "shrink-0 p-3",
+          SECTION_CLASS,
+          "shrink-0 px-1 py-3",
           onTabs(mobileTab, "colony", "log"),
           // The log tab is this card with only the log in it, filling the screen.
           mobileTab === "log" && "phone:flex phone:min-h-0 phone:flex-1 phone:flex-col land:p-1.5"
@@ -263,7 +265,7 @@ export const Sidebar = memo(function Sidebar({
             <div className="text-[10px] uppercase tracking-[0.24em] text-white/40">Threat / Activity</div>
             <div className="mt-0.5 text-base font-semibold text-white">Perimeter pressure and logs</div>
           </div>
-          <div className="rounded-2xl bg-white/10 p-2">
+          <div className="p-2">
             <AlertTriangle className="h-4 w-4 text-white/80" />
           </div>
         </div>
@@ -307,7 +309,7 @@ export const Sidebar = memo(function Sidebar({
         {derived.progression.recoveryMode && (
           <div
             className={cn(
-              "mt-3 rounded-2xl border border-rose-300/15 bg-rose-300/10 px-3 py-2 text-xs text-rose-100/85",
+              "mt-3 border-l-2 border-rose-300/50 py-1 pl-3 text-xs text-rose-100/85",
               onTabs(mobileTab, "colony")
             )}
           >
@@ -316,15 +318,15 @@ export const Sidebar = memo(function Sidebar({
         )}
 
         <div className={cn("mt-2 grid grid-cols-3 gap-2", onTabs(mobileTab, "colony"))}>
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+          <div className="border-l border-white/10 py-0.5 pl-3">
             <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">Ore Rot</div>
             <div className="mt-1 text-sm font-medium text-white/80">{derived.corruptedByType.ore}</div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+          <div className="border-l border-white/10 py-0.5 pl-3">
             <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">Gem Rot</div>
             <div className="mt-1 text-sm font-medium text-white/80">{derived.corruptedByType.gems}</div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+          <div className="border-l border-white/10 py-0.5 pl-3">
             <div className="text-[10px] uppercase tracking-[0.2em] text-white/38">Energy Rot</div>
             <div className="mt-1 text-sm font-medium text-white/80">{derived.corruptedByType.energy}</div>
           </div>
@@ -333,7 +335,7 @@ export const Sidebar = memo(function Sidebar({
         <div className={cn("phone:flex phone:min-h-0 phone:flex-1 phone:flex-col", onTabs(mobileTab, "log"))}>
           <ActivityLog log={game.log} archiveLog={game.archiveLog} currentTick={game.timers.tick} />
         </div>
-      </Card>
+      </div>
     </div>
   );
 });

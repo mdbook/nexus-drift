@@ -1,4 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from "react";
+import { AutoMark } from "@/components/HudPrimitives";
 import { cooldownSeconds } from "@/game/utils";
 import { cn } from "@/lib/cn";
 
@@ -53,7 +54,7 @@ export function AbilityControl({
         title={title}
         aria-label={ariaLabel}
         className={cn(
-          "relative inline-flex h-9 items-center gap-1.5 whitespace-nowrap coarse:h-11 rounded-2xl border px-3 text-[11px] font-medium uppercase tracking-[0.16em] transition",
+          "relative inline-flex h-9 coarse:h-11 items-center gap-1.5 whitespace-nowrap rounded border px-3 text-[11px] font-medium uppercase tracking-[0.16em] transition",
           usable
             ? "border-slate-200/40 bg-slate-700 text-white hover:bg-slate-600"
             : "cursor-not-allowed border-white/10 bg-slate-950 text-white/45"
@@ -81,12 +82,12 @@ export function AbilityControl({
         aria-label={autoAriaLabel}
         title={autoTitle}
         className={cn(
-          "inline-flex h-9 items-center justify-center rounded-2xl border px-3 text-[9px] coarse:h-11 font-medium uppercase tracking-[0.18em] transition-colors",
-          auto
-            ? "pop-in border-emerald-300/30 bg-emerald-950 text-emerald-100"
-            : "border-white/10 bg-slate-950 text-white/40 hover:text-white/70"
+          // Solid backing: these sit over the field, and a node behind bare text runs into it.
+          "inline-flex h-9 coarse:h-11 items-center gap-1.5 rounded bg-slate-950 px-2 text-[9px] font-medium uppercase tracking-[0.18em] transition-colors",
+          auto ? "pop-in text-emerald-200" : "text-white/40 hover:text-white/70"
         )}
       >
+        <AutoMark on={auto} />
         Auto
       </button>
     </div>

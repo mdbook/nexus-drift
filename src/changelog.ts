@@ -16,6 +16,32 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.30.0",
+    badge: "Clean Lines",
+    summary: "A calmer, flatter HUD, the runner takes to the air, and phantoms get smarter about hiding.",
+    sections: [
+      {
+        title: "Look",
+        items: [
+          "The HUD drops its pile of pill shapes. Sections, readouts and upgrade tiles sit on thin dividers instead of boxes, and only things you can press keep a rounded shape.",
+          "Tabs are underlined, status tags are coloured text, and windows, popups, the tour and tooltips are squared off to match.",
+        ],
+      },
+      {
+        title: "Workers",
+        items: [
+          "The runner is now a flying quad: a cargo chassis on four thruster pods. It leans into turns, burns harder when it sprints and hovers at a node while its clamp arm grabs a piece.",
+        ],
+      },
+      {
+        title: "Enemies",
+        items: [
+          "Phantoms pick their moment instead of blinking on a timer. They stay in sight while they close in, then fade out when they get shot or reach a worker, slip behind it and come back about 2 s later. After that they need a few seconds before they can vanish again.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.29.0",
     badge: "Plated",
     summary: "Sappers fight their way past turrets instead of melting at the edge of range.",

@@ -306,6 +306,10 @@ export const ZAPPER = {
   disableDurationTicks: 210,
 } as const;
 
+const PHANTOM_READY_TICKS = 150;
+const PHANTOM_FADE_OUT_TICKS = 18;
+const PHANTOM_CLOAKED_TICKS = 60;
+
 export const ENEMY_SPECIAL = {
   sapper: {
     explosionRadius: 60,
@@ -329,10 +333,17 @@ export const ENEMY_SPECIAL = {
     goldDrainPerTick: 0.4,
     energyDrainPerTick: 0.02,
   },
+  // 4.30: the phantom picks its moment. It stays visible for at least `readyTicks`, then holds
+  // there until a hit lands or it closes within `nearTargetRange` px of the worker it hunts; it
+  // then melts out over `fadeOutTicks` and is hidden for `cloakedTicks` (repositioning behind the
+  // worker) before it gathers again at 0. `cloakTicks` counts along that path.
   phantom: {
-    visibleTicks: 90,
-    cloakedTicks: 30,
-    cycleTicks: 120,
+    readyTicks: PHANTOM_READY_TICKS,
+    fadeOutTicks: PHANTOM_FADE_OUT_TICKS,
+    visibleTicks: PHANTOM_READY_TICKS + PHANTOM_FADE_OUT_TICKS,
+    cloakedTicks: PHANTOM_CLOAKED_TICKS,
+    cycleTicks: PHANTOM_READY_TICKS + PHANTOM_FADE_OUT_TICKS + PHANTOM_CLOAKED_TICKS,
+    nearTargetRange: 56,
   },
   brute: {
     coreDropAmount: 1,
@@ -1024,8 +1035,6 @@ export const ENEMY_AI = {
   ambusherDashSpeedScale: 1.8,
   ghostRepositionOffset: 120, // px behind worker's movement direction
   ghostRepositionLead: 24,
-  ghostRepositionPhaseStart: 0.3, // cloakPhase fraction at which ghost begins repositioning
-  ghostRepositionPhaseEnd: 0.75, // cloakPhase fraction at which ghost stops repositioning
   squadBearingBuckets: 6,
   squadBucketTicks: 45, // spawn-tick / this = squadId bucket size
   tankTargetRefreshTicks: 36,

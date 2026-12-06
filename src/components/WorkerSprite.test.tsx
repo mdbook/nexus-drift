@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { WorkerBody } from "@/components/WorkerSprite";
 import { AGENT_STYLE } from "@/game/data";
 import type { WorkerKind } from "@/game/types";
-import { REST_POSE, grabAt, stepAt } from "@/lib/workerMotion";
+import { REST_POSE, grabAt } from "@/lib/workerMotion";
 
 const KINDS = Object.keys(AGENT_STYLE) as WorkerKind[];
 
@@ -29,8 +29,8 @@ describe("WorkerBody", () => {
   it("draws every kind in every state without a broken number in the markup", () => {
     const poses = [
       REST_POSE,
-      { deg: 135, travel: 83.5, work: 1, rush: 0, spin: 4.2 },
-      { deg: -90, travel: 1234.25, work: 0.5, rush: 1, spin: 99.9 },
+      { deg: 135, travel: 83.5, work: 1, rush: 0, spin: 4.2, bank: -1 },
+      { deg: -90, travel: 1234.25, work: 0.5, rush: 1, spin: 99.9, bank: 0.4 },
     ];
     for (const kind of KINDS) {
       for (const pose of poses) {
@@ -53,13 +53,21 @@ describe("WorkerBody", () => {
   });
 });
 
-describe("stepAt", () => {
-  it("runs from reaching forward to trailing behind and back, planted in between", () => {
-    expect(stepAt(0)).toBeCloseTo(-1, 6);
-    expect(stepAt(0.6)).toBeCloseTo(1, 6);
-    expect(stepAt(1)).toBeCloseTo(-1, 6);
-    expect(stepAt(0.3)).toBeCloseTo(0, 6);
-    expect(stepAt(2.25)).toBeCloseTo(stepAt(0.25), 6);
+describe("runner", () => {
+  it("burns the pods on the outside of a turn harder", () => {
+    const flameLengths = (bank: number) =>
+      [
+        ...draw("runner", { pose: { ...REST_POSE, bank }, still: false }).matchAll(
+          /points="[^"]* 0,([\d.]+)"/g
+        ),
+      ]
+        .slice(0, 8)
+        .map((m) => Number(m[1]));
+    // Pods 0 and 1 are on the left. Turning right (bank 1), the left pods are on the outside.
+    const right = flameLengths(1);
+    expect(right[0]).toBeGreaterThan(right[4]);
+    const left = flameLengths(-1);
+    expect(left[4]).toBeGreaterThan(left[0]);
   });
 });
 

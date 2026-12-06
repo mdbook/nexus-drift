@@ -51,8 +51,8 @@ function Row({ label, value }: { label: string; value: string }) {
 
 function Bar({ pct, tone }: { pct: number; tone: string }) {
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-      <div className="h-full rounded-full" style={{ width: `${clamp(pct, 0, 100)}%`, background: tone }} />
+    <div className="h-1.5 w-full overflow-hidden bg-white/10">
+      <div className="h-full" style={{ width: `${clamp(pct, 0, 100)}%`, background: tone }} />
     </div>
   );
 }
@@ -105,7 +105,7 @@ export function FieldPopover({
         role="dialog"
         aria-label="Field inspector"
         tabIndex={-1}
-        className="fixed rounded-2xl border border-cyan-300/20 bg-slate-950/95 p-3 outline-none"
+        className="fixed rounded-lg border border-cyan-300/20 bg-slate-950/95 p-3 outline-none"
         style={{ left: pos.left, top: pos.top, width: PANEL_WIDTH }}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
@@ -172,7 +172,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border px-3 text-xs font-medium uppercase tracking-[0.16em] transition-colors ${
+      className={`mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded border px-3 text-xs font-medium uppercase tracking-[0.16em] transition-colors ${
         disabled ? "cursor-not-allowed border-white/10 bg-white/5 text-white/30" : active
       }`}
     >
@@ -240,13 +240,9 @@ function WorkerBody({
           </div>
           <Bar pct={hpPct} tone={hpTone} />
         </div>
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/70">
-            speed ×{agent.speedMod.toFixed(2)}
-          </span>
-          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/70">
-            fear ×{agent.fearMod.toFixed(2)}
-          </span>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
+          <span className="text-[10px] text-white/70">speed ×{agent.speedMod.toFixed(2)}</span>
+          <span className="text-[10px] text-white/70">fear ×{agent.fearMod.toFixed(2)}</span>
         </div>
       </div>
       {/* 4.5.0 — cancel a firm node order (only shown while this worker carries

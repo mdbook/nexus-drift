@@ -32,7 +32,7 @@ export function MobileTabBar({
   return (
     <nav
       aria-label="Sections"
-      className="hidden shrink-0 gap-1 rounded-[28px] border border-white/10 bg-black/25 p-1 phone:flex land:flex-col land:justify-around"
+      className="hidden shrink-0 gap-1 border-t border-white/10 phone:flex land:flex-col land:justify-around land:border-l land:border-t-0"
     >
       {TABS.map(({ key, label, landscapeLabel, icon: Icon }) => {
         const active = tab === key;
@@ -46,14 +46,16 @@ export function MobileTabBar({
             aria-pressed={active}
             aria-label={ready > 0 ? `${text}, ${ready} ready to buy` : text}
             className={cn(
-              "flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 rounded-3xl border text-[10px] uppercase tracking-[0.18em] transition-colors land:w-[58px] land:flex-none land:text-[9px] land:tracking-[0.06em]",
-              active ? "border-cyan-200/30 bg-white/12 text-white" : "border-transparent text-white/45"
+              "flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 border-t-2 text-[10px] uppercase tracking-[0.18em] transition-colors land:w-[58px] land:flex-none land:text-[9px] land:tracking-[0.06em]",
+              active
+                ? "border-cyan-200/70 text-white land:border-l-2 land:border-t-0"
+                : "border-transparent text-white/45 land:border-l-2 land:border-t-0"
             )}
           >
             <span className="relative">
               <Icon className="h-4 w-4" />
               {ready > 0 && (
-                <span className="absolute -right-3.5 -top-1.5 min-w-[16px] rounded-full bg-emerald-300 px-1 text-center text-[9px] font-semibold leading-4 tracking-normal text-emerald-950">
+                <span className="absolute -right-3.5 -top-1.5 min-w-[16px] rounded-sm bg-emerald-300 px-1 text-center text-[9px] font-semibold leading-4 tracking-normal text-emerald-950">
                   {ready}
                 </span>
               )}
