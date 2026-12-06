@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ENEMY_AI, ENEMY_SPECIAL, WORKER, WORKER_AI } from "@/game/balance";
 import { createInitialGameState, migrateGameState, SCHEMA_VERSION, spawnEnemy } from "@/game/factories";
+import { damageEnemy, isCloaked } from "@/game/enemyUtils";
 import { chooseFleeDirectionTarget, chooseWorkerTarget } from "@/game/ai/workerTargeting";
 import { killWorker } from "@/game/subsystems/combat";
 import { stepScouts } from "@/game/subsystems/scouts";
@@ -799,19 +800,87 @@ describe("ghost reposition", () => {
     worker.y = 300;
     worker.tx = 700;
     worker.ty = 300; // heading right
-    // cloakPhase = 50/120 ≈ 0.417, inside [ghostRepositionPhaseStart, ghostRepositionPhaseEnd].
+    // Hidden: a phantom slips behind its prey only once it has started to fade.
     const phantom = addEnemy(state, {
       kind: "phantom",
       x: 600,
       y: 300,
       hp: 30,
       role: "combat",
-      cloakTicks: 50,
+      cloakTicks: ENEMY_SPECIAL.phantom.visibleTicks + 5,
     });
     const xBefore = phantom.x;
     stepEnemies(state);
     // Ghost repositions behind the worker's travel direction — should move leftward (x decreases).
     expect(phantom.x).toBeLessThan(xBefore);
+  });
+});
+
+describe("phantom picks its moment", () => {
+  const { readyTicks, fadeOutTicks, visibleTicks, cloakedTicks } = ENEMY_SPECIAL.phantom;
+
+  function hunt(distance: number, cloakTicks: number) {
+    const state = baseState();
+    for (const a of state.agents) a.active = false;
+    const worker = state.agents[0];
+    Object.assign(worker, { active: true, x: 500, y: 300, tx: 500, ty: 300 });
+    const phantom = addEnemy(state, {
+      kind: "phantom",
+      x: 500 - distance,
+      y: 300,
+      hp: 300,
+      role: "combat",
+      cloakTicks,
+    });
+    return { state, phantom };
+  }
+  const steps = (state: GameState, n: number) => {
+    for (let i = 0; i < n; i++) stepEnemies(state);
+  };
+
+  it("is never cloaked at spawn", () => {
+    const state = baseState();
+    const phantom = spawnEnemy(state.rng, 1, 30, "phantom", 0);
+    expect(phantom.cloakTicks).toBe(0);
+    expect(isCloaked(phantom)).toBe(false);
+  });
+
+  it("stays visible while it closes in from far away", () => {
+    const { state, phantom } = hunt(400, readyTicks);
+    steps(state, 40);
+    expect(phantom.cloakTicks).toBe(readyTicks);
+    expect(isCloaked(phantom)).toBe(false);
+  });
+
+  it("fades out once it is close to the worker it hunts", () => {
+    const { state, phantom } = hunt(40, readyTicks);
+    steps(state, fadeOutTicks);
+    expect(isCloaked(phantom)).toBe(true);
+  });
+
+  it("fades out when it is hit, even far from its prey", () => {
+    const { state, phantom } = hunt(400, readyTicks);
+    damageEnemy(phantom, 5);
+    steps(state, fadeOutTicks - 1);
+    expect(isCloaked(phantom)).toBe(true);
+  });
+
+  it("is hidden for at most cloakedTicks, then gathers again", () => {
+    const { state, phantom } = hunt(400, visibleTicks);
+    expect(isCloaked(phantom)).toBe(true);
+    steps(state, cloakedTicks);
+    expect(isCloaked(phantom)).toBe(false);
+    expect(phantom.cloakTicks).toBe(0);
+  });
+
+  it("cannot fade again until its cooldown is over, hit or close", () => {
+    const { state, phantom } = hunt(40, 0);
+    damageEnemy(phantom, 5);
+    expect(phantom.cloakTicks).toBe(0);
+    for (let i = 0; i < readyTicks; i++) {
+      stepEnemies(state);
+      expect(isCloaked(phantom)).toBe(false);
+    }
   });
 });
 

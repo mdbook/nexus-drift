@@ -78,4 +78,24 @@ describe("WorkerHeadingTracker", () => {
     game.agents[0].x += 400;
     expect(pose(tracker, game, 11).travel).toBe(covered);
   });
+
+  it("banks into a turn, then levels out as it lines up", () => {
+    const game = fieldWith("Hauling", 100, 100);
+    const tracker = new WorkerHeadingTracker();
+    pose(tracker, game, 0);
+    for (let t = 1; t <= 40; t++) {
+      game.agents[0].y -= 2;
+      pose(tracker, game, t);
+    }
+    expect(pose(tracker, game, 40).bank).toBeCloseTo(0, 2);
+    // Now heading right: a right turn banks positive.
+    game.agents[0].x += 2;
+    const into = pose(tracker, game, 41).bank;
+    expect(into).toBeGreaterThan(0.5);
+    for (let t = 42; t <= 100; t++) {
+      game.agents[0].x += 2;
+      pose(tracker, game, t);
+    }
+    expect(Math.abs(pose(tracker, game, 100).bank)).toBeLessThan(0.02);
+  });
 });

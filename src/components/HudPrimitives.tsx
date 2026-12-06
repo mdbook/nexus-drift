@@ -184,13 +184,7 @@ export const UpgradeTile = memo(function UpgradeTile({
         purchasable ? "border-emerald-300/40" : "border-white/10"
       )}
     >
-      {landed && (
-        <span
-          key={level}
-          aria-hidden
-          className="tile-flash pointer-events-none absolute inset-0"
-        />
-      )}
+      {landed && <span key={level} aria-hidden className="tile-flash pointer-events-none absolute inset-0" />}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Icon className="h-4 w-4 shrink-0 text-white/85" />
@@ -265,10 +259,7 @@ export const UpgradeTile = memo(function UpgradeTile({
               {buy.label}
             </span>
             {wait && (
-              <span
-                aria-hidden
-                className="absolute inset-x-0 bottom-0.5 h-[3px] overflow-hidden bg-white/10"
-              >
+              <span aria-hidden className="absolute inset-x-0 bottom-0.5 h-[3px] overflow-hidden bg-white/10">
                 <span
                   className="block h-full bg-sky-300/70 transition-[width] duration-500"
                   style={{ width: `${Math.round(progress)}%` }}

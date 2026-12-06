@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
 import { RUSHER_CHOP_TICKS, rusherChop } from "@/lib/enemyMotion";
+import { ENEMY_SPECIAL } from "@/game/balance";
 import { ENEMY_STYLE } from "@/game/data";
 import { createInitialGameState, spawnEnemy } from "@/game/factories";
 import type { EnemyKind } from "@/game/types";
 
 const KINDS = Object.keys(ENEMY_STYLE) as EnemyKind[];
+const HIDDEN = ENEMY_SPECIAL.phantom.visibleTicks + 10;
 
 describe("EnemyBody", () => {
   it("draws every kind in every state without a broken number in the markup", () => {
@@ -17,7 +19,7 @@ describe("EnemyBody", () => {
         {},
         { flash: 3 },
         { corruptTicks: 40, dashTicks: 4, fireCooldown: 88, cloakTicks: 2, latchedWorkerId: 1 },
-        { fireCooldown: 0, cloakTicks: 100 },
+        { fireCooldown: 0, cloakTicks: HIDDEN },
       ];
       for (const state of states) {
         for (const t of [-0.25, 0, 7.5, 123456.75]) {
@@ -30,7 +32,7 @@ describe("EnemyBody", () => {
                   stroke={ENEMY_STYLE[kind].stroke}
                   t={t}
                   near={t > 0}
-                  cloaked={state.cloakTicks === 100}
+                  cloaked={state.cloakTicks === HIDDEN}
                   still={still}
                   lag={0.5}
                 />
@@ -94,13 +96,13 @@ describe("phantom cloak", () => {
     expect(dots(whole)).toBe(0);
     expect(whole).toContain("M0,-15");
 
-    const hidden = draw(100);
+    const hidden = draw(HIDDEN);
     expect(dots(hidden)).toBe(16);
     expect(hidden).not.toContain("M0,-15");
   });
 
   it("shows both for a moment as it comes apart", () => {
-    const breaking = draw(80);
+    const breaking = draw(ENEMY_SPECIAL.phantom.visibleTicks - 10);
     expect(dots(breaking)).toBe(16);
     expect(breaking).toContain("M0,-15");
   });

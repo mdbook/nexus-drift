@@ -183,7 +183,9 @@ function SpeedButton({ value, active, onClick }: { value: number; active: boolea
         aria-pressed={active}
         aria-label={`${value}× game speed`}
         className={`border-b px-2 py-1 text-xs transition-colors ${
-          active ? "pop-in border-cyan-200/70 text-white" : "border-transparent text-white/45 hover:text-white"
+          active
+            ? "pop-in border-cyan-200/70 text-white"
+            : "border-transparent text-white/45 hover:text-white"
         }`}
         {...triggerProps}
       >

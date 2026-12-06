@@ -1102,3 +1102,17 @@ It tops out near 10% because scouts and sentinels kill the rest.
 **Early game** (16 seeds, 40 minutes, value 0.15): workers lost 7.8 vs 7.9 on 4.28.0 (paired -0.1, se 0.3), core levels 25.6 vs 26.1, mined 9259 vs 9432. Sappers arrive from tier 4, so the opening barely moves.
 
 **Chosen:** 0.25 (operator pick). About 1 in 7 sappers get through in a long game, first prestige unchanged, prestige earned about 17% lower over 8.3 h. 0.15 hit 1 in 5 but cost about 30% of prestige and 20 minutes to the first one. The early-game check above ran at 0.15, the harder value, so 0.25 is no worse there.
+
+## 4.30.0 - Phantoms pick their moment
+
+**Change.** The phantom no longer blinks on a fixed 90 / 30 tick loop. It stays visible for at least `ENEMY_SPECIAL.phantom.readyTicks` (150) and closes in head on, then holds until it is hit or comes within `nearTargetRange` (56 px) of the worker it hunts. It then fades out over `fadeOutTicks` (18) and is hidden for `cloakedTicks` (60, 2 s), repositioning behind the worker, before the wait starts over. `ENEMY_AI.ghostRepositionPhaseStart` / `End` are gone: it now repositions only while fading or hidden.
+
+**Measurement, normal run** (seeds 1, 7, 3, 5, 900000 ticks = 8.3 h):
+
+| version             | workers lost | phantoms killed | prestige | first prestige (h)     |
+| ------------------- | ------------ | --------------- | -------- | ---------------------- |
+| 4.29.0 (fixed loop) | 30.0         | 777             | 100.3    | 4.5 / 4.5 / 4.5 / 4.5  |
+| readyTicks 150      | 24.8         | 818             | 97.5     | 4.5 / 4.5 / 5.0 / 4.0  |
+| readyTicks 105      | 24.5         | 682             | 77.8     | 4.0 / 4.0 / 4.5 / none |
+
+**Chosen:** 150. Close to the old loop, a little easier on workers (it spends longer in sight, so defenses kill a few more). 105 stalled seed 5 completely (level 85, no prestige in 8.3 h) and was not worth the risk. Phantoms arrive from tier 6, so the first 40 minutes do not change.

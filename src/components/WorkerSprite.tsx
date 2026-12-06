@@ -1,6 +1,6 @@
 import type { WorkerKind } from "@/game/types";
 import { ease } from "@/lib/enemyMotion";
-import { STRIDE, frac, grabAt, stepAt } from "@/lib/workerMotion";
+import { frac, grabAt } from "@/lib/workerMotion";
 import type { WorkerPose } from "@/lib/workerHeading";
 
 const DARK = "#0b0f17";
@@ -29,27 +29,31 @@ const RIG_CHIPS = [
   [0.5, 0.87],
 ] as const;
 
-/** Strider legs, right side: hip mount, resting foot, and the two strut lengths. `bend` picks the knee's side. */
-const STRIDER_LEGS = [
-  { hip: [5.6, -4.6], foot: [13.2, -12.8], upper: 7.4, lower: 7.8, bend: 1, tuck: 3 },
-  { hip: [5.6, 4.6], foot: [13.6, 12.8], upper: 7.4, lower: 8.2, bend: -1, tuck: -3 },
+/** Quad thruster pods: one at each end of the two booms, nozzle at the back. */
+const QUAD_PODS = [-1, 1].flatMap((side) => [-8, 8].map((y) => [side * 9.5, y] as const));
+const QUAD_BOOMS = "M4,-9H10.5V-7H4ZM-10.5,-9H-4V-7H-10.5ZM4,7H10.5V9H4ZM-10.5,7H-4V9H-10.5Z";
+const QUAD_HULL = "M-3.5,-10H3.5L5.5,-8V8L3.5,11H-3.5L-5.5,8V-8Z";
+/** Side nozzles on the front pods that puff to hold it steady at a node: x, y, which way they push. */
+const QUAD_RCS = [
+  [-11.7, -8, -1],
+  [11.7, -8, 1],
 ] as const;
-const STRIDER_CHASSIS = "M-4,-9.8H4L6,-6.6V6.6L3.6,9.8H-3.6L-6,6.6V-6.6Z";
+const FLAME_TIP = "#c9fbff";
+
+/** A flat flame trailing back (+y) from 0,0, `len` long and `w` wide at the mouth. Empty when too short to see. */
+function flamePoints(len: number, w: number) {
+  return len < 0.4
+    ? null
+    : [
+        `${n(-w / 2)},0 ${n(w / 2)},0 0,${n(len)}`,
+        `${n(-w / 4)},${n(len / 2)} ${n(w / 4)},${n(len / 2)} 0,${n(len)}`,
+      ];
+}
 
 const SAUCER_LIGHTS = Array.from({ length: 6 }, (_, i) => {
   const a = Math.PI / 6 + (i * TAU) / 6;
   return [10.4 * Math.cos(a), 10.4 * Math.sin(a), a] as const;
 });
-
-/** Where the joint between two bones sits, given both ends. `bend` is which side it folds to. */
-function joint(ax: number, ay: number, bx: number, by: number, upper: number, lower: number, bend: number) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const span = Math.min(upper + lower - 0.01, Math.max(Math.abs(upper - lower) + 0.01, Math.hypot(dx, dy)));
-  const open = Math.acos(clamp01((upper * upper + span * span - lower * lower) / (2 * upper * span)));
-  const at = Math.atan2(dy, dx) + bend * open;
-  return [ax + upper * Math.cos(at), ay + upper * Math.sin(at)] as const;
-}
 
 export type WorkerBodyProps = {
   kind: WorkerKind;
@@ -178,88 +182,86 @@ export function WorkerBody({
   }
 
   if (kind === "runner") {
-    // Strider: a walking machine. Four jointed strut legs step off the ground it covers, in
-    // diagonal pairs. At a node it squats, and a telescoping boom reaches out, clamps a piece
-    // and draws it back into the cargo bay.
-    const phase = pose.travel / STRIDE.length;
-    const sway = still ? 0 : 0.35 * Math.sin(TAU * phase) * (1 - work);
-    const reach = STRIDE.reach * (1 + 0.35 * rush);
-    let upper = "";
-    let lower = "";
-    let knees = "";
-    let feet = "";
-    for (const side of [1, -1]) {
-      STRIDER_LEGS.forEach((leg, i) => {
-        // Front right steps with back left.
-        const u = phase + (side * leg.bend > 0 ? 0 : 0.5) + i * 0.04;
-        const step = still ? 0 : stepAt(u);
-        const lifted =
-          !still && frac(u) > STRIDE.planted
-            ? Math.sin((Math.PI * (frac(u) - STRIDE.planted)) / (1 - STRIDE.planted))
-            : 0;
-        const hx = leg.hip[0] + sway * side;
-        const fx = leg.foot[0] + 1.5 * work - 1.2 * lifted;
-        const fy = leg.foot[1] + leg.tuck * work + reach * step;
-        const [kx, ky] = joint(hx, leg.hip[1], fx, fy, leg.upper, leg.lower, leg.bend);
-        upper += `M${n(side * hx)},${leg.hip[1]}L${n(side * kx)},${n(ky)}`;
-        lower += `M${n(side * kx)},${n(ky)}L${n(side * fx)},${n(fy)}`;
-        knees += circlePath(side * kx, ky, 1.5);
-        // A lifted foot pad is drawn a touch smaller: it is off the ground.
-        const pad = 1.9 - 0.4 * lifted;
-        feet += `M${n(side * fx - pad)},${n(fy - pad)}h${n(2 * pad)}v${n(2 * pad)}h${n(-2 * pad)}Z`;
-      });
-    }
+    // Quad: a plate chassis flying on four thruster pods. It faces where it flies, rolls into
+    // turns (the hull narrows and the pods on the outside of the turn burn harder) and drifts a
+    // little as it hovers. At a node the burn drops to a pilot flicker, the front nozzles puff
+    // to hold it steady, and a telescoping boom reaches out, clamps a piece and draws it in.
+    const roll = still ? 0 : pose.bank;
+    const thrust = (1 - work) * (0.7 + 0.6 * rush) + 0.18 * work;
+    const flames = QUAD_PODS.map(([x, y], i) => {
+      const outside = -Math.sign(x) * roll;
+      const flicker = 1 + 0.12 * drift(0.9, i * 2.1);
+      return {
+        x,
+        y: y + 3.5,
+        pts: flamePoints(3.6 * thrust * flicker * (1 + 0.45 * outside), 3 * (0.85 + 0.15 * thrust)),
+      };
+    });
+    const puffs =
+      work > 0.6 && !still
+        ? QUAD_RCS.map(([x, y, push], i) => {
+            const p = frac(t / 40 + i * 0.5);
+            const on = p < 0.18 ? Math.sin((Math.PI * p) / 0.18) : 0;
+            return { x, y, push, pts: flamePoints(3 * on * work, 1.8) };
+          })
+        : [];
     const grab = still ? { out: 0, shut: 0 } : grabAt(cycle);
-    const tipY = -9.5 - 1.5 * work - 13 * grab.out * work;
-    // The boom is two stages: the outer sleeve stops halfway and the inner rod carries on.
-    const sleeveY = Math.max(tipY, -9.5 - 7.5 * work);
-    const gape = (2.6 - 2 * grab.shut) * work;
+    const tipY = -12.5 - 2 * work - 11 * grab.out * work;
+    // The boom is two stages: the outer sleeve stops partway and the inner rod carries on.
+    const sleeveY = Math.max(tipY, -12.5 - 6 * work);
+    const gape = 1.1 + (1.5 - 1.5 * grab.shut) * work;
     const jaws = [-1, 1]
-      .map((s) => `M0,${n(tipY)}h${n(s * gape)}v${n(-3.2 * work)}h${n(-s * Math.min(gape, 1.1))}`)
+      .map((s) => `M${n(s * 0.6)},${n(tipY)}h${n(s * gape)}v-3h${n(-s * Math.min(gape, 1.1))}`)
       .join("");
     const holding = work > 0.9 && grab.shut > 0.5 && cycle < 0.9;
     const filled = clamp01(load);
+    const sway = 0.5 * drift(0.05, 0.7) * (0.4 + 0.6 * work);
+    const squash = 1 - 0.14 * Math.abs(roll);
+    const flame = (x: number, y: number, pts: string[] | null, key: number, turnDeg = 0) =>
+      pts && (
+        <g key={key} transform={`translate(${n(x)} ${n(y)})${turnDeg ? ` rotate(${turnDeg})` : ""}`}>
+          <polygon points={pts[0]} fill={accent} />
+          <polygon points={pts[1]} fill={FLAME_TIP} />
+        </g>
+      );
     return (
-      <>
-        <path d={lower} fill="none" stroke={outline} strokeWidth="1.4" />
-        <path d={upper} fill="none" stroke={outline} strokeWidth="2.6" />
-        <path d={knees} fill={PAD} stroke={outline} strokeWidth="1" />
-        <path d={feet} fill={accent} />
-        {rush > 0.02 && (
-          <path
-            d={`M-2.6,10.5v${n(7 * rush)}M2.6,10.5v${n(5 * rush)}`}
-            stroke={accent}
-            strokeWidth="1.2"
-            opacity={n2(0.7 * rush)}
+      <g transform={sway || squash !== 1 ? `translate(${n2(sway)} 0) scale(${n2(squash)} 1)` : undefined}>
+        {flames.map((f, i) => flame(f.x, f.y, f.pts, i))}
+        {puffs.map((f, i) => flame(f.x, f.y, f.pts, 10 + i, f.push > 0 ? -90 : 90))}
+        <path d={`M0,-10V${n(tipY)}`} stroke={outline} strokeWidth="1.2" />
+        <path d={`M0,-10V${n(sleeveY)}`} stroke={outline} strokeWidth="2.6" />
+        <path d={jaws} fill="none" stroke={accent} strokeWidth="1.4" strokeLinejoin="miter" />
+        {holding && <rect x="-1.3" y={n(tipY - 2.9)} width="2.6" height="2.6" fill={loadColor ?? accent} />}
+        <path d={QUAD_BOOMS} fill={PAD} stroke={outline} strokeWidth="1" strokeLinejoin="round" />
+        {QUAD_PODS.map(([x, y], i) => (
+          <rect
+            key={i}
+            x={n(x - 2.2)}
+            y={y - 3.5}
+            width="4.4"
+            height="7"
+            fill={PAD}
+            stroke={outline}
+            strokeWidth="1"
+          />
+        ))}
+        {QUAD_PODS.map(([x, y], i) => (
+          <rect key={i} x={n(x - 1.3)} y={n(y + 0.4)} width="2.6" height="2.6" fill={accent} />
+        ))}
+        <path d={QUAD_HULL} {...body} strokeWidth="1.3" />
+        <rect x="-3" y="-7.5" width="6" height="2.2" fill={accent} />
+        <rect x="-3" y="-3.4" width="6" height="11" fill={DARK} opacity="0.65" />
+        {filled > 0 && (
+          <rect
+            x="-3"
+            y={n2(7.6 - 11 * filled)}
+            width="6"
+            height={n2(11 * filled)}
+            fill={loadColor ?? accent}
           />
         )}
-        {work > 0.02 && (
-          <>
-            <path d={`M0,-8.5V${n(tipY)}`} stroke={outline} strokeWidth="1.2" />
-            <path d={`M0,-8.5V${n(sleeveY)}`} stroke={outline} strokeWidth="2.8" />
-            <path d={jaws} fill="none" stroke={accent} strokeWidth="1.5" strokeLinejoin="miter" />
-            {holding && (
-              <rect x="-1.3" y={n(tipY - 2.9)} width="2.6" height="2.6" fill={loadColor ?? accent} />
-            )}
-          </>
-        )}
-        <g transform={sway ? `translate(${n2(sway)} 0)` : undefined}>
-          <path d={STRIDER_CHASSIS} {...body} strokeLinejoin="miter" strokeWidth="1.5" />
-          <rect x="-3.8" y="-7.6" width="7.6" height="2.4" fill={accent} />
-          <path d="M-6,-2.4H6" stroke={outline} strokeWidth="0.9" opacity="0.5" />
-          <rect x="-3.4" y="0.2" width="6.8" height="6.8" fill={DARK} opacity="0.65" />
-          {filled > 0 && (
-            <rect
-              x="-3.4"
-              y={n2(7 - 6.8 * filled)}
-              width="6.8"
-              height={n2(6.8 * filled)}
-              fill={loadColor ?? accent}
-            />
-          )}
-          <rect x="-3.4" y="0.2" width="6.8" height="6.8" fill="none" stroke={accent} strokeWidth="0.9" />
-        </g>
-      </>
+        <rect x="-3" y="-3.4" width="6" height="11" fill="none" stroke={accent} strokeWidth="0.8" />
+      </g>
     );
   }
 

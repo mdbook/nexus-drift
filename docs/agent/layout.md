@@ -31,12 +31,22 @@ Phones get a fixed `100dvh` shell with four tabs (`MobileTabBar`): Field, Upgrad
 - **Tour**: `TOUR_TAB` in `App` maps a tour target to its tab, and `Tour` calls `onTarget` so each step opens the tab that holds its element.
 - Check new HUD work at 390x844, 390x664 (browser toolbars showing), 360x640 and 844x390. Tablets held upright keep the stacked page on purpose.
 
+## Shapes: Only Pressable Things Are Boxes (4.30.0)
+
+The HUD keeps the original colours and fonts but drops the stack of pill shapes. A rounded box means "you can press this"; everything else is text on hairlines.
+
+- **Readouts are text.** Resource readouts, stat tiles, status badges, field stats, achievement and event chips are coloured text, with at most a dot or a thin divider. The three sidebar sections use `SECTION_CLASS` (`src/theme.ts`, a top hairline, no box); `PANEL_CLASS` (`rounded-lg`) is for overlays only.
+- **Upgrade tiles** sit on a top hairline that turns emerald when the upgrade is buyable; the rail icons are bare with a pulsing underline when ready.
+- **Tabs and segmented switches are underlined**, not pills: speed, the autobuy master (its `seg-thumb` is a sliding underline), log filters, Archive and Achievements tabs, the phone tab bar.
+- **Auto switches** are text with a square `AutoMark` (`HudPrimitives`). Buttons, toasts and the compact full screen pills use `rounded` / `rounded-md`, never `rounded-full`. Progress bars are square.
+- Dots stay round (status dots, background circles). New UI follows the same rule: no new pill shapes.
+
 ## Upgrade Cards: Prices, Buy Slot, Haptics
 
 - **Prices are icons.** `Cost` (`src/components/Cost.tsx`) draws each part of a price as the resource's own icon and colour (`RESOURCE_VISUALS` in `resourceVisuals.ts`, shared with the resource bar) plus the amount. Parts still short (`lackingKeys`, a comma list so memoized tiles compare a string) are dimmed. Screen readers get `costWords` ("744 gold and 812 ore"); button aria-labels use the same words. Use `Cost` for any new price, never letters.
 - **The buy slot is a button only when a buy is live.** `UpgradeTile` shows a solid emerald BUY button, or a flat `role="status"` slot for a wait (clock, time, and a thin bar from `savedShare`: how much of the slowest part of the price is saved), Save up, Maxed and Locked. A tap on the flat slot fires the refused cue.
 - **`coarse:` screen** (`tailwind.config.ts`, `(pointer: coarse)`, listed last so it wins): pressable things in the upgrade card are at least 44 px tall on touch screens.
-- **Click feedback** lives in `index.css`, flat fills only (no glow, no blur). Every enabled button dips (standalone `scale`, so no layout shift and no transform clash) and gets a flat white wash while held. One-shot classes a component restarts by changing a `key`: `tile-flash` + `buy-land` + `level-flash` + `cost-in` when an upgrade lands (only after the level changes, never on first draw), `row-shake` + `cost-refuse` (short prices flash red) on a tap on the flat wait slot, `pop-in` when a switch turns on, `fire-flash` on an ability use, and `seg-thumb` slides the autobuy master's selected fill. Under `prefers-reduced-motion` only the colour changes stay; nothing moves.
+- **Click feedback** lives in `index.css`, flat fills only (no glow, no blur). Every enabled button dips (standalone `scale`, so no layout shift and no transform clash) and gets a flat white wash while held. One-shot classes a component restarts by changing a `key`: `tile-flash` + `buy-land` + `level-flash` + `cost-in` when an upgrade lands (only after the level changes, never on first draw), `row-shake` + `cost-refuse` (short prices flash red) on a tap on the flat wait slot, `pop-in` when a switch turns on, `fire-flash` on an ability use, and `seg-thumb` slides the autobuy master's underline. Under `prefers-reduced-motion` only the colour changes stay; nothing moves.
 - **Haptics** (`src/lib/haptics.ts`, `useHaptics`): named cues `buy`, `toggle`, `refused`, `ability` through `navigator.vibrate`. Default on, stored under `nexusDriftHaptics`, silent under reduced motion and where vibrate is missing. iPhone Safari has no vibrate API, and the hidden `<input type="checkbox" switch>` label trick stopped working in iOS 26.5, so iPhone is a silent no-op. The header switch shows only on touch screens that can vibrate.
 
 ## Full Screen Field (4.10.0)
@@ -178,4 +188,4 @@ A text button after New Game and Tour in `HeaderControls` (`App.tsx`): "Sound of
 
 ## Idle Mode Status Indicator (Sidebar)
 
-The sidebar "Idle Mode" control (`Sidebar.tsx`, the master autobuy all↔none quick-toggle) reads as a **lit/glowing status indicator** when idle mode is active (`game.upgradeAutoMaster === "all"`) and a normal muted button otherwise — it still toggles either way. The active treatment uses the existing `ready` (emerald) tone: a glowing emerald button (`shadow` + `ring`) with a leading status pip. No new colors. The styling and active-state logic are factored into pure, node-test-friendly helpers in `src/components/idleModeButton.ts` (`isIdleModeActive`, `idleModeButtonClass`, `idleModeDotClass`) so the tone-tracks-state contract is unit-tested without a DOM render.
+The sidebar "Idle Mode" control (`Sidebar.tsx`, the master autobuy all↔none quick-toggle) reads as a **lit status indicator** when idle mode is active (`game.upgradeAutoMaster === "all"`) and muted text otherwise; it still toggles either way. The active treatment uses the existing `ready` (emerald) tone: emerald text with a filled square pip (an outlined pip when off), no glow. No new colors. The styling and active-state logic are factored into pure, node-test-friendly helpers in `src/components/idleModeButton.ts` (`isIdleModeActive`, `idleModeButtonClass`, `idleModeDotClass`) so the tone-tracks-state contract is unit-tested without a DOM render.

@@ -26,5 +26,7 @@ export function idleModeButtonClass(active: boolean): string {
 /** Classes for the small leading status dot: a filled emerald square when lit,
  *  a dim outline otherwise. */
 export function idleModeDotClass(active: boolean): string {
-  return active ? "pop-in h-1.5 w-1.5 shrink-0 bg-emerald-300" : "h-1.5 w-1.5 shrink-0 border border-white/35";
+  return active
+    ? "pop-in h-1.5 w-1.5 shrink-0 bg-emerald-300"
+    : "h-1.5 w-1.5 shrink-0 border border-white/35";
 }
