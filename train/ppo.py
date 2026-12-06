@@ -121,6 +121,7 @@ def main() -> None:
             b_done[t] = ended
             obs_raw = r["obs"]
             steps += N
+        t_roll = time.time() - t0
         with torch.no_grad():
             b_val[T] = model.value(torch.from_numpy(norm(obs_raw))).numpy()
 
@@ -161,7 +162,7 @@ def main() -> None:
              tot["damage"] * k, float(model.entropy(d).mean()) if discrete else float(model.log_std.exp().mean()), round(sps)]
         )
         log.flush()
-        print(f"u{update} {'calm' if calm else 'enemies'} r/step {tot['reward'] / (T * N):.4f} banked/1k {tot['banked'] * k:.2f} deaths/1k {tot['deaths'] * k:.2f} sps {sps:.0f}", flush=True)
+        print(f"u{update} {'calm' if calm else 'enemies'} r/step {tot['reward'] / (T * N):.4f} banked/1k {tot['banked'] * k:.2f} deaths/1k {tot['deaths'] * k:.2f} sps {sps:.0f} (rollout {t_roll:.1f}s, update {time.time() - t0 - t_roll:.1f}s)", flush=True)
         stop = (out / "STOP").exists()  # touch <out>/STOP to end the run cleanly after this update
         if stop or (update + 1) % a.save_every == 0 or update == start + a.updates - 1:
             torch.save(
