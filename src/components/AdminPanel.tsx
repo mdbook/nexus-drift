@@ -67,7 +67,7 @@ const TONE_CLASS: Record<(typeof QUICK_ACTIONS)[number]["tone"], string> = {
 // directly (matching what the panel's blur reads) instead of stacking slate
 // over the panel's slate.
 const COLLAPSE_TOGGLE_CLASS =
-  "absolute left-1/2 top-0 flex h-7 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-cyan-300/15 bg-slate-700/35 backdrop-blur-xl text-white/45 transition hover:bg-slate-700/50 hover:text-white";
+  "absolute left-1/2 top-0 flex h-7 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded border border-cyan-300/15 bg-slate-700/35 backdrop-blur-xl text-white/45 transition hover:bg-slate-700/50 hover:text-white";
 
 function resultTone(result: AdminCommandResult): TerminalEntry["tone"] {
   return result.ok ? "success" : "error";
@@ -258,7 +258,7 @@ export function AdminPanel({
           recallHistory("next");
         }
       }}
-      className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-slate-950/80 px-3 py-2 font-mono text-xs text-white outline-none transition placeholder:text-white/25 focus:border-cyan-200/35"
+      className="min-w-0 flex-1 rounded border border-white/10 bg-slate-950/80 px-3 py-2 font-mono text-xs text-white outline-none transition placeholder:text-white/25 focus:border-cyan-200/35"
       placeholder="event list · spawn brute 3 · grant all 50000"
       aria-label={collapsed ? "Admin quick command" : "Admin command"}
     />
@@ -301,7 +301,7 @@ export function AdminPanel({
             <button
               type="button"
               onClick={() => runCommand("heal all")}
-              className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.18em] text-emerald-100/80 transition hover:bg-emerald-300/15 hover:text-emerald-50"
+              className="rounded border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.18em] text-emerald-100/80 transition hover:bg-emerald-300/15 hover:text-emerald-50"
               aria-label="Heal all"
             >
               Heal
@@ -309,7 +309,7 @@ export function AdminPanel({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full border border-white/10 bg-white/5 p-2 text-white/45 transition hover:bg-white/10 hover:text-white"
+              className="rounded border border-white/10 bg-white/5 p-2 text-white/45 transition hover:bg-white/10 hover:text-white"
               aria-label="Close admin console"
             >
               <X className="h-4 w-4" />
@@ -330,7 +330,7 @@ export function AdminPanel({
               {commandInput}
               <button
                 type="submit"
-                className="rounded-2xl border border-cyan-200/25 bg-cyan-300/15 px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-cyan-50 transition hover:bg-cyan-300/20"
+                className="rounded border border-cyan-200/25 bg-cyan-300/15 px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-cyan-50 transition hover:bg-cyan-300/20"
               >
                 Send
               </button>
@@ -375,7 +375,7 @@ export function AdminPanel({
               style={{ height: bodyHeight }}
             >
               <div className="min-h-0 min-w-0 space-y-3 overflow-y-auto pr-1">
-                <section className="rounded-3xl border border-white/10 bg-black/20 p-3">
+                <section className="rounded-lg border border-white/10 bg-black/20 p-3">
                   <div className="mb-3 flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-white/40">
                     <Activity className="h-3.5 w-3.5" />
                     <span>Live Diagnostics</span>
@@ -384,7 +384,7 @@ export function AdminPanel({
                     {diagnostics.map((item) => (
                       <div
                         key={item.label}
-                        className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2"
+                        className="rounded border border-white/10 bg-white/[0.04] px-3 py-2"
                       >
                         <div className="text-[10px] uppercase tracking-[0.2em] text-white/35">
                           {item.label}
@@ -395,7 +395,7 @@ export function AdminPanel({
                   </div>
                 </section>
 
-                <section className="rounded-3xl border border-white/10 bg-black/20 p-3">
+                <section className="rounded-lg border border-white/10 bg-black/20 p-3">
                   <div className="mb-3 text-[10px] uppercase tracking-[0.24em] text-white/40">
                     Quick Actions
                   </div>
@@ -405,7 +405,7 @@ export function AdminPanel({
                         key={action.command}
                         type="button"
                         onClick={() => runCommand(action.command)}
-                        className={`rounded-2xl border px-3 py-2 text-left text-xs font-medium transition ${TONE_CLASS[action.tone]}`}
+                        className={`rounded border px-3 py-2 text-left text-xs font-medium transition ${TONE_CLASS[action.tone]}`}
                       >
                         <span className="block text-white/90">{action.label}</span>
                         <span className="mt-1 block font-mono text-[10px] text-white/40">
@@ -416,7 +416,7 @@ export function AdminPanel({
                   </div>
                 </section>
 
-                <section className="rounded-3xl border border-white/10 bg-black/20 p-3">
+                <section className="rounded-lg border border-white/10 bg-black/20 p-3">
                   <div className="mb-3 flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-white/40">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>Shell Settings</span>
@@ -425,7 +425,7 @@ export function AdminPanel({
                     <button
                       type="button"
                       onClick={() => onSynthwaveChange(!synthwave)}
-                      className={`rounded-2xl border px-3 py-2 text-xs font-medium transition ${
+                      className={`rounded border px-3 py-2 text-xs font-medium transition ${
                         synthwave
                           ? "border-fuchsia-300/25 bg-fuchsia-300/15 text-fuchsia-50"
                           : "border-white/10 bg-white/5 text-white/55 hover:bg-white/10 hover:text-white"
@@ -436,7 +436,7 @@ export function AdminPanel({
                     <button
                       type="button"
                       onClick={onShowPreviewBanner}
-                      className="rounded-2xl border border-emerald-300/20 bg-emerald-300/10 px-3 py-2 text-xs font-medium text-emerald-100 transition hover:bg-emerald-300/15"
+                      className="rounded border border-emerald-300/20 bg-emerald-300/10 px-3 py-2 text-xs font-medium text-emerald-100 transition hover:bg-emerald-300/15"
                     >
                       Update Banner Preview
                     </button>
@@ -447,7 +447,7 @@ export function AdminPanel({
                   </p>
                 </section>
 
-                <section className="rounded-3xl border border-white/10 bg-black/20 p-3">
+                <section className="rounded-lg border border-white/10 bg-black/20 p-3">
                   <div className="mb-3 text-[10px] uppercase tracking-[0.24em] text-white/40">
                     Trigger Event
                   </div>
@@ -457,7 +457,7 @@ export function AdminPanel({
                         key={eventDef.id}
                         type="button"
                         onClick={() => runCommand(`event ${eventDef.id}`)}
-                        className="shrink-0 rounded-full border border-cyan-300/15 bg-cyan-300/8 px-3 py-1.5 text-[11px] text-cyan-50/65 transition hover:border-cyan-200/25 hover:bg-cyan-300/14 hover:text-cyan-50"
+                        className="shrink-0 rounded border border-cyan-300/15 bg-cyan-300/8 px-3 py-1.5 text-[11px] text-cyan-50/65 transition hover:border-cyan-200/25 hover:bg-cyan-300/14 hover:text-cyan-50"
                       >
                         {eventDef.label}
                       </button>
@@ -466,7 +466,7 @@ export function AdminPanel({
                 </section>
               </div>
 
-              <div className="flex min-w-0 flex-col rounded-3xl border border-cyan-300/15 bg-black/35">
+              <div className="flex min-w-0 flex-col rounded-lg border border-cyan-300/15 bg-black/35">
                 <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
                   <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-cyan-100/55">
                     <Terminal className="h-3.5 w-3.5" />
@@ -475,7 +475,7 @@ export function AdminPanel({
                   <button
                     type="button"
                     onClick={() => runCommand("help")}
-                    className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] uppercase tracking-[0.18em] text-white/45 transition hover:bg-white/10 hover:text-white"
+                    className="rounded border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] uppercase tracking-[0.18em] text-white/45 transition hover:bg-white/10 hover:text-white"
                   >
                     Help
                   </button>
@@ -500,7 +500,7 @@ export function AdminPanel({
                     {commandInput}
                     <button
                       type="submit"
-                      className="rounded-2xl border border-cyan-200/25 bg-cyan-300/15 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-50 transition hover:bg-cyan-300/20"
+                      className="rounded border border-cyan-200/25 bg-cyan-300/15 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-50 transition hover:bg-cyan-300/20"
                     >
                       Run
                     </button>

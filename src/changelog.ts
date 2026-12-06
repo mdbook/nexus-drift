@@ -16,6 +16,905 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.30.1",
+    badge: "Live",
+    summary: "Everything from 4.6.0 through 4.30.0 goes out to the main site.",
+    sections: [
+      {
+        title: "Release",
+        items: [
+          "No gameplay changes from 4.30.0. This version number marks the move from beta to the main site.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.30.0",
+    badge: "Clean Lines",
+    summary: "A calmer, flatter HUD, the runner takes to the air, and phantoms get smarter about hiding.",
+    sections: [
+      {
+        title: "Look",
+        items: [
+          "The HUD drops its pile of pill shapes. Sections, readouts and upgrade tiles sit on thin dividers instead of boxes, and only things you can press keep a rounded shape.",
+          "Tabs are underlined, status tags are coloured text, and windows, popups, the tour and tooltips are squared off to match.",
+        ],
+      },
+      {
+        title: "Workers",
+        items: [
+          "The runner is now a flying quad: a cargo chassis on four thruster pods. It leans into turns, burns harder when it sprints and hovers at a node while its clamp arm grabs a piece.",
+        ],
+      },
+      {
+        title: "Enemies",
+        items: [
+          "Phantoms pick their moment instead of blinking on a timer. They stay in sight while they close in, then fade out when they get shot or reach a worker, slip behind it and come back about 2 s later. After that they need a few seconds before they can vanish again.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.29.0",
+    badge: "Plated",
+    summary: "Sappers fight their way past turrets instead of melting at the edge of range.",
+    sections: [
+      {
+        title: "Enemies",
+        items: [
+          "Sappers now break into their dash the moment a turret has them in range, instead of creeping in slowly.",
+          "Sappers carry armor plating and shrug off most of each turret shot. In a long game about 1 in 7 now gets through, up from 1 in 9. Scouts and sentinels are the real counter.",
+        ],
+      },
+      {
+        title: "Defenses",
+        items: ["Fixed turrets and scouts wasting shots on enemies that were already dead."],
+      },
+    ],
+  },
+  {
+    version: "4.28.0",
+    badge: "Push Through",
+    summary:
+      "Workers calm down properly, break out when boxed in, and hidden enemies stop leaking into the HUD.",
+    sections: [
+      {
+        title: "Workers",
+        items: [
+          "Fixed a bug where workers never calmed down. Every worker ran at full panic all the time, so they sprinted and bunched up at the first sign of trouble.",
+          "A worker surrounded by enemies now picks the widest gap and pushes through it, taking a hit or two, instead of running in circles.",
+        ],
+      },
+      {
+        title: "Cloaked enemies",
+        items: [
+          "Hidden enemies no longer count in the combat readout or light up the Smoke and Nexus Pulse buttons.",
+          "Wrecks still fading out no longer hold back the prestige check or the next-goal line.",
+          "Shock Prod sparks no longer draw on an enemy you cannot see.",
+        ],
+      },
+      {
+        title: "Field Archive",
+        items: [
+          "Resource entries show the new node art instead of the old circles.",
+          "All the Archive text got a rewrite to read more like a person wrote it.",
+        ],
+      },
+      {
+        title: "Fixes",
+        items: ["Opening the inspect card on a worker or enemy no longer causes a stutter."],
+      },
+    ],
+  },
+  {
+    version: "4.27.0",
+    badge: "Good Clicks",
+    summary: "Upgrade cards are easier to read, and every tap now shows that it landed.",
+    sections: [
+      {
+        title: "Upgrade cards",
+        items: [
+          "Prices are resource icons in their own colours instead of letters. The part you cannot pay yet is dimmed.",
+          "BUY is a solid button. A wait is a clock, the time left and a thin bar of how much you have saved, so it no longer looks like something to press.",
+          "Levels read 'Lv 14', numbers keep their width, and the buy buttons in a row line up.",
+          "Buttons in the cards are at least 44 px tall on touch screens.",
+        ],
+      },
+      {
+        title: "Click feedback",
+        items: [
+          "Buttons dip and light up while you hold them.",
+          "Buying an upgrade flashes its card green, pops the level and drops in the new price.",
+          "Tapping a card you cannot afford yet shakes the row and flashes the missing prices red.",
+          "Switches pop when they turn on, the autobuy All / None / Custom fill slides across, and ability buttons flash when used.",
+          "With reduced motion on, only the colour changes stay.",
+        ],
+      },
+      {
+        title: "Haptics",
+        items: [
+          "On Android phones, buys, switches and refused taps give a short vibration. A switch in the header turns it off. iPhone browsers do not allow vibration, so nothing happens there.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.26.0",
+    badge: "New Ground",
+    summary:
+      "The rest of the field gets its new art: resource nodes, the city, shots and the small stuff. Plus a Tar Sprayer fix.",
+    sections: [
+      {
+        title: "Resource nodes",
+        items: [
+          "Nodes are no longer labelled circles. Ore is a pile of boulders, gold is nuggets in dark rock, gems are a crystal cluster growing out of the rock, and energy is a cracked shell with a live core.",
+          "A node shrinks as it is mined: boulders, nuggets and crystals drop out one by one.",
+          "The energy core draws in and swells, sends a charge racing down each crack and sparks off the rim. Gold and gems catch the light now and then.",
+        ],
+      },
+      {
+        title: "City",
+        items: [
+          "The skyline keeps its shapes and colours but is built of solid buildings with lit windows instead of see-through outlines. More windows are lit at night.",
+        ],
+      },
+      {
+        title: "Shots and small things",
+        items: [
+          "Turret shots are a slug with a muzzle flash and a spark where it hits.",
+          "A zapper's bolt creeps out, writhes across, lands with a bright swell and drains into what it hit.",
+          "New pictures for the tourist drone, the lost drone and tar patches.",
+          "The wisp's fins float free again and beat more slowly.",
+          "The dashed red ring around a scared worker is gone. You can still tell by the way it turns and runs.",
+        ],
+      },
+      {
+        title: "Tar Sprayer",
+        items: [
+          "Fixed: workers sprayed tar at cloaked wardens and phantoms they could not see. They now only spray at an enemy in plain sight.",
+          "A worker waits a little longer between patches: 14 seconds at level 1, up from 12.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.25.2",
+    badge: "True Likeness",
+    summary:
+      "The Field Archive now shows your workers, defenders and every enemy the way they look on the field.",
+    sections: [
+      {
+        title: "Field Archive",
+        items: [
+          "The picture on each archive entry was still the old drawing from before the new art. Workers, turrets, scouts, sentinels, silos and all twelve enemies now show the same body you see on the field.",
+          "Resource entries keep their current pictures for now.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.25.1",
+    badge: "Solid Buttons",
+    summary: "The Smoke and Pulse buttons no longer let the field show through them.",
+    sections: [
+      {
+        title: "Fix",
+        items: [
+          "The Smoke and Pulse buttons sit on top of the field and were see-through, so a node behind one ran its name into the button text. They are solid now, and so are their Auto switches.",
+          "The Sell button in the Trade Post gets the same solid look so the three match.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.25.0",
+    badge: "Nexus Pulse",
+    summary: "A new ability that finally gives your spare cores and flux something to do.",
+    sections: [
+      {
+        title: "Nexus Pulse",
+        items: [
+          "New Tier 4 upgrade: the Nexus Pulse. The city sends out a shockwave that hurts every enemy on the field at once and pushes corruption back on every node.",
+          "It is paid for in cores and flux only, never gold. Cores used to pile up until your first prestige wiped them, and flux sat at its cap. Now they turn into firepower.",
+          "Each pulse takes a share of every enemy's full health, so it keeps its bite as enemies get tougher. Five levels take it from 12% to 28%.",
+          "A Pulse button appears on the field next to the Smoke Bomb once you own it. Each use costs 15 cores and 30 flux and it recharges in 30 seconds.",
+          "Leave it on Auto and the colony fires it when the field fills up. Auto saves up for the next Pulse level first, then spends only what your other upgrades do not need.",
+          "The pulse shows as one ring spreading out from the city.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.24.0",
+    badge: "New Guard",
+    summary: "Your defenses are redrawn to match the new crew, and each one shows what it is doing.",
+    sections: [
+      {
+        title: "Defenses",
+        items: [
+          "The turret is a twin gun. It swings round to its target and the two barrels kick back one after the other as it fires.",
+          "The missile silo is a hatch in the ground. Its corner marks light up as it reloads, the doors open on the next missile, and it vents after a launch.",
+          "Missiles are small white rockets with an orange nose, fins, a flame and a puff trail. The one you freeze turns gold.",
+          "The scout is a lantern that sweeps a search cone and sends out sonar pings, with a dish circling its rim. When it locks on, the cone narrows and the dish swings to the front.",
+          "The sentinel is a big amber gem. Its facets catch the light as it turns, and when it strikes it pulls back, slams forward and settles.",
+          "Turrets, silos, scouts and sentinels all turn smoothly to face what they are shooting at or chasing.",
+        ],
+      },
+      {
+        title: "Cleaner field",
+        items: [
+          "The discs behind turrets and scouts are gone. A hit shows as a thin red ring.",
+          "A broken turret goes a dull red and stops moving until it is repaired.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.23.0",
+    badge: "New Crew",
+    summary: "The three workers are redrawn as proper machines, and each one shows what it is doing.",
+    sections: [
+      {
+        title: "Workers",
+        items: [
+          "The miner is a drill rig. It plants its outriggers at a node, spins the drill up and leans into the rock, and chips fly off.",
+          "The runner is a four-legged walking machine with bright cyan feet. Its legs step with the ground it covers, and at a node it squats and reaches out with a clamp arm to pull pieces into its cargo bay.",
+          "The drone is a saucer. Its rim lights chase round as it flies, and at a node it draws pieces up through a beam.",
+          "All three turn to face where they are going, and face their node while they work.",
+          "You can see how full a worker is on the worker itself: the bay fills up as it loads.",
+          "A sprinting runner, or any worker running from a threat, leans into it and leaves short streaks behind.",
+        ],
+      },
+      {
+        title: "Cleaner field",
+        items: [
+          "The blue disc behind every worker is gone. Workers share one dark blue hull, so they never read as enemies, and the job colour sits on the tool.",
+          "A panicking worker shows a thin red ring now, not a pink disc.",
+          "Only the drone hovers. Miners and runners stay on the ground.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.22.0",
+    badge: "New Faces",
+    summary: "Every enemy has its own look and its own way of moving. No more circles with antennae.",
+    sections: [
+      {
+        title: "Enemies",
+        items: [
+          "All twelve kinds are redrawn so you can tell them apart at a glance: the mite is a small dart, the raider a horned shell, the brute a riveted hull, the sapper a spiked mine, the zapper two slim crescents joined by a live arc, and so on.",
+          "They turn to face where they are heading, and face their target while they attack.",
+          "Each one moves in its own way and shows what it is doing. Zappers pull apart as a bolt charges and clap shut when it fires. A sapper's fuse blinks faster as it closes in. A corruptor hooks onto a node and grows roots into it. A warden wraps itself around the worker it caught, and its tentacles hold on while it corrupts it.",
+          "Raiders carry three armour plates down their backs that slide as they walk and bunch up on every bite.",
+          "Leeches crawl like a snake, the body following wherever the head has been.",
+          "Phantoms break into a cloud of dots when they cloak, and gather back together when they show themselves again.",
+          "Enemies flinch when hit and break in two when they die.",
+          "Blights finally have their own green look. They used to be drawn as corruptors.",
+        ],
+      },
+      {
+        title: "Cleaner field",
+        items: [
+          "The red disc and the soft glow around every enemy are gone, so a crowded field is easier to read.",
+          "Health bars take the colour of the enemy they belong to.",
+          "With reduced motion switched on in your system settings, enemies hold still and only move and turn.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.21.0",
+    badge: "Second Shift",
+    summary: "Your second miner, runner and drone show up about half an hour sooner.",
+    sections: [
+      {
+        title: "Balance",
+        items: [
+          "A second worker needs the upgrade at level 3 and a sector level. That sector level was 10, which takes about an hour to reach, while the upgrade is usually bought in the first ten minutes. It is now sector 6, around the half hour mark.",
+          "The third worker still needs upgrade level 6 and sector 22.",
+          "Tested over 16 runs: the colony earns, builds and loses workers at the same pace as before, and the first prestige lands at the same time. You simply get company on the field sooner.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.20.4",
+    badge: "Short Notice",
+    summary: "On a phone with little room, pop-up notices are smaller and stop covering the screen.",
+    sections: [
+      {
+        title: "Fix",
+        items: [
+          "Three notices at once used to fill most of the view on a phone held sideways, or upright with the browser bars showing. There they are now two lines tall instead of three: the label and the name. View archive stays on new enemy notices.",
+          "The while you were away notice keeps how long you were gone and what you earned.",
+          "Bigger screens are unchanged.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.20.3",
+    badge: "One at a Time",
+    summary: "Coming back with sound on no longer greets your first click with every missed sound at once.",
+    sections: [
+      {
+        title: "Fix",
+        items: [
+          "A browser keeps a page silent until you click or press a key. If sound was on from an earlier visit, the sounds for everything that happened before that first click were saved up and all played together, much louder than the game is meant to be. Now those are skipped, and you hear only what happens from then on.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.20.2",
+    badge: "On the Way",
+    summary: "The Next line now tells you when a worker you paid for will actually show up.",
+    sections: [
+      {
+        title: "Next goal",
+        items: [
+          "A second or third worker needs two things: the upgrade level and a sector level (10, then 22). If you have bought the upgrade and the sector level is not there yet, the Next line says so, for example Sector 10 sends out your second miner, with a bar for how close it is.",
+          "The line shows whichever is closer, that worker or the next threat tier.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.20.1",
+    badge: "Clean Kill",
+    summary: "An enemy finished off by the Shock Prod no longer gets one last hit in.",
+    sections: [
+      {
+        title: "Fix",
+        items: [
+          "When a Shock Prod jolt killed an enemy, that enemy still hit the worker on the same beat, or used up the worker's dodge or shield. Now a dead enemy does nothing.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.20.0",
+    badge: "Soft Spoken",
+    summary: "Optional sound: a few quiet cues, off until you turn them on.",
+    sections: [
+      {
+        title: "Sound",
+        items: [
+          "The game can now make sound. It is off by default: turn it on with Sound beside New Game and Tour (a speaker icon on phones). Your choice is remembered, and a new game keeps it.",
+          "Eight short, quiet cues: buying an upgrade, selling a shipment, throwing a Smoke Bomb, an achievement, a new enemy type, a new threat tier, a prestige, and a worker lost.",
+          "Things the colony does on its own (autobuy, auto shipments, auto smoke) stay silent, and cues never stack up at fast speeds.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.19.0",
+    badge: "Fair Trade",
+    summary: "A Trade Post sells the ore, gems and energy you are not using for gold.",
+    sections: [
+      {
+        title: "Trade Post",
+        items: [
+          "New upgrade at Tier 2: the Trade Post. Late in a run ore, gems and energy used to pile up while every upgrade waited on gold. The post sells the spare for gold, one shipment about every 20 seconds.",
+          "It only sells what is spare. It keeps back the next level of every upgrade you can buy and the gems a prestige needs, so a shipment never slows an upgrade down.",
+          "The Sell button sits in the economy card and shows what the next shipment is worth. Auto beside it sends each shipment for you, and is on by default.",
+          "Eight levels, paid in ore and energy. Each level sells at a better price.",
+        ],
+      },
+      {
+        title: "What it changes",
+        items: [
+          "The first 40 minutes play the same. The first prestige comes up to half an hour sooner, and the late game moves about 5% faster.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.18.0",
+    badge: "Next Stop",
+    summary: "A line above the upgrades tells you what unlocks next and how far off it is.",
+    sections: [
+      {
+        title: "Next goal",
+        items: [
+          "The upgrade panel now shows what the colony is working toward: the next threat tier, the upgrades it opens, and a bar for how close you are. Hover it for the full list.",
+          "Once every tier is open it tracks prestige instead, and tells you what is still in the way: Autobuy off, not enough gold or gems, too many hostiles, or corrupted nodes.",
+        ],
+      },
+      {
+        title: "Archive corrections",
+        items: [
+          "Cores are wiped by prestige. The archive said they survive it, in several entries. The game was right, the archive now agrees.",
+          "Sappers: the archive said their blast takes out turrets. It only triggers near workers and only hurts workers, and the entry now says so.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.17.0",
+    badge: "Bite Back",
+    summary: "Workers can fight back: the Shock Prod jolts whatever touches them.",
+    sections: [
+      {
+        title: "Shock Prod",
+        items: [
+          "New upgrade, open from Tier 1 and paid in gems. Every enemy touching a worker takes a jolt, again and again for as long as it stays in contact. You will see yellow sparks fly off it.",
+          "The jolt lands even when the enemy's own hit is dodged or soaked by the Pack Shield.",
+          "A jolted enemy is called out to your turrets: for the next few seconds, turrets in range shoot it first.",
+          "Nothing to press. Each level makes the jolt hit harder, up to level 8.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "In test runs about 1 in 3 fewer workers are knocked out in the first 40 minutes. The pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.16.0",
+    badge: "Vanishing Act",
+    summary: "A Smoke Bomb you can throw yourself, or leave on Auto.",
+    sections: [
+      {
+        title: "Smoke Bomb",
+        items: [
+          "New upgrade, open from the very start and paid in energy. It drops a smoke cloud on a worker in trouble. Enemies inside the cloud lose sight of workers: they stop chasing and their hits miss until they walk out or the smoke clears.",
+          "Once you own it, a Smoke button sits in the top left corner of the field (bottom left in full screen). Press it and the cloud lands on the worker with the most enemies on it.",
+          "The colony has one bomb. After a throw the button counts down the seconds until it is ready again.",
+          "Auto, the switch beside the button, throws the bomb for you the moment a worker is about to be hit. It is on by default and shares the same countdown, so turn it off if you want to pick the moment yourself.",
+          "Each level makes the smoke last longer and the bomb ready sooner. It tops out at level 5.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "In test runs on Auto about 1 in 4 fewer workers are knocked out in the first 40 minutes, most of that in the early game where workers had no gear at all. The pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.15.0",
+    badge: "Room to Run",
+    summary: "Chased workers no longer run themselves into the edge of the field.",
+    sections: [
+      {
+        title: "Workers",
+        items: [
+          "A worker running from an enemy used to head straight away from it and nothing else, so it often ended up pressed against the edge of the field with nowhere left to go. Most knocked out workers went down right there.",
+          "Now the edges push back. A fleeing worker that gets close to one turns and runs along it, back toward open ground.",
+          "Nothing to buy: every worker does this from the start. Fleeing in the middle of the field is unchanged.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "In test runs about 1 in 3 fewer workers are knocked out in the first 40 minutes. The pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.14.0",
+    badge: "Bubble Wrap",
+    summary: "Workers carry a bubble that takes a hit for them and shoves the attackers back.",
+    sections: [
+      {
+        title: "Pack Shield",
+        items: [
+          "New upgrade, open from threat tier 1. Each worker carries a bubble that soaks one whole hit per level, up to 6.",
+          "When the bubble takes a hit it pops: everything that was on the worker is shoved back and the worker runs. A thin blue ring shows while the bubble is up, and a brighter ring bursts outward on a pop.",
+          "The bubble refills when the worker unloads at its pad, and when a knocked out worker redeploys. A level bought while a worker is out in the field kicks in on its next trip.",
+          "A ready dodge is used before the bubble, so the two upgrades stack.",
+          "It costs ore and flux. Flux had little to spend on until now.",
+        ],
+      },
+      {
+        title: "Workers",
+        items: [
+          "A worker that is mid-dodge or whose bubble just popped is no longer slowed by the enemies crowding it. Before, an enemy touching a worker kept it slower than the enemy, so dodging a hit rarely got it clear.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "In test runs about 1 in 9 fewer workers are knocked out in the first 40 minutes, and about 1 in 5 fewer once the shield is owned. The pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.13.0",
+    badge: "Light on Their Feet",
+    summary: "Workers can now slip out of an attack.",
+    sections: [
+      {
+        title: "Dodge Jets",
+        items: [
+          "New upgrade, open from threat tier 1. When something lands on a worker, the first few hits miss and the worker bolts with a short burst of speed. A white dashed ring shows while it is dodging.",
+          "The jets then need a few seconds to recharge. Each level makes the dodge last longer and recharge sooner. It tops out at level 8.",
+          "A worker with a full pack recharges faster, so the ones carrying the most are the hardest to catch.",
+          "It costs ore and gems, no gold, and works on its own like the Tar Sprayer.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "Dodge levels do not make the enemy waves grow faster, and the pace of a run is about the same as before.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.12.0",
+    badge: "Sticky Situation",
+    summary: "Workers can now slow down whatever is chasing them.",
+    sections: [
+      {
+        title: "Tar Sprayer",
+        items: [
+          "New upgrade, open from threat tier 1. A worker that has to run drops a patch of tar, and enemies that cross it slow right down for a few seconds.",
+          "Each level makes the tar stickier and lets each worker drop it more often. It tops out at level 8.",
+          "It costs ore and energy, the two resources that tend to pile up, and no gold.",
+          "It works on its own, so it helps the same whether you are playing or leaving the colony to run.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "Tar levels do not make the enemy waves grow faster. The pace of a run is about the same as before, and the colony takes fewer bad hits in the first hour.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.11.0",
+    badge: "Heavy Lifting",
+    summary: "Workers now carry what they mine and have to bring it home.",
+    sections: [
+      {
+        title: "Hauling",
+        items: [
+          "Mining fills a worker's pack. When the pack is full the worker walks back to its pad at the base and unloads, and only then do you get the resources.",
+          "A small bar under each worker shows how full its pack is, in the colour of what it carries. Tap a worker to see the exact cargo.",
+          "A worker that goes down loses what it was carrying. A worker with a good load that has to run tries to run toward home.",
+          "About half of your income now comes from these deliveries. The other half still arrives on its own, and that half is what time away pays.",
+          "The rate on each resource pill and the wait on each buy button count both halves.",
+        ],
+      },
+      {
+        title: "Smarter crews",
+        items: [
+          "Workers lean toward the resource you are running short of, so a field with little gold on it no longer leaves you starved of gold while ore piles up.",
+        ],
+      },
+      {
+        title: "Balance",
+        items: [
+          "A pack is worth a slice of your income rate, so miner, drill and prestige upgrades raise deliveries the same way they raise automatic income. The pace of a run is about the same as before.",
+          "Foundry still adds 5% per level, now to every pack.",
+          "The combo now multiplies critical hauls only. A critical haul is a bonus load for the workers that break a node.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.10.1",
+    badge: "Heads Up",
+    summary: "Full screen now shows your resources along the top.",
+    sections: [
+      {
+        title: "Full screen",
+        items: [
+          "Your resource counts sit in small pills along the top of the full screen field. On a computer they show the rate too.",
+          "Notifications sit just under them, on the right.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.10.0",
+    badge: "Wide Open",
+    summary: "Full screen mode: the field takes the whole screen and everything else steps aside.",
+    sections: [
+      {
+        title: "Full screen",
+        items: [
+          "A new button in the top right corner of the field fills the screen with it. Press it again, or Esc, to come back.",
+          "On a computer, a tablet or an Android phone the browser goes full screen too. On an iPhone the field fills the browser window.",
+          "Everything still works in there: tap workers, send them to nodes, mark enemies.",
+          "Notifications show in the top right corner while the field is full screen.",
+          "The world is wide, so a phone held upright gets a hint to turn sideways.",
+        ],
+      },
+      {
+        title: "Small phones",
+        items: [
+          "The smallest upright phones give the combo row to the field, so it is about a third taller. The combo still shows in the stats row.",
+          "A small phone held sideways keeps its header on one row: Archive and Source shrink to their icons.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.9.0",
+    badge: "Pocket Colony",
+    summary: "The phone gets its own layout: tabs instead of one long scroll, and a proper sideways mode.",
+    sections: [
+      {
+        title: "Phone",
+        items: [
+          "No more long page. Four tabs sit along the bottom: Field, Upgrades, Colony and Log. Each one fits the screen and scrolls on its own.",
+          "The header is two short rows, and the resource pills stay on top on every tab.",
+          "The Upgrades tab shows a count of what you can afford right now.",
+          "The field sits at the bottom of its space, so the spare height reads as sky.",
+          "Toasts land above the tab bar. The tour switches tabs on its own to show each step.",
+          "In a browser with its toolbars showing, the Field tab drops the achievement row and the upgrade icon row so the field keeps its shape. The achievement count moves up beside the combat and corruption badges.",
+          "Nothing leaves a gap on the right: five resource pills fill both rows, and the autobuy switch runs the full width.",
+        ],
+      },
+      {
+        title: "Sideways",
+        items: [
+          "Turn the phone and the field takes the left side with a panel beside it. The tabs move to a slim strip on the right edge, and Field becomes Status: combo, events and the live counts.",
+          "The layout keeps clear of the notch and the home bar.",
+          "The tour card sits beside the field instead of on top of it.",
+        ],
+      },
+      {
+        title: "Fixes",
+        items: [
+          "On a small laptop window the status card in the top right no longer covers the version, beta and source pills.",
+          "On a tablet held upright the resource pills sit above the field. They used to end up at the very bottom of the page.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.8.6",
+    badge: "Open Field",
+    summary: "The field stops being a dark box inside its panel, and the screen gets a little denser.",
+    sections: [
+      {
+        title: "Look",
+        items: [
+          "The field has no black backdrop of its own any more. Nodes, crews and the city sit straight on the panel, the ground runs out to the panel edges, and the dark bar under the field is gone. The day and night shift now tints the whole field panel.",
+          "On a phone the field takes the shape of the world, so the empty bands above and below it are gone.",
+          "Tighter spacing: slimmer resource pills and stat tiles, smaller gaps in the side panels, a little less page margin.",
+          "Upgrade tiles are shorter. The name sits beside its icon, and the buy label stays on one line.",
+          "On narrower desktop windows the upgrade list is one column and the economy tiles are two by two, so labels no longer run out of their tiles.",
+        ],
+      },
+      {
+        title: "Performance",
+        items: ["An upgrade tile redraws only when its own numbers change."],
+      },
+    ],
+  },
+  {
+    version: "4.8.5",
+    badge: "Straight Answers",
+    summary: "A read-through of everything the game tells you, fixing the places where it was wrong.",
+    sections: [
+      {
+        title: "Fixes",
+        items: [
+          "The Full Doctrine achievement can be earned now. It asked for level 5 in every upgrade track, but Sentinel Mech stops at one level per mech, so it was out of reach. Sentinel counts once it is at its cap.",
+          "The threat tier readout keeps counting past T5. Late events, enemies and the tier 8 and tier 10 achievements were already tied to the real tier; the display just stopped at 5.",
+          "A maxed upgrade no longer shows a price next to its Maxed button.",
+        ],
+      },
+      {
+        title: "Wording",
+        items: [
+          "Archive and tooltip corrections: the turret unlock tier, what prestige resets, what Null Surge does to turrets, what corrupted workers do in an outbreak, what flux pays for, which nodes Ops Bots and Scout Drones work, and how the combo multiplier grows.",
+          "Hunter Pack announces rushers, which is what it sends. Corruptors are spelled one way everywhere.",
+          'The send chip says "Pick a node", the welcome card points at Autobuy by its real name, and the field archive title fits on a phone.',
+        ],
+      },
+      {
+        title: "Look",
+        items: ["The achievements progress bar is a solid colour like the other bars."],
+      },
+    ],
+  },
+  {
+    version: "4.8.4",
+    badge: "Standing Still",
+    summary:
+      "One more frame-rate pass: the parts of the field that stand still stop being redrawn for nothing.",
+    sections: [
+      {
+        title: "Performance",
+        items: [
+          "Turrets, missile silos and resource nodes are redrawn when the simulation steps, 30 times a second, instead of on every screen frame. On a 120 Hz display that skips three of every four redraws for them, which leaves more of each frame for the things that move.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.8.3",
+    badge: "Glide",
+    summary: "More of the same quiet work: smoother missiles and less redrawing in the side panels.",
+    sections: [
+      {
+        title: "Smoothness",
+        items: [
+          "Homing missiles now glide between simulation steps like workers and enemies do. They were the fastest thing on the field and still moved in 30 small jumps a second.",
+        ],
+      },
+      {
+        title: "Performance",
+        items: [
+          "The activity log redraws when a new entry arrives or an age label changes, about once a second. It used to redraw every row 8 times a second and was the most expensive part of the sidebar.",
+          "Each upgrade icon in the icon row redraws only when its own upgrade changes.",
+        ],
+      },
+      {
+        title: "Fixes",
+        items: ['Fresh activity log entries read "now" instead of "0s ago".'],
+      },
+    ],
+  },
+  {
+    version: "4.8.2",
+    badge: "Light Work",
+    summary:
+      "No new features. The game does much less redrawing per frame, which should help it hold a high frame rate on fast displays and stay cooler on laptops and phones.",
+    sections: [
+      {
+        title: "Performance",
+        items: [
+          "The city skyline is close to half of everything drawn on the field, and it was rebuilt on every frame. It is now built once and reused until the city grows.",
+          "Between simulation steps only the field redraws. Before, the whole page rechecked itself on every frame.",
+          "The upgrade icon row and the readouts under the field refresh 8 times a second, like the sidebar already did, instead of 30 or more.",
+        ],
+      },
+      {
+        title: "Small print",
+        items: [
+          "City window lights still dim and brighten over the day, and the stage 5 skyline still shifts colour, but both now change in small steps you should not be able to see.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.8.1",
+    badge: "Fine Print",
+    summary:
+      "Small corrections. A few bits of in-game text described an older version of the game, and the tour drew one of its outlines too wide.",
+    sections: [
+      {
+        title: "Fixes",
+        items: [
+          "The Turrets readout and the Defense Turret archive entry said turrets unlock at Tier 3 (Raid). They unlock at Tier 2 (Skirmish), and both now say so.",
+          "The Worker Slots archive entry listed the old unlock levels and a flux and cores cost. Slots open at upgrade level 3 with sector level 10, then upgrade level 6 with sector level 22, and cost extra gold and ore.",
+          "The Focused Beam description showed an internal setting name. It now reads as plain text.",
+          "Tour step 3 outlined the whole resource row, empty space included. The outline now hugs the resource pills.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.8.0",
+    badge: "Quick Start",
+    summary:
+      "The first twenty minutes move about twice as fast. Gold comes in quicker, ore finally has something to buy, and Tier 1 arrives in about a quarter of an hour instead of close to forty minutes.",
+    sections: [
+      {
+        title: "A faster opening",
+        items: [
+          "A new colony used to buy about seven upgrades in its first fifteen minutes and then crawl. It now buys about twelve, and keeps buying.",
+          "Base gold income is up from 0.18 to 0.45 per second. It is a flat amount, so it matters a lot at the start and very little once your miners are doing the work.",
+          "The two worker-slot steps on Auto Miner, Deep Drill and Ops Bot cost much less gold (40 instead of 80, and 120 instead of 500). The ore part of those steps is unchanged.",
+          "Tier 1 (raiders, corrupters and the Assault Scout) now shows up around minute 16 with Idle Mode on. Later tiers follow at about the same pace as before, just from that earlier start.",
+        ],
+      },
+      {
+        title: "Ore matters now",
+        items: [
+          "Deep Drill costs 110 gold and 120 ore at level 0, instead of 170 gold. Both parts grow with each level, so the pile of ore that used to sit unused through the first hour now pays for drills.",
+        ],
+      },
+      {
+        title: "Fixes",
+        items: [
+          "The Auto Miner, Deep Drill and Ops Bot descriptions said extra workers unlock at sector 22 and 42 and cost flux and cores. They unlock at sector 10 and 22 and cost gold and ore, and the text now says so.",
+          "On phones the All / None / Custom autobuy switch ran past the edge of its card. The row now wraps onto its own line.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.7.0",
+    badge: "Tidy Up",
+    summary:
+      "Same look, less clutter. You can now pick exactly which worker to send, buy buttons tell you how long the wait is, and there is a short optional tour for new players.",
+    sections: [
+      {
+        title: "Send the worker you want",
+        items: [
+          "Click a worker and choose Send to a node, then click the node. That worker goes, not just whichever one was closest. A dashed ring marks the worker you picked, and Cancel or Escape backs out.",
+          "Clicking a node on its own still sends the nearest free worker, and clicking it again still cancels.",
+        ],
+      },
+      {
+        title: "Optional tour",
+        items: [
+          "The welcome card has a new Take the tour button: six short steps that point at the field, your resources, the upgrades and Idle Mode. It never blocks the game, and you can replay it from Tour next to New Game.",
+        ],
+      },
+      {
+        title: "Clearer buying",
+        items: [
+          "An upgrade you cannot afford yet used to say Queue, which queued nothing. It now shows the wait until your income covers it, like 45 sec or 3 min, or Save up when income alone will not get there.",
+          "On desktop, notifications appear over the lower-left of the field instead of on top of the sidebar's buy buttons.",
+        ],
+      },
+      {
+        title: "Calmer look",
+        items: [
+          "Decorative glow and glass blur are gone from the resource pills, notifications and field chrome. Glow that tells you something stays: nodes, enemies, owned upgrades and the lit Idle Mode button.",
+          "Purple is now only used where it means something (corruption, rare unlocks and their events). The progress bars, background haze and text selection are blue.",
+          "Tighter spacing in the sidebar: the Economy numbers sit on one row and the upgrade tiles are shorter, so more upgrades fit on screen without scrolling.",
+          "The Economy panel no longer repeats the four resource rates already shown in the resource row.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.6.0",
+    badge: "Welcome Back",
+    summary:
+      "The colony now earns while you are away. Come back to a tab you left in the background, or reopen the game later, and your passive income for that time is waiting.",
+    sections: [
+      {
+        title: "Away progress",
+        items: [
+          "Leave the tab hidden or closed for more than a minute and you are paid your passive income for the time away, up to 8 hours. A short 'While you were away' note shows what came in.",
+          "Only passive income counts. Workers do not mine and nothing attacks while you are gone, so you can never come back to a dead colony.",
+        ],
+      },
+      {
+        title: "Smoother motion",
+        items: [
+          "Workers, raiders, scouts and sentinels used to move in 30 steps a second, whatever your screen could do. The field now redraws every frame and glides them between steps, so a 120 Hz display shows 120 Hz motion.",
+          "Admin mode (tap the version badge five times, or press space five times) now shows a small FPS and frame-time readout in the top-left corner.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "4.5.2",
+    badge: "Safe Keeping",
+    summary:
+      "Two fixes that protect your colony. New Game no longer wipes your save on a single click, and closing the tab no longer throws away the last few seconds of play.",
+    sections: [
+      {
+        title: "New Game asks first",
+        items: [
+          "New Game sits right next to the speed buttons and used to wipe the save the instant you clicked it, with no way back. It now takes two clicks: the first turns the button into 'Wipe save? Click again' for 4 seconds, the second starts the fresh run. Do nothing and it goes back to normal.",
+        ],
+      },
+      {
+        title: "Saves when you leave",
+        items: [
+          "The colony used to save only once every 30 seconds, so closing or reloading the tab could lose up to half a minute, including an upgrade you had just bought. It now also saves the moment the tab is hidden or closed.",
+        ],
+      },
+      {
+        title: "Small fixes",
+        items: [
+          "Mark priority no longer offers to mark an enemy when the only turret in range is broken or disabled. It says 'No weapon can hit this' until the turret is back.",
+          "The tourist drone shows a focus ring again when you reach it with the keyboard.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.5.1",
     badge: "Free Hands",
     summary:

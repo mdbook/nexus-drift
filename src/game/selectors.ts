@@ -3,6 +3,7 @@ import {
   CITY_HP,
   CORRUPTION,
   DEFENSE,
+  WORKER_DEFENSE_KEYS,
   ECONOMY,
   FLUX,
   PRESTIGE,
@@ -12,8 +13,9 @@ import {
   xpForLevel,
 } from "@/game/balance";
 import { TICK_MS } from "@/game/constants";
+import { isCloaked } from "@/game/enemyUtils";
 import { computeProgressionDirector } from "@/game/progression";
-import type { DerivedState, GameState } from "@/game/types";
+import type { DerivedState, GameState, VisibleResourceKey } from "@/game/types";
 
 // TODO(3.2.0): `computeDerived` runs ~15 times per tick because subsystems call
 // it independently. A naive memoization keyed on `state` identity is unsafe —
@@ -22,6 +24,17 @@ import type { DerivedState, GameState } from "@/game/types";
 // top of `advanceGame`, thread it through subsystem signatures, and recompute
 // (or patch) after phases that mutate tracked fields. Deferred from 3.1.0
 // because the subsystem-signature churn is too large for release polish.
+/** 4.11 — the income per second that hauling is meant to bring in: the part of the nominal rate that is not passive. */
+export function hauledTargetRates(rates: DerivedState["rates"]): Record<VisibleResourceKey, number> {
+  const hauledShare = (1 - ECONOMY.passiveShare) / ECONOMY.passiveShare;
+  return {
+    gold: rates.gold * hauledShare,
+    ore: rates.ore * hauledShare,
+    gems: rates.gems * hauledShare,
+    energy: rates.energy * hauledShare,
+  };
+}
+
 export function computeDerived(state: GameState): DerivedState {
   const activeCorruptionNodes = state.nodes.filter(
     (node) => node.kind !== "gold" && node.corruption > CORRUPTION.nodeActiveThreshold
@@ -55,6 +68,10 @@ export function computeDerived(state: GameState): DerivedState {
 
   const combatThreats = state.enemies.filter((enemy) => enemy.hp > 0 && enemy.role === "combat").length;
   const corruptorCount = state.enemies.filter((enemy) => enemy.hp > 0 && enemy.role === "corruptor").length;
+  // 4.28 - what the HUD may show: a roaming warden or a faded phantom is not on the counter.
+  const visibleCombatThreats = state.enemies.filter(
+    (enemy) => enemy.hp > 0 && enemy.role === "combat" && !isCloaked(enemy)
+  ).length;
 
   state.nodes.forEach((node) => {
     if (node.corrupted && node.kind in corruptedByType) {
@@ -79,7 +96,7 @@ export function computeDerived(state: GameState): DerivedState {
   const cityIntegrityValue = state.city.maxHp > 0 ? state.city.hp / state.city.maxHp : 1;
   const energyCityScale = CITY_HP.energyMinRatio + (1 - CITY_HP.energyMinRatio) * cityIntegrityValue;
 
-  const rates = {
+  const nominalRates = {
     gold:
       (ECONOMY.rates.goldBase +
         state.upgrades.miner * ECONOMY.rates.goldPerMiner +
@@ -116,7 +133,17 @@ export function computeDerived(state: GameState): DerivedState {
       ? -((state.resources.flux - FLUX.softCap) * 0.002 * 1000) / TICK_MS
       : 0;
 
-  const totalIncome = rates.gold + rates.ore * 2 + rates.gems * 18 + rates.energy * 12;
+  // 4.11 — only `passiveShare` of the nominal rates is paid automatically; the rest is hauled.
+  // `totalIncome` stays nominal so score, city growth and autobuy do not swing with the haulers.
+  const rates = {
+    ...nominalRates,
+    gold: nominalRates.gold * ECONOMY.passiveShare,
+    ore: nominalRates.ore * ECONOMY.passiveShare,
+    gems: nominalRates.gems * ECONOMY.passiveShare,
+    energy: nominalRates.energy * ECONOMY.passiveShare,
+  };
+  const totalIncome =
+    nominalRates.gold + nominalRates.ore * 2 + nominalRates.gems * 18 + nominalRates.energy * 12;
   const targetXp = xpForLevel(state.level);
   const defenseScore =
     state.upgrades.turret * DEFENSE.score.turret +
@@ -125,7 +152,12 @@ export function computeDerived(state: GameState): DerivedState {
     state.upgrades.arsenal * DEFENSE.score.arsenal +
     state.upgrades.sentinel * DEFENSE.score.sentinel +
     state.upgrades.focusedBeam * DEFENSE.score.focusedBeam +
-    state.upgrades.missileLauncher * DEFENSE.score.missileLauncher;
+    state.upgrades.missileLauncher * DEFENSE.score.missileLauncher +
+    state.upgrades.tar * DEFENSE.score.tar +
+    state.upgrades.dodge * DEFENSE.score.dodge +
+    state.upgrades.packShield * DEFENSE.score.packShield +
+    state.upgrades.smoke * DEFENSE.score.smoke +
+    state.upgrades.shock * DEFENSE.score.shock;
   const threatScore =
     combatThreats +
     corruptorCount * DEFENSE.threat.corruptorMultiplier +
@@ -168,7 +200,10 @@ export function computeDerived(state: GameState): DerivedState {
     combatThreats >= DEFENSE.hostilePressureEnemyThreshold ||
     colonyHealth < DEFENSE.hostilePressureColonyHealth;
   const corruptionPressure = corruptorCount > 0 || activeCorruptionNodes > 0;
-  const totalUpgrades = Object.values(state.upgrades).reduce((sum, value) => sum + value, 0);
+  // Worker-defense levels do not count toward the director score (see WORKER_DEFENSE_KEYS).
+  const totalUpgrades =
+    Object.values(state.upgrades).reduce((sum, value) => sum + value, 0) -
+    WORKER_DEFENSE_KEYS.reduce((sum, key) => sum + state.upgrades[key], 0);
   const weightedUpgradeScore =
     state.upgrades.miner * DEFENSE.weightedUpgrade.miner +
     state.upgrades.drill * DEFENSE.weightedUpgrade.drill +
@@ -229,6 +264,7 @@ export function computeDerived(state: GameState): DerivedState {
   return {
     resources,
     rates,
+    haulRates: { ...state.haulRate },
     fluxRate,
     totalIncome,
     targetXp,
@@ -242,6 +278,7 @@ export function computeDerived(state: GameState): DerivedState {
     activeCorruptionNodes,
     corruptedNodes,
     combatThreats,
+    visibleCombatThreats,
     activeTurrets,
     activeScouts,
     activeSentinels,

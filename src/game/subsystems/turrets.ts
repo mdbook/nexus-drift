@@ -1,8 +1,16 @@
-import { FOCUSED_BEAM, PRIORITY_MARK, TURRET, TURRET_HP } from "@/game/balance";
+import {
+  ENEMY_SPECIAL,
+  FOCUSED_BEAM,
+  PRIORITY_MARK,
+  TURRET,
+  TURRET_HP,
+  WORKER_DEFENSE,
+} from "@/game/balance";
 import { damageEnemy, isCloaked } from "@/game/enemyUtils";
 import { isPriorityMarked } from "@/game/interactions";
 import { addProjectile } from "@/game/factories";
 import { computeDerived } from "@/game/selectors";
+import { isCalledOut } from "@/game/subsystems/workerDefense";
 import type { GameState } from "@/game/types";
 import { dist } from "@/game/utils";
 
@@ -47,6 +55,11 @@ export function getTurretTargetScore(
   // enemy is never even a candidate here. See §Enemy Target Eligibility.
   if (isPriorityMarked(state, enemy.id)) {
     score -= PRIORITY_MARK.turretScoreBonus;
+  }
+
+  // 4.17 - an enemy a Shock Prod just jolted: the worker has called it out.
+  if (isCalledOut(state, enemy)) {
+    score -= WORKER_DEFENSE.shock.turretScoreBonus;
   }
 
   return score;
@@ -117,6 +130,7 @@ export function stepTurrets(state: GameState) {
       .filter(
         (enemy) =>
           enemy.role !== "corruptor" &&
+          enemy.hp > 0 &&
           !isCloaked(enemy) &&
           dist(enemy.x, enemy.y, turret.x, turret.y) <= turret.range
       )
@@ -163,7 +177,10 @@ export function stepTurrets(state: GameState) {
         TURRET.projectileLife,
         "instant-beam"
       );
-      damageEnemy(target, baseDamage);
+      damageEnemy(
+        target,
+        target.kind === "sapper" ? baseDamage * ENEMY_SPECIAL.sapper.turretDamageTaken : baseDamage
+      );
       target.flash = 6;
     }
   });

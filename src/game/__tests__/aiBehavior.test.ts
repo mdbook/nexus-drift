@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ENEMY_AI, WORKER, WORKER_AI } from "@/game/balance";
+import { ENEMY_AI, ENEMY_SPECIAL, WORKER, WORKER_AI } from "@/game/balance";
 import { createInitialGameState, migrateGameState, SCHEMA_VERSION, spawnEnemy } from "@/game/factories";
+import { damageEnemy, isCloaked } from "@/game/enemyUtils";
 import { chooseFleeDirectionTarget, chooseWorkerTarget } from "@/game/ai/workerTargeting";
 import { killWorker } from "@/game/subsystems/combat";
 import { stepScouts } from "@/game/subsystems/scouts";
 import { stepSentinels } from "@/game/subsystems/sentinels";
+import { stepTurrets } from "@/game/subsystems/turrets";
 import { stepEnemies, stepWorkers } from "@/game/subsystems/movement";
 import { computeAndApplyGroupDispersal } from "@/game/subsystems/workerAI";
 import { pickEnemyTarget } from "@/game/targeting";
@@ -707,6 +709,57 @@ describe("ambusher dash", () => {
     stepEnemies(state);
     expect(sapper.dashTicks).toBe(ENEMY_AI.ambusherDashDuration - 1);
   });
+
+  it("dashes instead of creeping inside a working turret's range", () => {
+    const moved = (turretWorks: boolean) => {
+      const state = baseState();
+      for (const a of state.agents) a.active = false;
+      const worker = state.agents[0];
+      worker.active = true;
+      worker.x = worker.tx = 600;
+      worker.y = worker.ty = 400;
+      state.upgrades.turret = 1;
+      const turret = state.turrets[0];
+      turret.x = 260;
+      turret.y = 300;
+      turret.range = 200;
+      turret.brokenTicks = turretWorks ? 0 : 50;
+      const sapper = addEnemy(state, { kind: "sapper", x: 300, y: 400, hp: 30, role: "combat" });
+      stepEnemies(state);
+      expect((sapper.dashTicks ?? 0) > 0).toBe(turretWorks);
+      return Math.hypot(sapper.x - 300, sapper.y - 400);
+    };
+    expect(moved(true)).toBeGreaterThan(moved(false) * 2);
+  });
+});
+
+describe("turret fire", () => {
+  const shoot = (kind: Enemy["kind"], wreck = false) => {
+    const state = baseState();
+    state.upgrades.turret = 1;
+    const turret = state.turrets[0];
+    turret.cooldown = 0;
+    turret.brokenTicks = 0;
+    turret.disabledTicks = 0;
+    const live = addEnemy(state, { kind, x: turret.x + 30, y: turret.y, hp: 500, role: "combat" });
+    const dead = wreck
+      ? addEnemy(state, { kind, x: turret.x + 5, y: turret.y, hp: 0, role: "combat" })
+      : null;
+    stepTurrets(state);
+    return { lost: 500 - live.hp, dead };
+  };
+
+  it("sapper plating takes only a share of each shot", () => {
+    const mite = shoot("mite").lost;
+    expect(mite).toBeGreaterThan(0);
+    expect(shoot("sapper").lost).toBeCloseTo(mite * ENEMY_SPECIAL.sapper.turretDamageTaken, 5);
+  });
+
+  it("never wastes a shot on a wreck", () => {
+    const { lost, dead } = shoot("mite", true);
+    expect(lost).toBeGreaterThan(0);
+    expect(dead?.hp).toBe(0);
+  });
 });
 
 describe("brute movement stability", () => {
@@ -747,19 +800,87 @@ describe("ghost reposition", () => {
     worker.y = 300;
     worker.tx = 700;
     worker.ty = 300; // heading right
-    // cloakPhase = 50/120 ≈ 0.417, inside [ghostRepositionPhaseStart, ghostRepositionPhaseEnd].
+    // Hidden: a phantom slips behind its prey only once it has started to fade.
     const phantom = addEnemy(state, {
       kind: "phantom",
       x: 600,
       y: 300,
       hp: 30,
       role: "combat",
-      cloakTicks: 50,
+      cloakTicks: ENEMY_SPECIAL.phantom.visibleTicks + 5,
     });
     const xBefore = phantom.x;
     stepEnemies(state);
     // Ghost repositions behind the worker's travel direction — should move leftward (x decreases).
     expect(phantom.x).toBeLessThan(xBefore);
+  });
+});
+
+describe("phantom picks its moment", () => {
+  const { readyTicks, fadeOutTicks, visibleTicks, cloakedTicks } = ENEMY_SPECIAL.phantom;
+
+  function hunt(distance: number, cloakTicks: number) {
+    const state = baseState();
+    for (const a of state.agents) a.active = false;
+    const worker = state.agents[0];
+    Object.assign(worker, { active: true, x: 500, y: 300, tx: 500, ty: 300 });
+    const phantom = addEnemy(state, {
+      kind: "phantom",
+      x: 500 - distance,
+      y: 300,
+      hp: 300,
+      role: "combat",
+      cloakTicks,
+    });
+    return { state, phantom };
+  }
+  const steps = (state: GameState, n: number) => {
+    for (let i = 0; i < n; i++) stepEnemies(state);
+  };
+
+  it("is never cloaked at spawn", () => {
+    const state = baseState();
+    const phantom = spawnEnemy(state.rng, 1, 30, "phantom", 0);
+    expect(phantom.cloakTicks).toBe(0);
+    expect(isCloaked(phantom)).toBe(false);
+  });
+
+  it("stays visible while it closes in from far away", () => {
+    const { state, phantom } = hunt(400, readyTicks);
+    steps(state, 40);
+    expect(phantom.cloakTicks).toBe(readyTicks);
+    expect(isCloaked(phantom)).toBe(false);
+  });
+
+  it("fades out once it is close to the worker it hunts", () => {
+    const { state, phantom } = hunt(40, readyTicks);
+    steps(state, fadeOutTicks);
+    expect(isCloaked(phantom)).toBe(true);
+  });
+
+  it("fades out when it is hit, even far from its prey", () => {
+    const { state, phantom } = hunt(400, readyTicks);
+    damageEnemy(phantom, 5);
+    steps(state, fadeOutTicks - 1);
+    expect(isCloaked(phantom)).toBe(true);
+  });
+
+  it("is hidden for at most cloakedTicks, then gathers again", () => {
+    const { state, phantom } = hunt(400, visibleTicks);
+    expect(isCloaked(phantom)).toBe(true);
+    steps(state, cloakedTicks);
+    expect(isCloaked(phantom)).toBe(false);
+    expect(phantom.cloakTicks).toBe(0);
+  });
+
+  it("cannot fade again until its cooldown is over, hit or close", () => {
+    const { state, phantom } = hunt(40, 0);
+    damageEnemy(phantom, 5);
+    expect(phantom.cloakTicks).toBe(0);
+    for (let i = 0; i < readyTicks; i++) {
+      stepEnemies(state);
+      expect(isCloaked(phantom)).toBe(false);
+    }
   });
 });
 

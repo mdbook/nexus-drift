@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CITY_HP } from "@/game/balance";
+import { CITY_HP, HAULING } from "@/game/balance";
 import { TICK_WRAP } from "@/game/constants";
 import { isCloaked } from "@/game/enemyUtils";
 import { canWeaponActOnEnemy, describeWorkerReason, isPriorityMarked } from "@/game/interactions";
 import type { DerivedState, GameState } from "@/game/types";
-import { clamp } from "@/game/utils";
+import { CARGO_KEYS } from "@/game/factories";
+import { clamp, fmt } from "@/game/utils";
 
 /**
  * 4.0 Phase 3 — inspect popover for field entities. One popover is open at a
@@ -31,6 +32,8 @@ type FieldPopoverProps = {
   onClose: () => void;
   onSendHome: (agentId: number) => void;
   onCancelOrder: (agentId: number) => void;
+  /** Pick this worker; the next node the player taps is where it goes. */
+  onPickTarget: (agentId: number) => void;
   onMarkPriority: (enemyId: number) => void;
 };
 
@@ -48,8 +51,8 @@ function Row({ label, value }: { label: string; value: string }) {
 
 function Bar({ pct, tone }: { pct: number; tone: string }) {
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-      <div className="h-full rounded-full" style={{ width: `${clamp(pct, 0, 100)}%`, background: tone }} />
+    <div className="h-1.5 w-full overflow-hidden bg-white/10">
+      <div className="h-full" style={{ width: `${clamp(pct, 0, 100)}%`, background: tone }} />
     </div>
   );
 }
@@ -62,6 +65,7 @@ export function FieldPopover({
   onClose,
   onSendHome,
   onCancelOrder,
+  onPickTarget,
   onMarkPriority,
 }: FieldPopoverProps) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -75,7 +79,7 @@ export function FieldPopover({
   // a11y: move focus into the dialog on open so keyboard users land inside it,
   // and Escape closes it (previously only an outside click did).
   useEffect(() => {
-    panelRef.current?.focus();
+    panelRef.current?.focus({ preventScroll: true });
   }, []);
 
   useLayoutEffect(() => {
@@ -101,7 +105,7 @@ export function FieldPopover({
         role="dialog"
         aria-label="Field inspector"
         tabIndex={-1}
-        className="fixed rounded-2xl border border-cyan-300/20 bg-slate-950/95 p-3 shadow-[0_0_40px_rgba(4,10,26,0.6)] outline-none backdrop-blur-md"
+        className="fixed rounded-lg border border-cyan-300/20 bg-slate-950/95 p-3 outline-none"
         style={{ left: pos.left, top: pos.top, width: PANEL_WIDTH }}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
@@ -117,6 +121,7 @@ export function FieldPopover({
             agentId={target.id}
             onSendHome={onSendHome}
             onCancelOrder={onCancelOrder}
+            onPickTarget={onPickTarget}
             onClose={onClose}
           />
         )}
@@ -167,7 +172,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border px-3 text-xs font-medium uppercase tracking-[0.16em] transition-colors ${
+      className={`mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded border px-3 text-xs font-medium uppercase tracking-[0.16em] transition-colors ${
         disabled ? "cursor-not-allowed border-white/10 bg-white/5 text-white/30" : active
       }`}
     >
@@ -181,12 +186,14 @@ function WorkerBody({
   agentId,
   onSendHome,
   onCancelOrder,
+  onPickTarget,
   onClose,
 }: {
   game: GameState;
   agentId: number;
   onSendHome: (id: number) => void;
   onCancelOrder: (id: number) => void;
+  onPickTarget: (id: number) => void;
   onClose: () => void;
 }) {
   const agent = game.agents.find((a) => a.id === agentId);
@@ -197,6 +204,12 @@ function WorkerBody({
   // 4.x — legibility: surface what the worker is heading to and a one-line "why"
   // reason, both read from agent locals the sim already computes (no sim change).
   const reason = describeWorkerReason(agent);
+  // 4.11 — what the worker is carrying home; it is banked at the home pad and lost if the worker goes down.
+  const cargoPct = (agent.cargoLoad / HAULING.capacity[agent.kind]) * 100;
+  const cargoLabel =
+    CARGO_KEYS.filter((key) => agent.cargo[key] >= 0.05)
+      .map((key) => `${fmt(agent.cargo[key])} ${key}`)
+      .join(", ") || "Empty";
   const targetNode = agent.target != null ? game.nodes.find((n) => n.id === agent.target) : undefined;
   const targetLabel =
     agent.suggestedTarget?.kind === "home"
@@ -210,6 +223,13 @@ function WorkerBody({
       <div className="space-y-1.5">
         <Row label="Task" value={agent.task} />
         <Row label="Target" value={targetLabel} />
+        <div>
+          <div className="mb-1 flex items-baseline justify-between gap-3 text-xs">
+            <span className="text-white/45">Cargo</span>
+            <span className="font-medium text-white/85">{cargoLabel}</span>
+          </div>
+          <Bar pct={cargoPct} tone="rgba(255,220,110,0.85)" />
+        </div>
         {reason && <Row label="State" value={reason} />}
         <div>
           <div className="mb-1 flex items-baseline justify-between text-xs">
@@ -220,13 +240,9 @@ function WorkerBody({
           </div>
           <Bar pct={hpPct} tone={hpTone} />
         </div>
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/70">
-            speed ×{agent.speedMod.toFixed(2)}
-          </span>
-          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/70">
-            fear ×{agent.fearMod.toFixed(2)}
-          </span>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
+          <span className="text-[10px] text-white/70">speed ×{agent.speedMod.toFixed(2)}</span>
+          <span className="text-[10px] text-white/70">fear ×{agent.fearMod.toFixed(2)}</span>
         </div>
       </div>
       {/* 4.5.0 — cancel a firm node order (only shown while this worker carries
@@ -241,6 +257,13 @@ function WorkerBody({
           }}
         />
       )}
+      <ActionButton
+        label="Send to a node"
+        onClick={() => {
+          onPickTarget(agent.id);
+          onClose();
+        }}
+      />
       <ActionButton
         label="Send home"
         onClick={() => {

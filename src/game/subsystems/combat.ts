@@ -15,9 +15,10 @@ import {
   WORKER_ABILITIES,
   ZAPPER,
 } from "@/game/balance";
-import { addProjectile } from "@/game/factories";
+import { addProjectile, emptyCargo } from "@/game/factories";
 import { damageEnemy } from "@/game/enemyUtils";
 import { computeDerived } from "@/game/selectors";
+import { avoidsHit, inSmoke, shockAttackers } from "@/game/subsystems/workerDefense";
 import type { Agent, GameState, Scout, Sentinel, Turret } from "@/game/types";
 import { clamp, dist, appendLog } from "@/game/utils";
 
@@ -167,6 +168,13 @@ export function damageWorker(agent: Agent, amount: number) {
  */
 export function killWorker(state: GameState, agent: Agent) {
   state.workerDeathFlash = { x: agent.x, y: agent.y, ticks: 25, maxTicks: 25 };
+  state.stats.workersLost += 1;
+  // 4.11 — whatever it was carrying is gone.
+  if (agent.cargoLoad > 0) {
+    appendLog(state, `${agent.kind} worker went down with its cargo.`, "combat");
+    agent.cargo = emptyCargo();
+    agent.cargoLoad = 0;
+  }
   agent.hp = 0;
   agent.rebootTicks = WORKER.respawn.rebootDuration;
   agent.panic = 0;
@@ -176,6 +184,7 @@ export function killWorker(state: GameState, agent: Agent) {
   // 3.2.1 — clear post-flee spook memory on death/reboot so the resurrected
   // worker doesn't carry the previous body's caution into its first frame.
   agent.spookedTicks = 0;
+  agent.breakoutTicks = 0;
   agent.target = null;
   agent.task = "Rebooting";
   appendLog(state, `${agent.kind} drone lost. Rebooting from backup.`, "combat");
@@ -292,11 +301,11 @@ export function resolveEnemyDeaths(state: GameState) {
   if (regular > 0 && purged > 0) {
     appendLog(
       state,
-      `Defense grid cleared ${regular} hostile${regular > 1 ? "s" : ""}; scouts purged ${purged} corrupter${purged > 1 ? "s" : ""}.`,
+      `Defense grid cleared ${regular} hostile${regular > 1 ? "s" : ""}; scouts purged ${purged} corruptor${purged > 1 ? "s" : ""}.`,
       "combat"
     );
   } else if (purged > 0) {
-    appendLog(state, `Assault scouts purged ${purged} toxic corrupter${purged > 1 ? "s" : ""}.`, "combat");
+    appendLog(state, `Assault scouts purged ${purged} toxic corruptor${purged > 1 ? "s" : ""}.`, "combat");
   } else {
     appendLog(state, `Defense grid cleared ${regular} hostile${regular > 1 ? "s" : ""}.`, "combat");
   }
@@ -335,9 +344,11 @@ export function stepZapperFire(state: GameState) {
     let bestTargetKind: "agent" | "turret" | "scout" | "sentinel" = "agent";
     let bestX = 0;
     let bestY = 0;
+    // 4.16 - a zapper in smoke cannot pick out a worker; structures are still fair game.
+    const blind = inSmoke(state, enemy.x, enemy.y);
 
     for (const agent of state.agents) {
-      if (!agent.active) continue;
+      if (blind || !agent.active) continue;
       if (agent.corrupted || agent.rebootTicks > 0) continue;
       const d = dist(agent.x, agent.y, enemy.x, enemy.y);
       if (d < ZAPPER.firingRange && d < bestDist) {
@@ -416,6 +427,8 @@ export function stepCombat(state: GameState) {
 
   for (const enemy of state.enemies) {
     if (enemy.kind !== "sapper" || enemy.hp <= 0) continue;
+    // 4.16 - a sapper in smoke does not see the worker it would blow up on.
+    if (inSmoke(state, enemy.x, enemy.y)) continue;
 
     const nearWorker = state.agents.some(
       (agent) =>
@@ -431,6 +444,8 @@ export function stepCombat(state: GameState) {
         // 3.1.0: route sapper explosion through damageWorker funnel so
         // clamp/flash/panic bookkeeping lives in one place and the
         // corrupted/reboot guard cannot be forgotten at the callsite.
+        // 4.13 - a worker that is off-field takes no blast, so it must not spend a dodge or a charge on one.
+        if (agent.active && !agent.corrupted && agent.rebootTicks <= 0 && avoidsHit(state, agent)) continue;
         damageWorker(agent, ENEMY_SPECIAL.sapper.explosionDamage);
         // 3.1.3 audit follow-up: if the blast dropped the worker to 0 HP,
         // kick off reboot here. Previously this relied on the contact-damage
@@ -465,14 +480,23 @@ export function stepCombat(state: GameState) {
     // 3.0.0 Step 7: corrupted workers are immune to enemy contact damage.
     // Only sentinel cleanse attacks (in stepSentinels) can reduce their HP.
     if (agent.corrupted || agent.rebootTicks > 0) return;
-    const attackers = state.enemies.filter(
+    let attackers = state.enemies.filter(
       (enemy) =>
         enemy.hp > 0 &&
         enemy.role !== "corruptor" &&
-        dist(enemy.x, enemy.y, agent.x, agent.y) < COMBAT.detectionRadius
+        dist(enemy.x, enemy.y, agent.x, agent.y) < COMBAT.detectionRadius &&
+        // 4.16 - an enemy in smoke cannot land a hit on a worker.
+        !inSmoke(state, enemy.x, enemy.y)
     );
 
     if (!attackers.length) return;
+    // 4.17 - the Shock Prod jolts everything in contact, whether or not the hit below lands.
+    shockAttackers(state, agent, attackers);
+    // 4.20.1 - an enemy the jolt just killed does not get its hit in, and costs no dodge or shield.
+    attackers = attackers.filter((enemy) => enemy.hp > 0);
+    if (!attackers.length) return;
+    // 4.13 / 4.14 / 4.16 - Dodge Jets, the Pack Shield or an Auto Smoke Bomb: the hit does nothing.
+    if (avoidsHit(state, agent)) return;
 
     const rawIncoming = attackers.reduce((sum, enemy) => sum + ENEMY_CONTACT_DAMAGE[enemy.kind], 0);
     const mitigation = attackers.reduce((sum, enemy) => {

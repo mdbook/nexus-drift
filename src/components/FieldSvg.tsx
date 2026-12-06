@@ -1,5 +1,6 @@
 import {
   memo,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -10,15 +11,48 @@ import {
 } from "react";
 import { useReducedMotion } from "framer-motion";
 import { WORLD_H, WORLD_W } from "@/game/constants";
-import { LEAD_GESTURE, MISSILE_SILO, SCOUT_HP, SENTINEL, SENTINEL_HP, WORKER_LEAD } from "@/game/balance";
+import {
+  ENEMY_SPECIAL,
+  HAULING,
+  LEAD_GESTURE,
+  MISSILE_SILO,
+  NEXUS_PULSE,
+  SCOUT_HP,
+  SENTINEL,
+  SENTINEL_HP,
+  WORKER_DEFENSE,
+  WORKER_LEAD,
+} from "@/game/balance";
+import { cloakAlpha } from "@/lib/enemyCloak";
+import { HeadingTracker } from "@/lib/enemyHeading";
+import { WorkerHeadingTracker } from "@/lib/workerHeading";
+import { DefenderPoseTracker, angleToDeg, type DefenderPoses } from "@/lib/defenderPose";
+import { REST_POSE, WORKER_HULL, WORKER_OUTLINE } from "@/lib/workerMotion";
 import { shouldEnterLeadMode } from "@/lib/leadGesture";
+import { useValueStore, type ValueStore } from "@/lib/valueStore";
 import { AGENT_STYLE, ENEMY_STYLE, NODE_STYLE } from "@/game/data";
-import type { DerivedState, GameState } from "@/game/types";
+import { NodeBody, NodeFx } from "@/components/NodeSprite";
+import { nodePieces } from "@/lib/nodeMotion";
+import type { DerivedState, GameState, ResourceNode } from "@/game/types";
+import { CARGO_KEYS } from "@/game/factories";
 import { isCloaked } from "@/game/enemyUtils";
+import { EnemyBody, EnemyWreck, WardenGrip } from "@/components/EnemySprite";
+import { WorkerBody } from "@/components/WorkerSprite";
+import { LostDroneBody, TarSplat, TouristBody, TurretShot, ZapperBolt } from "@/components/FieldEffects";
+import {
+  MISSILE_GOLD,
+  MISSILE_PAINT,
+  SCOUT_PAINT,
+  SENTINEL_PAINT,
+  SENTINEL_RETREAT,
+  SILO_PAINT,
+  TURRET_PAINT,
+} from "@/lib/defenderMotion";
+import { MissileBody, ScoutBody, SentinelBody, SiloBody, TurretBody } from "@/components/DefenderSprite";
 import { isPriorityMarked, isSuggestionHonored } from "@/game/interactions";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { useCoarsePointer } from "@/hooks/useCoarsePointer";
-import { clamp, elapsedTicks } from "@/game/utils";
+import { clamp, dayFactor as dayFactorAt, elapsedTicks } from "@/game/utils";
 
 const SPAWN_FADE_TICKS = 20;
 const DEATH_FADE_TICKS = 18;
@@ -46,21 +80,6 @@ function despawnAlpha(currentTick: number, spawnTick: number, despawnAt: number)
   const remaining = lifespan - elapsed;
   if (remaining > DESPAWN_WARN_TICKS) return 1;
   return clamp(remaining / DESPAWN_WARN_TICKS, 0, 1);
-}
-
-/**
- * SVG hex polygon points helper. Hoisted to module scope so the allocation
- * doesn't happen per-worker per-render — the per-agent loop runs O(agents)
- * times every tick.
- */
-function hexPoints(cx: number, cy: number, r: number): string {
-  let out = "";
-  for (let i = 0; i < 6; i++) {
-    const a = (Math.PI / 3) * i - Math.PI / 6;
-    out += `${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`;
-    if (i < 5) out += " ";
-  }
-  return out;
 }
 
 /** Viewport coordinates for anchoring an inspect popover next to the click. */
@@ -93,6 +112,8 @@ type FieldSvgProps = {
   game: GameState;
   derived: DerivedState;
   interactions?: FieldInteractionHandlers;
+  /** Worker the player picked to send; drawn with a selection ring until they tap a node. */
+  pickedWorkerId?: number | null;
 };
 
 const CITY_PALETTE = [
@@ -215,7 +236,7 @@ type DistrictBuilding = {
   turretIndex: number;
 };
 
-type DistrictRenderData = {
+export type DistrictRenderData = {
   progress: number;
   stage: number;
   buildProgress: number;
@@ -237,7 +258,8 @@ function seededNoise(seed: number, salt: number) {
   return value - Math.floor(value);
 }
 
-function buildDistrict(seed: number, turretXs: number[]) {
+// eslint-disable-next-line react-refresh/only-export-components -- exported for the district markup test
+export function buildDistrict(seed: number, turretXs: number[]) {
   const buildings: DistrictBuilding[] = [];
   let index = 0;
 
@@ -323,8 +345,45 @@ function buildDistrict(seed: number, turretXs: number[]) {
   return buildings.sort((a, b) => a.x - b.x);
 }
 
-function renderHomeDistrict(
-  game: GameState,
+// Solid skyline colours. The palette keeps the per-building accent hue (teal, mint, amber, pink, lilac);
+// each entry is flattened to opaque colours so no building is see-through.
+const CITY_HULLS = ["#16324f", "#1b446e", "#12283f"];
+const CITY_HULL_SIDE = ["#102841", "#16385a", "#0d2034"];
+const CITY_HULL_ROOF = "#244f7c";
+const CITY_GROUND = "#12283f";
+const CITY_DARK_WINDOW = "#0c1d31";
+
+function flatten(color: string, toward: [number, number, number], amount: number) {
+  const [r, g, b] = (color.match(/[\d.]+/g) ?? ["127", "222", "255"]).slice(0, 3).map(Number);
+  const mix = (v: number, t: number) => Math.round(v + (t - v) * amount);
+  return `rgb(${mix(r, toward[0])},${mix(g, toward[1])},${mix(b, toward[2])})`;
+}
+
+const CITY_SOLID = CITY_PALETTE.map((p) => ({
+  edge: flatten(p.stroke, [27, 68, 110], 0.2),
+  trim: flatten(p.stroke, [27, 68, 110], 0.45),
+  window: flatten(p.stroke, [27, 68, 110], 0.1),
+  lamp: flatten(p.accent, [27, 68, 110], 0.05),
+}));
+
+/** Rounded-rect outline as path data, so a whole building's outlines draw as one element. */
+function rectPath(x: number, y: number, w: number, h: number, r: number) {
+  const k = Math.min(r, w / 2, h / 2);
+  const f = (n: number) => +n.toFixed(2);
+  return (
+    `M${f(x + k)} ${f(y)}H${f(x + w - k)}Q${f(x + w)} ${f(y)} ${f(x + w)} ${f(y + k)}V${f(y + h)}` +
+    `H${f(x)}V${f(y + k)}Q${f(x)} ${f(y)} ${f(x + k)} ${f(y)}Z`
+  );
+}
+
+function windowPath(x: number, y: number, w: number, h: number) {
+  const f = (n: number) => +n.toFixed(2);
+  return `M${f(x)} ${f(y)}h${f(w)}v${h}h${f(-w)}z`;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components -- exported for the district markup test
+export function renderHomeDistrict(
+  citySeed: number,
   district: DistrictRenderData | null,
   dayFactor: number,
   paletteDrift: number
@@ -336,7 +395,6 @@ function renderHomeDistrict(
     stage,
     buildProgress,
     chromatic,
-    districtOpacity,
     activeTurretXs,
     activeBuildings,
     sequentialCursor,
@@ -346,225 +404,201 @@ function renderHomeDistrict(
     activePalette,
   } = district;
   const towerScale = 0.76 + stage * 0.08;
+  const GROUND = 552;
+  // Lit share of windows: most at night, fewer by day. dayFactor is 0 at midnight, 1 at noon.
+  const litShare = 0.3 + 0.5 * (1 - dayFactor);
+
+  const progressAt = (index: number) =>
+    buildProgress >= 1
+      ? 1
+      : index < fullyBuiltCount
+        ? 1
+        : index === activeBuildIndex
+          ? clamp(sequentialCursor - fullyBuiltCount, 0, 1)
+          : 0;
+  const paletteAt = (base: number, index: number) =>
+    chromatic
+      ? Math.floor((base + paletteDrift + index) % activePalette.length)
+      : base % activePalette.length;
+
+  const platformFrom = Math.min(
+    ...activeBuildings.map((b) => b.x - b.sidecarWidth),
+    ...activeTurretXs.map((x) => x - 46)
+  );
+  const platformTo = Math.max(
+    ...activeBuildings.map((b) => b.x + b.width),
+    ...activeTurretXs.map((x) => x + 46)
+  );
 
   return (
     <g>
-      {activeTurretXs.map((turretX, index) => (
-        <g key={`district-zone-${turretX}`}>
-          <ellipse
-            cx={turretX}
-            cy="552"
-            rx={78 + index * 6}
-            ry="20"
-            fill="rgba(105, 210, 255, 0.06)"
-            stroke="rgba(150, 235, 255, 0.14)"
-            strokeWidth="1"
-          />
-          <path
-            d={`M ${turretX - 88} 558 C ${turretX - 36} 538, ${turretX + 34} 538, ${turretX + 88} 558`}
-            fill="none"
-            stroke="rgba(130, 220, 255, 0.14)"
-            strokeWidth="1.1"
-            strokeDasharray="4 7"
-          />
-        </g>
-      ))}
-
-      <path
-        d="M130 555 L170 538 L220 548 L290 520 L352 532 L426 505 L500 520 L572 486 L635 498 L708 466 L790 494 L858 478 L888 495"
-        fill="none"
-        stroke={`rgba(120,220,255,${(0.08 + stage * 0.022).toFixed(2)})`}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M122 566 L164 549 L222 558 L286 530 L352 542 L430 515 L500 530 L572 497 L634 508 L708 477 L790 505 L858 488 L894 504"
-        fill="none"
-        stroke={`rgba(170,255,215,${(0.06 + stage * 0.018).toFixed(2)})`}
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+      <rect
+        x={platformFrom - 8}
+        y={GROUND}
+        width={platformTo - platformFrom + 16}
+        height="6"
+        rx="1.5"
+        fill={CITY_GROUND}
+        stroke={CITY_SOLID[0].edge}
+        strokeWidth="1"
       />
 
       {Array.from({ length: districtSpines }, (_, index) => {
         const lane = activeTurretXs[index % activeTurretXs.length] ?? 500;
-        const rawOffset = (seededNoise(game.citySeed, 420 + index) - 0.5) * 110;
+        const rawOffset = (seededNoise(citySeed, 420 + index) - 0.5) * 110;
         const laneOffset = Math.abs(rawOffset) < 42 ? (rawOffset < 0 ? -42 : 42) : rawOffset;
         const x = lane + laneOffset;
         const towerHeight =
-          (20 + seededNoise(game.citySeed, 450 + index) * 18 + index * 4 + progress * 10) * towerScale;
-        const y = 548 - towerHeight;
-        const palette =
-          activePalette[
-            chromatic
-              ? Math.floor((index * 1.7 + paletteDrift + index * 0.6) % activePalette.length)
-              : index % activePalette.length
-          ];
+          (20 + seededNoise(citySeed, 450 + index) * 18 + index * 4 + progress * 10) * towerScale;
+        const y = GROUND - towerHeight;
+        const solid =
+          CITY_SOLID[paletteAt(Math.floor(index * 1.7), Math.floor(index * 0.6)) % CITY_SOLID.length];
         return (
-          <g key={`spire-${index}`} opacity={districtOpacity * 0.72}>
-            <line
-              x1={x}
-              y1="552"
-              x2={x}
-              y2={y + 8}
-              stroke={palette.stroke}
-              strokeWidth="1.5"
-              opacity={0.45}
-            />
-            <circle cx={x} cy={y} r={3 + (index % 2)} fill={palette.accent} />
-            <circle cx={x} cy={y} r={9 + (index % 3) * 2} fill={palette.fill} />
+          <g key={`spire-${index}`}>
+            <line x1={x} y1={GROUND} x2={x} y2={y} stroke={solid.trim} strokeWidth="1.5" />
+            <circle cx={x} cy={y} r={2.2 + (index % 2) * 0.6} fill={solid.lamp} />
           </g>
         );
       })}
 
       {activeBuildings.map((building, index) => {
-        const buildingProgress =
-          buildProgress >= 1
-            ? 1
-            : index < fullyBuiltCount
-              ? 1
-              : index === activeBuildIndex
-                ? clamp(sequentialCursor - fullyBuiltCount, 0, 1)
-                : 0;
-        if (buildingProgress <= 0.001) return null;
+        if (!building.bridge || progressAt(index) < 1 || index === activeBuildings.length - 1) return null;
+        const nextBuilding = activeBuildings[index + 1];
+        if (progressAt(index + 1) < 1 || building.turretIndex !== nextBuilding.turretIndex) return null;
+        const startY = GROUND - building.baseHeight * 0.46;
+        const endY = GROUND - nextBuilding.baseHeight * 0.42;
+        const edge = CITY_SOLID[paletteAt(building.paletteIndex, index * 0.85) % CITY_SOLID.length].edge;
+        return (
+          <path
+            key={`bridge-${building.x}`}
+            d={`M ${building.x + building.width - 2} ${startY} C ${building.x + building.width + 10} ${startY - 6}, ${nextBuilding.x - 10} ${endY - 6}, ${nextBuilding.x + 2} ${endY}`}
+            fill="none"
+            stroke={edge}
+            strokeWidth="1.6"
+          />
+        );
+      })}
 
-        const revealProgress = clamp(buildingProgress, 0, 1);
-        const grownHeightFactor = 0.08 + revealProgress * 0.92;
-        const height = building.baseHeight * grownHeightFactor;
-        const y = 552 - height;
-        const lightRows = Math.max(1, Math.floor(height / 11));
-        const palette =
-          activePalette[
-            chromatic
-              ? Math.floor((building.paletteIndex + paletteDrift + index * 0.85) % activePalette.length)
-              : building.paletteIndex % activePalette.length
-          ];
-        const insetWidth = Math.max(6, building.width - building.inset * 2);
+      {activeBuildings.map((building, index) => {
+        const revealProgress = clamp(progressAt(index), 0, 1);
+        if (revealProgress <= 0.001) return null;
+
+        const height = building.baseHeight * (0.08 + revealProgress * 0.92);
+        const y = GROUND - height;
+        const solid = CITY_SOLID[paletteAt(building.paletteIndex, index * 0.85) % CITY_SOLID.length];
+        const hullIndex = (building.paletteIndex + building.bodyStyle) % CITY_HULLS.length;
+        const radius = building.bodyStyle === 0 ? 4 : building.bodyStyle === 3 ? 3 : 1.5;
+        const hasCrown = building.bodyStyle >= 2 && revealProgress >= 0.55;
         const crownWidth = Math.max(6, building.width * building.crownWidth);
         const crownX = building.x + (building.width - crownWidth) / 2;
-        const crownY = y - building.crownHeight * revealProgress;
-        const sidecarX = building.sidecarWidth > 0 ? building.x - building.sidecarWidth + 2 : building.x;
-        const bodyGlow = (building.bodyStyle === 3 ? 0.22 : 0.12) * (0.35 + revealProgress * 0.65);
+        const crownHeight = building.crownHeight * revealProgress;
+        const roofY = hasCrown ? y - crownHeight : y;
+        const hasAnnex = building.bodyStyle === 3 && building.sidecarWidth > 0 && revealProgress >= 0.68;
+        const annexY = y + Math.max(10, height * 0.35);
+        const annexX = building.x - building.sidecarWidth;
+
+        // Windows: one path for the lit ones, one for the dark ones.
+        let lit = "";
+        let dark = "";
+        const addWindows = (
+          x0: number,
+          x1: number,
+          top: number,
+          bottom: number,
+          cols: number,
+          salt: number
+        ) => {
+          const cw = (x1 - x0) / cols;
+          const ww = Math.max(2.4, cw - 2.6);
+          const rows = Math.max(0, Math.floor((bottom - top - 1) / 9));
+          for (let row = 0; row < rows; row += 1) {
+            for (let col = 0; col < cols; col += 1) {
+              const on = seededNoise(citySeed, index * 97 + salt + row * 7 + col * 3) < litShare;
+              const piece = windowPath(x0 + col * cw + 1.3, top + row * 9, ww, 4);
+              if (on) lit += piece;
+              else dark += piece;
+            }
+          }
+        };
+        const cols = Math.max(1, Math.min(4, Math.floor((building.width - 5) / 7)));
+        addWindows(building.x + 3, building.x + building.width - 3, y + 6, GROUND - 3, cols, 0);
+        if (hasAnnex) addWindows(annexX + 2, building.x - 2, annexY + 4, GROUND - 3, 1, 500);
+
+        const outline =
+          rectPath(building.x, y, building.width, height, radius) +
+          (hasCrown ? rectPath(crownX, roofY, crownWidth, crownHeight, 1.5) : "") +
+          (hasAnnex ? rectPath(annexX, annexY, building.sidecarWidth, GROUND - annexY, 1.5) : "");
+
+        const mastTop = roofY - 8 - building.unlockStage * 2;
+        const hasMast = building.width >= 18 && revealProgress >= 0.6;
+        const roofLights = revealProgress >= 0.78 ? building.beaconCount - (hasMast ? 1 : 0) : 0;
         return (
           <g key={`building-${building.x}`}>
-            <rect
-              x={building.x - 3}
-              y={y - 6}
-              width={building.width + 6}
-              height={height + 10}
-              rx="6"
-              fill={palette.fill}
-              opacity={bodyGlow}
-            />
+            {hasAnnex && (
+              <rect
+                x={annexX}
+                y={annexY}
+                width={building.sidecarWidth}
+                height={GROUND - annexY}
+                rx="1.5"
+                fill={CITY_HULL_SIDE[hullIndex]}
+              />
+            )}
             <rect
               x={building.x}
               y={y}
               width={building.width}
               height={height}
-              rx="4"
-              fill="rgba(18,34,56,0.74)"
-              stroke={palette.stroke}
-              strokeWidth="1"
-              opacity={districtOpacity * (0.38 + revealProgress * 0.62)}
+              rx={radius}
+              fill={CITY_HULLS[hullIndex]}
             />
             <rect
-              x={building.x + building.inset}
-              y={y + 2}
-              width={insetWidth}
-              height={Math.max(4, height * 0.22)}
-              rx="3"
-              fill={palette.fill}
-              opacity={0.28 + revealProgress * 0.37}
+              x={building.x + building.width * 0.7}
+              y={y + 1}
+              width={building.width * 0.3 - 1}
+              height={Math.max(1, height - 2)}
+              fill={CITY_HULL_SIDE[hullIndex]}
             />
             {building.bodyStyle >= 1 && revealProgress >= 0.35 && (
-              <rect
-                x={building.x + 3}
-                y={y + Math.max(8, height * 0.3)}
-                width={Math.max(5, building.width - 6)}
-                height={Math.max(5, height * 0.12)}
-                rx="2"
-                fill="rgba(255,255,255,0.04)"
-                stroke={palette.stroke}
-                strokeWidth="0.8"
-                opacity={0.55}
-              />
+              <rect x={building.x + 1} y={y + 1} width={building.width - 2} height="3" fill={solid.trim} />
             )}
-            {building.bodyStyle >= 2 && revealProgress >= 0.55 && (
+            {hasCrown && (
               <rect
                 x={crownX}
-                y={crownY}
+                y={roofY}
                 width={crownWidth}
-                height={building.crownHeight * revealProgress}
-                rx="3"
-                fill="rgba(20,40,62,0.86)"
-                stroke={palette.accent}
-                strokeWidth="0.9"
-                opacity={0.8}
+                height={crownHeight}
+                rx="1.5"
+                fill={CITY_HULL_ROOF}
               />
             )}
-            {building.bodyStyle === 3 && building.sidecarWidth > 0 && revealProgress >= 0.68 && (
-              <rect
-                x={sidecarX}
-                y={y + Math.max(10, height * 0.22)}
-                width={building.sidecarWidth}
-                height={Math.max(12, height * 0.44)}
-                rx="3"
-                fill="rgba(16,30,48,0.74)"
-                stroke={palette.stroke}
-                strokeWidth="0.9"
-                opacity={0.78}
-              />
-            )}
-            {Array.from({ length: Math.max(1, Math.floor(lightRows * revealProgress)) }, (_, lightIndex) => (
-              <g key={`window-${index}-${lightIndex}`}>
-                {Array.from({ length: building.windowColumns }, (_, columnIndex) => {
-                  const gutter = (building.width - 8) / building.windowColumns;
-                  const windowWidth = Math.max(2.2, gutter - 3);
-                  const wx = building.x + 4 + columnIndex * gutter;
-                  const wy = y + 8 + lightIndex * 10;
-                  return (
-                    <rect
-                      key={`window-${index}-${lightIndex}-${columnIndex}`}
-                      x={wx}
-                      y={wy}
-                      width={windowWidth}
-                      height="2"
-                      rx="1"
-                      fill={lightIndex % 2 === 0 ? palette.accent : palette.stroke}
-                      opacity={
-                        (0.4 + ((columnIndex + lightIndex) % 3) * 0.08) *
-                        revealProgress *
-                        (0.15 + dayFactor * 0.85)
-                      }
-                    />
-                  );
-                })}
-              </g>
-            ))}
-            {building.width >= 18 && revealProgress >= 0.6 && (
+            {dark && <path d={dark} fill={CITY_DARK_WINDOW} />}
+            {lit && <path d={lit} fill={solid.window} />}
+            {hasMast && (
               <line
                 x1={building.x + building.width / 2}
-                y1={crownY + (building.bodyStyle >= 2 ? 0 : building.crownHeight)}
+                y1={roofY}
                 x2={building.x + building.width / 2}
-                y2={crownY - 8 - building.unlockStage * 2}
-                stroke={palette.accent}
+                y2={mastTop}
+                stroke={solid.edge}
                 strokeWidth="1"
-                opacity={0.6}
               />
             )}
-            {Array.from({ length: revealProgress >= 0.78 ? building.beaconCount : 0 }, (_, beaconIndex) => {
-              const bx =
-                building.x + 4 + ((building.width - 8) * beaconIndex) / Math.max(1, building.beaconCount - 1);
-              const by = crownY - 6 - beaconIndex * 2;
+            <path d={outline} fill="none" stroke={solid.edge} strokeWidth="1" strokeLinejoin="round" />
+            {hasMast && revealProgress >= 0.78 && (
+              <circle cx={building.x + building.width / 2} cy={mastTop} r="1.6" fill={solid.lamp} />
+            )}
+            {Array.from({ length: Math.max(0, roofLights) }, (_, lightIndex) => {
+              const lx = building.x + 3 + (lightIndex % 2) * (building.width - 8);
+              const onCrown = hasCrown && lx + 2 > crownX && lx < crownX + crownWidth;
               return (
-                <circle
-                  key={`beacon-${index}-${beaconIndex}`}
-                  cx={bx}
-                  cy={by}
-                  r="1.3"
-                  fill={palette.accent}
-                  opacity={0.88}
+                <rect
+                  key={`beacon-${index}-${lightIndex}`}
+                  x={lx}
+                  y={(onCrown ? roofY : y) - 2.4 - 0.01}
+                  width="2.4"
+                  height="2.4"
+                  fill={solid.lamp}
                 />
               );
             })}
@@ -572,78 +606,426 @@ function renderHomeDistrict(
         );
       })}
 
-      {stage >= 2 && (
-        <g opacity={0.48 + progress * 0.16}>
-          <path
-            d="M252 552 C320 542, 390 532, 458 520 S602 504, 742 490"
-            fill="none"
-            stroke="rgba(110,215,255,0.4)"
-            strokeWidth="2"
-            strokeDasharray="6 7"
-          />
-          <path
-            d="M246 560 C318 550, 386 541, 460 528 S603 512, 748 500"
-            fill="none"
-            stroke="rgba(154,255,210,0.28)"
-            strokeWidth="1.4"
-            strokeDasharray="4 8"
-          />
-        </g>
-      )}
-
-      {activeBuildings.map((building, index) => {
-        const buildingProgress =
-          buildProgress >= 1
-            ? 1
-            : index < fullyBuiltCount
-              ? 1
-              : index === activeBuildIndex
-                ? clamp(sequentialCursor - fullyBuiltCount, 0, 1)
-                : 0;
-        if (!building.bridge || buildingProgress < 1 || index === activeBuildings.length - 1) return null;
-        const nextBuilding = activeBuildings[index + 1];
-        const nextProgress =
-          buildProgress >= 1
-            ? 1
-            : index + 1 < fullyBuiltCount
-              ? 1
-              : index + 1 === activeBuildIndex
-                ? clamp(sequentialCursor - fullyBuiltCount, 0, 1)
-                : 0;
-        if (nextProgress < 1) return null;
-        const startY = 552 - building.baseHeight * 0.46;
-        const endY = 552 - nextBuilding.baseHeight * 0.42;
-        if (building.turretIndex !== nextBuilding.turretIndex) return null;
-        return (
-          <path
-            key={`bridge-${building.x}`}
-            d={`M ${building.x + building.width - 2} ${startY} C ${building.x + building.width + 10} ${startY - 6}, ${nextBuilding.x - 10} ${endY - 6}, ${nextBuilding.x + 2} ${endY}`}
-            fill="none"
-            stroke="rgba(165,235,255,0.24)"
-            strokeWidth="1"
-            strokeDasharray="3 4"
-            opacity="0.75"
-          />
-        );
-      })}
-
       {stage >= 4 && (
-        <g opacity={0.68}>
+        <g>
           <path
             d="M686 458 L700 438 L714 458 Z"
-            fill="rgba(180,248,255,0.8)"
-            stroke="rgba(220,250,255,0.9)"
+            fill={CITY_HULL_ROOF}
+            stroke={CITY_SOLID[0].edge}
             strokeWidth="1"
           />
-          <circle cx="700" cy="430" r="5" fill="rgba(214,255,225,0.92)" />
-          <circle cx="700" cy="430" r="16" fill="rgba(120,220,255,0.12)" />
+          <circle cx="700" cy="430" r="3.4" fill={CITY_SOLID[0].lamp} />
         </g>
       )}
     </g>
   );
 }
 
-function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
+function onSvgActivate(event: ReactKeyboardEvent<SVGElement>, handler?: () => void) {
+  if (!handler) return;
+  if (event.key !== "Enter" && event.key !== " ") return;
+
+  event.preventDefault();
+  handler();
+}
+
+type FieldDefendersProps = {
+  turrets: GameState["turrets"];
+  missileSilos: GameState["missileSilos"];
+  poses: DefenderPoses;
+  tick: number;
+  /** The frame clock, a fractional tick. */
+  t: number;
+  activeTurrets: number;
+  missileLauncherLevel: number;
+  lowFxMode: boolean;
+  prefersReducedMotion: boolean;
+};
+
+const TURRET_BROKEN_PAINT = { hull: "#3c2832", outline: "#b85a5a", accent: "#b45050" };
+const SCOUT_RETREAT_PAINT = { hull: "#7c3a1a", outline: "#ffb478", accent: "#ffb478" };
+
+/**
+ * Turrets and silos. Their bodies animate between sim ticks (aim easing,
+ * recoil, the silo doors), so unlike `FieldStructures` this group redraws
+ * every frame; it is only a handful of units. Nodes stay in the memoised group.
+ */
+function FieldDefenders({
+  turrets,
+  missileSilos,
+  poses,
+  tick,
+  t,
+  activeTurrets,
+  missileLauncherLevel,
+  lowFxMode,
+  prefersReducedMotion,
+}: FieldDefendersProps) {
+  return (
+    <>
+      {turrets.map((turret, index) => {
+        const live = index < activeTurrets;
+        if (!live) {
+          return (
+            <g key={turret.id}>
+              <circle cx={turret.x} cy={turret.y} r="16" fill="rgba(255,255,255,0.05)" />
+              <circle
+                cx={turret.x}
+                cy={turret.y}
+                r="6"
+                fill="rgba(255,255,255,0.08)"
+                stroke="rgba(255,255,255,0.15)"
+              />
+            </g>
+          );
+        }
+
+        const turretDisabled = turret.disabledTicks > 0;
+        const turretBroken = turret.brokenTicks > 0;
+        const disablePulse = 0.3 + Math.sin(tick / 5) * 0.2;
+        // 3.0.0: damageTicks drives a brief red flash after any structural
+        // hit; brokenTicks drives the longer cracked-sprite downtime.
+        const damageFlash =
+          !turretBroken && turret.damageTicks > 0 ? Math.min(0.85, turret.damageTicks / 12) : 0;
+        const hpPct = turret.maxHp > 0 ? clamp(turret.hp / turret.maxHp, 0, 1) : 1;
+        const showHpBar = !turretBroken && hpPct < 1 - 1e-3;
+        const groupFilter = turretBroken
+          ? "grayscale(1) brightness(0.55)"
+          : turretDisabled
+            ? "grayscale(1)"
+            : undefined;
+        const pose = poses.turrets.get(turret.id);
+        return (
+          <g key={turret.id} style={groupFilter ? { filter: groupFilter } : undefined}>
+            {!turretBroken && (
+              <circle
+                cx={turret.x}
+                cy={turret.y}
+                r={turret.range}
+                fill="none"
+                stroke="rgba(80,200,255,0.07)"
+                strokeDasharray="7 9"
+              />
+            )}
+            {turretDisabled && !turretBroken && (
+              <circle
+                cx={turret.x}
+                cy={turret.y}
+                r="26"
+                fill="none"
+                stroke={`rgba(255,120,40,${disablePulse.toFixed(2)})`}
+                strokeWidth="2.5"
+              />
+            )}
+            {damageFlash > 0 && (
+              <circle
+                cx={turret.x}
+                cy={turret.y}
+                r="24"
+                fill="none"
+                stroke={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                strokeWidth="2"
+              />
+            )}
+            <g transform={`translate(${turret.x} ${turret.y})`}>
+              <TurretBody
+                {...(turretBroken ? TURRET_BROKEN_PAINT : TURRET_PAINT)}
+                aim={pose?.aim ?? angleToDeg(turret.angle)}
+                sinceShot={pose?.sinceShot ?? 1000}
+                t={t}
+                still={turretBroken || prefersReducedMotion}
+              />
+            </g>
+            {turretBroken && !lowFxMode && (
+              <>
+                <line
+                  x1={turret.x - 10}
+                  y1={turret.y - 8}
+                  x2={turret.x + 6}
+                  y2={turret.y + 4}
+                  stroke="rgba(255,160,160,0.75)"
+                  strokeWidth="1.3"
+                />
+                <line
+                  x1={turret.x - 3}
+                  y1={turret.y + 9}
+                  x2={turret.x + 11}
+                  y2={turret.y - 4}
+                  stroke="rgba(255,200,200,0.55)"
+                  strokeWidth="1.1"
+                />
+              </>
+            )}
+            {showHpBar && (
+              <>
+                <rect
+                  x={turret.x - 16}
+                  y={turret.y + 29}
+                  rx="2"
+                  ry="2"
+                  width="32"
+                  height="3"
+                  fill="rgba(0,0,0,0.45)"
+                />
+                <rect
+                  x={turret.x - 16}
+                  y={turret.y + 29}
+                  rx="2"
+                  ry="2"
+                  width={32 * hpPct}
+                  height="3"
+                  fill={hpPct < 0.3 ? "rgba(255,120,120,0.9)" : "rgba(160,235,255,0.85)"}
+                />
+              </>
+            )}
+          </g>
+        );
+      })}
+
+      {/* 3.0.0 Step 5 — missile silos. The body reads everything off the cooldown. */}
+      {missileSilos.map((silo) => {
+        const siloAlpha = silo.active ? 1 : 0.22;
+        const pose = poses.silos.get(silo.id);
+        return (
+          <g key={silo.id} opacity={siloAlpha}>
+            {/* Range ring — only when active. 3.1.3: silo range now scales
+                  with missileLauncher upgrade level, so compute it inline rather
+                  than rendering the static base. */}
+            {silo.active && (
+              <circle
+                cx={silo.x}
+                cy={silo.y}
+                r={MISSILE_SILO.rangeBase + missileLauncherLevel * MISSILE_SILO.rangePerLevel}
+                fill="none"
+                stroke="rgba(255,100,0,0.04)"
+                strokeDasharray="12 16"
+              />
+            )}
+            <g transform={`translate(${silo.x} ${silo.y})`}>
+              <SiloBody
+                {...SILO_PAINT}
+                aim={pose?.aim ?? angleToDeg(silo.angle)}
+                cooldown={silo.active ? silo.cooldown : MISSILE_SILO.fireIntervalTicks}
+                interval={MISSILE_SILO.fireIntervalTicks}
+                still={!silo.active || prefersReducedMotion}
+              />
+            </g>
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+type FieldStructuresProps = {
+  nodes: GameState["nodes"];
+  tick: number;
+  lowFxMode: boolean;
+  coarsePointer: boolean;
+  onNodeClick?: (nodeId: number) => void;
+  onPulse: (x: number, y: number, startTick: number) => void;
+};
+
+/**
+ * Nodes. They only change on a sim tick, so the frames drawn between ticks
+ * (which move units alone) skip this whole group.
+ */
+const FieldStructures = memo(function FieldStructures({
+  nodes,
+  tick,
+  lowFxMode,
+  coarsePointer,
+  onNodeClick,
+  onPulse,
+}: FieldStructuresProps) {
+  const nodeInteractive = Boolean(onNodeClick);
+  return (
+    <>
+      {nodes.map((node) => {
+        const hpPct = clamp((node.hp / node.maxHp) * 100, 0, 100);
+        const minedPct = clamp(1 - node.hp / node.maxHp, 0, 1);
+        const recentWorkAlpha = clamp(node.workTicks / 120, 0, 1);
+        const hpBarX = node.x - 22;
+        const hpBarY = node.y + node.size + 10;
+        const hpBarWidth = 44;
+        const hpWidth = (hpBarWidth * hpPct) / 100;
+        const minedWidth = hpBarWidth * minedPct;
+        const showRecentWork = minedWidth > 1.5 && recentWorkAlpha > 0.02;
+        const corruptionPct = clamp(node.corruption, 0, 100);
+        const toxicGlow = node.corruption > 0 ? 0.1 + node.corruption / 200 : 0;
+        const nodeAlpha = nodeFade(node, tick);
+
+        const nodeClick = () => {
+          onNodeClick?.(node.id);
+          onPulse(node.x, node.y, tick);
+        };
+        const nodeProps = nodeInteractive
+          ? {
+              role: "button" as const,
+              tabIndex: 0,
+              "aria-label": `Suggest a worker mine the ${node.kind} node`,
+              onClick: nodeClick,
+              onKeyDown: (event: ReactKeyboardEvent<SVGElement>) => onSvgActivate(event, nodeClick),
+              style: { cursor: "pointer" as const },
+            }
+          : {};
+
+        return (
+          <g key={node.id} opacity={nodeAlpha} {...nodeProps}>
+            {nodeInteractive && (
+              <circle
+                cx={node.x}
+                cy={node.y}
+                r={coarsePointer ? node.size + 22 : node.size + 10}
+                fill="rgba(0,0,0,0.001)"
+              />
+            )}
+            {node.corruption > 0 && (
+              <>
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={node.size + 22}
+                  fill="rgba(160,50,255,0.22)"
+                  opacity={toxicGlow * 1.4}
+                />
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={node.size + 8}
+                  fill="none"
+                  stroke={`rgba(200,80,255,${(toxicGlow * 1.8).toFixed(2)})`}
+                  strokeWidth="1.5"
+                />
+              </>
+            )}
+            <g transform={`translate(${node.x} ${node.y})`}>
+              <NodeBody
+                kind={node.kind}
+                size={node.size}
+                seed={nodeSeed(node)}
+                pieces={nodePieces(node.kind, node.hp / node.maxHp)}
+                blighted={node.corrupted}
+              />
+            </g>
+            <rect
+              x={hpBarX}
+              y={hpBarY}
+              rx="4"
+              ry="4"
+              width={hpBarWidth}
+              height="5"
+              fill="rgba(255,255,255,0.12)"
+            />
+            {showRecentWork && (
+              <rect
+                x={hpBarX + hpWidth}
+                y={hpBarY}
+                rx="4"
+                ry="4"
+                width={minedWidth}
+                height="5"
+                fill={`rgba(255,255,255,${(recentWorkAlpha * 0.28).toFixed(2)})`}
+              />
+            )}
+            <rect
+              x={hpBarX}
+              y={hpBarY}
+              rx="4"
+              ry="4"
+              width={hpWidth}
+              height="5"
+              fill="rgba(255,255,255,0.7)"
+            />
+            {showRecentWork && !lowFxMode && (
+              <>
+                {Array.from({ length: 4 }, (_, i) => {
+                  const fraction = ((node.id * 37 + i * 23) % 100) / 100;
+                  const particleX = hpBarX + hpWidth + Math.max(2, minedWidth - 2) * fraction;
+                  const particleY = hpBarY + 2 + Math.sin(node.pulse + i * 1.7) * 3;
+                  const particleAlpha = recentWorkAlpha * (0.18 + i * 0.04);
+                  return (
+                    <circle
+                      key={`node-work-${node.id}-${i}`}
+                      cx={particleX}
+                      cy={particleY}
+                      r={0.9 + (i % 2) * 0.35}
+                      fill={`rgba(255,255,255,${particleAlpha.toFixed(2)})`}
+                    />
+                  );
+                })}
+              </>
+            )}
+            {node.corruption > 0 && (
+              <>
+                <rect
+                  x={node.x - 22}
+                  y={node.y + node.size + 18}
+                  rx="4"
+                  ry="4"
+                  width="44"
+                  height="4"
+                  fill="rgba(255,255,255,0.08)"
+                />
+                <rect
+                  x={node.x - 22}
+                  y={node.y + node.size + 18}
+                  rx="4"
+                  ry="4"
+                  width={(44 * corruptionPct) / 100}
+                  height="4"
+                  fill="rgba(195,120,255,0.92)"
+                />
+              </>
+            )}
+          </g>
+        );
+      })}
+    </>
+  );
+});
+
+/** A node keeps its shape for as long as it stands; a respawn at the same spot gets a new one. */
+const nodeSeed = (node: ResourceNode) => node.id * 131 + node.spawnTick;
+const nodeFade = (node: ResourceNode, tick: number) =>
+  node.temporary && node.despawnAt !== undefined
+    ? Math.min(spawnAlpha(tick, node.spawnTick), despawnAlpha(tick, node.spawnTick, node.despawnAt))
+    : spawnAlpha(tick, node.spawnTick);
+
+/** The moving parts of the nodes (glints, the energy core and its charge), redrawn every frame over the still bodies. */
+function FieldNodeFx({
+  nodes,
+  tick,
+  t,
+  still,
+}: {
+  nodes: ResourceNode[];
+  tick: number;
+  t: number;
+  still: boolean;
+}) {
+  return (
+    <g pointerEvents="none">
+      {nodes.map((node) =>
+        node.kind === "ore" ? null : (
+          <g key={node.id} transform={`translate(${node.x} ${node.y})`} opacity={nodeFade(node, tick)}>
+            <NodeFx
+              kind={node.kind}
+              size={node.size}
+              seed={nodeSeed(node)}
+              pieces={nodePieces(node.kind, node.hp / node.maxHp)}
+              blighted={node.corrupted}
+              t={t + node.id * 17}
+              still={still}
+            />
+          </g>
+        )
+      )}
+    </g>
+  );
+}
+
+function FieldSvgInner({ game, derived, interactions, pickedWorkerId }: FieldSvgProps) {
   const lowFxMode = useLowFxMode();
   // Touch-target sizing: enlarge invisible field hit-halos to the ~44px touch
   // minimum on coarse pointers (iPad/phone). Desktop keeps precise small halos.
@@ -654,9 +1036,25 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
   // too; iPad (already low-FX) behaviour is unchanged since reduceFx is a superset.
   const prefersReducedMotion = useReducedMotion();
   const reduceFx = lowFxMode || prefersReducedMotion;
+  // The frame's instant as a fractional tick, so enemy animation runs at the
+  // display rate like their positions do, and how far it trails the tick.
+  const frameClock = game.timers.frame ?? game.timers.tick;
+  const frameLag = game.timers.tick - frameClock;
+  const [headings] = useState(() => new HeadingTracker());
+  const [workerHeadings] = useState(() => new WorkerHeadingTracker());
+  const poses = headings.update(game, frameClock, Boolean(prefersReducedMotion));
+  const workerPoses = workerHeadings.update(game.agents, frameClock, Boolean(prefersReducedMotion));
+  const [defenderTracker] = useState(() => new DefenderPoseTracker());
+  const defenderPoses = defenderTracker.update(game, frameClock, Boolean(prefersReducedMotion));
+  // Every tick clones the turrets, so key the list by its values: the city memos
+  // below then hold until a turret is actually added.
+  const turretXsKey = game.turrets
+    .slice(0, derived.activeTurrets)
+    .map((turret) => turret.x)
+    .join(",");
   const activeTurretXs = useMemo(
-    () => game.turrets.slice(0, derived.activeTurrets).map((turret) => turret.x),
-    [game.turrets, derived.activeTurrets]
+    () => (turretXsKey ? turretXsKey.split(",").map(Number) : []),
+    [turretXsKey]
   );
   const districtBuildings = useMemo(
     () => buildDistrict(game.citySeed, activeTurretXs),
@@ -703,17 +1101,21 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
     game.citySeed,
   ]);
   const paletteDrift = district?.chromatic ? game.timers.tick * 0.0045 : 0;
-  const dayCycleMs = 30 * 60 * 1000;
-  const dayPhase = (game.stats.runtimeMs % dayCycleMs) / dayCycleMs;
-  const dayFactor = Math.sin(dayPhase * Math.PI * 2) * 0.5 + 0.5;
-  const skyLight = Math.round(dayFactor * 18);
-  const skyColor = `rgb(${skyLight}, ${skyLight + 4}, ${skyLight + 10})`;
-  const nightOverlayOpacity = dayFactor < 0.5 ? 1 - dayFactor * 2 : 0;
+  const dayFactor = dayFactorAt(game.stats.runtimeMs);
+  // The city is close to half of the field's elements and only changes when it
+  // grows, so build it once and reuse it. Its two slow animations step in small
+  // increments (window light over the 30 min day, palette drift at stage 5)
+  // instead of invalidating it every tick.
+  const cityDayFactor = Math.round(dayFactor * 100) / 100;
+  const cityPaletteDrift = Math.round(paletteDrift * 20) / 20;
+  const homeDistrict = useMemo(
+    () => renderHomeDistrict(game.citySeed, district, cityDayFactor, cityPaletteDrift),
+    [game.citySeed, district, cityDayFactor, cityPaletteDrift]
+  );
   const touristInteractive = Boolean(interactions?.onTouristClick) && Boolean(game.touristWorker?.active);
   const lostDroneInteractive = Boolean(interactions?.onLostDroneClick) && Boolean(game.lostDrone);
   const anomalyInteractive =
     Boolean(interactions?.onAnomalyClick) && game.activeEvents.length >= 3 && !game.achievements.event_streak;
-  const nodeInteractive = Boolean(interactions?.onNodeClick);
   const enemyInspectInteractive = Boolean(interactions?.onEnemyInspect);
   const workerInspectInteractive = Boolean(interactions?.onWorkerInspect);
   // Phase 3: clicking the city core opens the read-only inspect popover.
@@ -723,7 +1125,11 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
   // presentation-only and tick-driven (no timers), consistent with the rest of
   // the field FX; simplifies under useLowFxMode rather than disappearing.
   const [clickPulse, setClickPulse] = useState<{ x: number; y: number; startTick: number } | null>(null);
-  const pulseAt = (x: number, y: number) => setClickPulse({ x, y, startTick: game.timers.tick });
+  const setPulse = useCallback(
+    (x: number, y: number, startTick: number) => setClickPulse({ x, y, startTick }),
+    []
+  );
+  const pulseAt = (x: number, y: number) => setPulse(x, y, game.timers.tick);
 
   // Viewport anchor for inspect popovers: a mouse click carries clientX/Y; a
   // keyboard activation (Enter/Space) has none, so fall back to the target's
@@ -734,14 +1140,6 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     }
     return { x: event.clientX, y: event.clientY };
-  };
-
-  const onSvgActivate = (event: ReactKeyboardEvent<SVGElement>, handler?: () => void) => {
-    if (!handler) return;
-    if (event.key !== "Enter" && event.key !== " ") return;
-
-    event.preventDefault();
-    handler();
   };
 
   // 4.3.0 — press-and-hold drag-to-lead gesture. A press promotes to "lead mode"
@@ -916,7 +1314,7 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
   return (
     <svg
       viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}
-      className="h-full min-h-[380px] w-full touch-manipulation select-none bg-[linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01))] lg:min-h-0"
+      className="aspect-[1000/620] w-full touch-manipulation select-none lg:aspect-auto lg:h-full phone:max-h-full phone:overflow-visible land:aspect-auto land:h-full"
       onPointerDown={onFieldPointerDown}
       onPointerMove={onFieldPointerMove}
       onPointerUp={onFieldPointerUp}
@@ -929,10 +1327,26 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
           <stop offset="0%" stopColor="rgba(255,255,255,0.6)" />
           <stop offset="100%" stopColor="rgba(255,255,255,0)" />
         </radialGradient>
-        <linearGradient id="groundGradient" x1="0" x2="0" y1="0" y2="1">
+        {/* World units, so the ground keeps its tone where it runs past the world box and fades out below it. */}
+        <linearGradient id="groundGradient" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="430" y2="820">
           <stop offset="0%" stopColor="rgba(255,255,255,0.02)" />
-          <stop offset="100%" stopColor="rgba(255,255,255,0.08)" />
+          <stop offset="33%" stopColor="rgba(255,255,255,0.07)" />
+          <stop offset="49%" stopColor="rgba(255,255,255,0.03)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
         </linearGradient>
+        <linearGradient id="horizonFade" gradientUnits="userSpaceOnUse" x1="0" x2={WORLD_W} y1="0" y2="0">
+          <stop offset="0%" stopColor="rgba(255,255,255,0)" />
+          <stop offset="12%" stopColor="rgba(255,255,255,0.08)" />
+          <stop offset="88%" stopColor="rgba(255,255,255,0.08)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+        </linearGradient>
+        {/* The two halves an enemy wreck breaks into (EnemyWreck), in the enemy's own space. */}
+        <clipPath id="enemy-half-l">
+          <rect x="-48" y="-48" width="48" height="96" />
+        </clipPath>
+        <clipPath id="enemy-half-r">
+          <rect x="0" y="-48" width="48" height="96" />
+        </clipPath>
         {!lowFxMode && (
           <filter id="textBlur" x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur in="SourceGraphic" stdDeviation="3.2" />
@@ -940,16 +1354,16 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
         )}
       </defs>
 
-      <rect width={WORLD_W} height={WORLD_H} fill={skyColor} />
-
+      {/* No sky fill: the field sits on its panel, whose tone follows the day (App). The ground runs past
+          the world box on every side, so a letterboxed field shows no edge. */}
       <path
-        d="M0 485 C170 430, 300 540, 420 505 S690 420, 795 468 S940 525, 1000 462 L1000 620 L0 620 Z"
+        d="M-1000 485 L0 485 C170 430, 300 540, 420 505 S690 420, 795 468 S940 525, 1000 462 L2000 462 L2000 820 L-1000 820 Z"
         fill="url(#groundGradient)"
       />
       <path
         d="M0 540 C180 500, 330 575, 470 540 S760 495, 1000 560"
         fill="none"
-        stroke="rgba(255,255,255,0.08)"
+        stroke="url(#horizonFade)"
         strokeWidth="2"
       />
 
@@ -977,17 +1391,7 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
 
       <path d="M118 538 H882" fill="none" stroke="rgba(120, 215, 255, 0.12)" strokeWidth="1" />
 
-      {nightOverlayOpacity > 0 && (
-        <rect
-          width={WORLD_W}
-          height={WORLD_H}
-          fill="rgba(15, 20, 60, 0.4)"
-          opacity={nightOverlayOpacity}
-          style={{ pointerEvents: "none" }}
-        />
-      )}
-
-      {renderHomeDistrict(game, district, dayFactor, paletteDrift)}
+      {homeDistrict}
 
       {(() => {
         // 3.0.0: city damage overlay + HP bar. A soft red wash layers over the
@@ -1062,415 +1466,52 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
               cx={scout.homeX}
               cy={scout.homeY + 12}
               r="18"
-              fill={live ? "rgba(208,168,255,0.12)" : "rgba(255,255,255,0.04)"}
+              fill="none"
               stroke={live ? "rgba(235,210,255,0.35)" : "rgba(255,255,255,0.08)"}
             />
           </g>
         );
       })}
 
-      {game.turrets.map((turret, index) => {
-        const live = index < derived.activeTurrets;
-        if (!live) {
-          return (
-            <g key={turret.id}>
-              <circle cx={turret.x} cy={turret.y} r="16" fill="rgba(255,255,255,0.05)" />
-              <circle
-                cx={turret.x}
-                cy={turret.y}
-                r="6"
-                fill="rgba(255,255,255,0.08)"
-                stroke="rgba(255,255,255,0.15)"
-              />
-            </g>
-          );
-        }
+      {/* 4.12 - tar patches dropped by fleeing workers. Flat amber-brown so they read on the dark field, under every unit;
+          each fades over its last second. */}
+      {game.tarPatches.map((patch) => (
+        <g
+          key={`tar-${patch.id}`}
+          transform={`translate(${patch.x} ${patch.y})`}
+          opacity={Math.min(1, patch.ticks / 30)}
+          pointerEvents="none"
+        >
+          <TarSplat id={patch.id} radius={WORKER_DEFENSE.tar.radius} />
+        </g>
+      ))}
 
-        const turretDisabled = turret.disabledTicks > 0;
-        const turretBroken = turret.brokenTicks > 0;
-        const disablePulse = 0.3 + Math.sin(game.timers.tick / 5) * 0.2;
-        // 3.0.0: damageTicks drives a brief red flash after any structural
-        // hit; brokenTicks drives the longer cracked-sprite downtime.
-        const damageFlash =
-          !turretBroken && turret.damageTicks > 0 ? Math.min(0.85, turret.damageTicks / 12) : 0;
-        const hpPct = turret.maxHp > 0 ? clamp(turret.hp / turret.maxHp, 0, 1) : 1;
-        const showHpBar = !turretBroken && hpPct < 1 - 1e-3;
-        const groupFilter = turretBroken
-          ? "grayscale(1) brightness(0.55)"
-          : turretDisabled
-            ? "grayscale(1)"
-            : undefined;
-        return (
-          <g key={turret.id} style={groupFilter ? { filter: groupFilter } : undefined}>
-            {!turretBroken && (
-              <circle
-                cx={turret.x}
-                cy={turret.y}
-                r={turret.range}
-                fill="none"
-                stroke="rgba(80,200,255,0.07)"
-                strokeDasharray="7 9"
-              />
-            )}
-            {turretDisabled && !turretBroken && (
-              <circle
-                cx={turret.x}
-                cy={turret.y}
-                r="26"
-                fill="none"
-                stroke={`rgba(255,120,40,${disablePulse.toFixed(2)})`}
-                strokeWidth="2.5"
-              />
-            )}
-            {damageFlash > 0 && (
-              <circle cx={turret.x} cy={turret.y} r="24" fill={`rgba(255,80,80,${damageFlash.toFixed(2)})`} />
-            )}
-            <circle
-              cx={turret.x}
-              cy={turret.y}
-              r="22"
-              fill={turretBroken ? "rgba(90,40,40,0.28)" : "rgba(80,200,255,0.10)"}
-            />
-            <circle
-              cx={turret.x}
-              cy={turret.y}
-              r="14"
-              fill={turretBroken ? "rgba(60,40,50,0.72)" : "rgba(40,120,200,0.55)"}
-              stroke={turretBroken ? "rgba(220,90,90,0.7)" : "rgba(120,220,255,0.75)"}
-              strokeWidth="2"
-            />
-            <line
-              x1={turret.x}
-              y1={turret.y}
-              x2={turret.x + Math.cos(turret.angle) * 21}
-              y2={turret.y + Math.sin(turret.angle) * 21}
-              stroke={turretBroken ? "rgba(180,80,80,0.6)" : "rgba(160,235,255,0.95)"}
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            {turretBroken && !lowFxMode && (
-              <>
-                <line
-                  x1={turret.x - 10}
-                  y1={turret.y - 8}
-                  x2={turret.x + 6}
-                  y2={turret.y + 4}
-                  stroke="rgba(255,160,160,0.75)"
-                  strokeWidth="1.3"
-                />
-                <line
-                  x1={turret.x - 3}
-                  y1={turret.y + 9}
-                  x2={turret.x + 11}
-                  y2={turret.y - 4}
-                  stroke="rgba(255,200,200,0.55)"
-                  strokeWidth="1.1"
-                />
-              </>
-            )}
-            {showHpBar && (
-              <>
-                <rect
-                  x={turret.x - 16}
-                  y={turret.y + 26}
-                  rx="2"
-                  ry="2"
-                  width="32"
-                  height="3"
-                  fill="rgba(0,0,0,0.45)"
-                />
-                <rect
-                  x={turret.x - 16}
-                  y={turret.y + 26}
-                  rx="2"
-                  ry="2"
-                  width={32 * hpPct}
-                  height="3"
-                  fill={hpPct < 0.3 ? "rgba(255,120,120,0.9)" : "rgba(160,235,255,0.85)"}
-                />
-              </>
-            )}
-          </g>
-        );
-      })}
+      <FieldDefenders
+        turrets={game.turrets}
+        missileSilos={game.missileSilos}
+        poses={defenderPoses}
+        tick={game.timers.tick}
+        t={frameClock}
+        activeTurrets={derived.activeTurrets}
+        missileLauncherLevel={game.upgrades.missileLauncher}
+        lowFxMode={lowFxMode}
+        prefersReducedMotion={Boolean(prefersReducedMotion)}
+      />
 
-      {/* 3.0.0 Step 5 — missile silo pylons */}
-      {game.missileSilos.map((silo) => {
-        const siloAlpha = silo.active ? 1 : 0.22;
-        const cooldownRatio = silo.active
-          ? Math.max(0, 1 - silo.cooldown / MISSILE_SILO.fireIntervalTicks)
-          : 0;
-        // Charge-up pulse: ring brightens as the shot approaches ready.
-        const chargePulse = silo.active && silo.cooldown <= 60 ? 0.35 + (1 - silo.cooldown / 60) * 0.55 : 0;
-        // Brief flash after launch: cooldown resets to fireIntervalTicks,
-        // so a very high cooldown means a shot just left.
-        const launchFlash =
-          silo.active && silo.cooldown > MISSILE_SILO.fireIntervalTicks - 8
-            ? (MISSILE_SILO.fireIntervalTicks - (MISSILE_SILO.fireIntervalTicks - silo.cooldown)) / 8
-            : 0;
-        return (
-          <g key={silo.id} opacity={siloAlpha}>
-            {/* Range ring — only when active. 3.1.3: silo range now scales
-                with missileLauncher upgrade level, so compute it inline rather
-                than rendering the static base. */}
-            {silo.active && (
-              <circle
-                cx={silo.x}
-                cy={silo.y}
-                r={MISSILE_SILO.rangeBase + game.upgrades.missileLauncher * MISSILE_SILO.rangePerLevel}
-                fill="none"
-                stroke="rgba(255,100,0,0.04)"
-                strokeDasharray="12 16"
-              />
-            )}
-            {/* Launch flash overlay */}
-            {launchFlash > 0 && (
-              <circle cx={silo.x} cy={silo.y} r="20" fill={`rgba(255,140,30,${launchFlash.toFixed(2)})`} />
-            )}
-            {/* Charge ring */}
-            {chargePulse > 0 && !lowFxMode && (
-              <circle
-                cx={silo.x}
-                cy={silo.y}
-                r="18"
-                fill="none"
-                stroke={`rgba(255,120,20,${chargePulse.toFixed(2)})`}
-                strokeWidth="2"
-              />
-            )}
-            {/* Pylon body */}
-            <rect
-              x={silo.x - 6}
-              y={silo.y - 20}
-              width="12"
-              height="22"
-              rx="2"
-              ry="2"
-              fill={silo.active ? "rgba(200,80,20,0.75)" : "rgba(100,60,40,0.40)"}
-              stroke={silo.active ? "rgba(255,160,60,0.80)" : "rgba(160,100,60,0.40)"}
-              strokeWidth="1.5"
-            />
-            {/* Barrel pointing at angle */}
-            <line
-              x1={silo.x}
-              y1={silo.y - 12}
-              x2={silo.x + Math.cos(silo.angle) * 18}
-              y2={silo.y - 12 + Math.sin(silo.angle) * 18}
-              stroke={silo.active ? "rgba(255,180,80,0.95)" : "rgba(160,100,60,0.40)"}
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            {/* Cooldown / charge bar below */}
-            {silo.active && (
-              <>
-                <rect
-                  x={silo.x - 8}
-                  y={silo.y + 4}
-                  rx="1"
-                  ry="1"
-                  width="16"
-                  height="2"
-                  fill="rgba(0,0,0,0.45)"
-                />
-                <rect
-                  x={silo.x - 8}
-                  y={silo.y + 4}
-                  rx="1"
-                  ry="1"
-                  width={16 * cooldownRatio}
-                  height="2"
-                  fill={cooldownRatio > 0.9 ? "rgba(255,200,60,0.95)" : "rgba(255,110,20,0.80)"}
-                />
-              </>
-            )}
-          </g>
-        );
-      })}
-
-      {game.nodes.map((node) => {
-        const style = NODE_STYLE[node.kind];
-        const hpPct = clamp((node.hp / node.maxHp) * 100, 0, 100);
-        const minedPct = clamp(1 - node.hp / node.maxHp, 0, 1);
-        const recentWorkAlpha = clamp(node.workTicks / 120, 0, 1);
-        const hpBarX = node.x - 22;
-        const hpBarY = node.y + node.size + 10;
-        const hpBarWidth = 44;
-        const hpWidth = (hpBarWidth * hpPct) / 100;
-        const minedWidth = hpBarWidth * minedPct;
-        const showRecentWork = minedWidth > 1.5 && recentWorkAlpha > 0.02;
-        const corruptionPct = clamp(node.corruption, 0, 100);
-        const toxicGlow = node.corruption > 0 ? 0.1 + node.corruption / 200 : 0;
-        const nodeAlpha =
-          node.temporary && node.despawnAt !== undefined
-            ? Math.min(
-                spawnAlpha(game.timers.tick, node.spawnTick),
-                despawnAlpha(game.timers.tick, node.spawnTick, node.despawnAt)
-              )
-            : spawnAlpha(game.timers.tick, node.spawnTick);
-
-        const nodeClick = () => {
-          interactions?.onNodeClick?.(node.id);
-          pulseAt(node.x, node.y);
-        };
-        const nodeProps = nodeInteractive
-          ? {
-              role: "button" as const,
-              tabIndex: 0,
-              "aria-label": `Suggest a worker mine the ${node.kind} node`,
-              onClick: nodeClick,
-              onKeyDown: (event: ReactKeyboardEvent<SVGElement>) => onSvgActivate(event, nodeClick),
-              style: { cursor: "pointer" as const },
-            }
-          : {};
-
-        return (
-          <g key={node.id} opacity={nodeAlpha} {...nodeProps}>
-            {nodeInteractive && (
-              <circle
-                cx={node.x}
-                cy={node.y}
-                r={coarsePointer ? node.size + 22 : node.size + 10}
-                fill="rgba(0,0,0,0.001)"
-              />
-            )}
-            {node.corruption > 0 && (
-              <>
-                <circle
-                  cx={node.x}
-                  cy={node.y}
-                  r={node.size + 22}
-                  fill="rgba(160,50,255,0.22)"
-                  opacity={toxicGlow * 1.4}
-                />
-                <circle
-                  cx={node.x}
-                  cy={node.y}
-                  r={node.size + 8}
-                  fill="none"
-                  stroke={`rgba(200,80,255,${(toxicGlow * 1.8).toFixed(2)})`}
-                  strokeWidth="1.5"
-                />
-              </>
-            )}
-            <circle
-              cx={node.x}
-              cy={node.y}
-              r={node.size + 16}
-              fill="url(#fieldGlow)"
-              opacity={prefersReducedMotion ? 0.26 : 0.18 + (Math.sin(node.pulse) + 1) * 0.08}
-            />
-            <circle
-              cx={node.x}
-              cy={node.y}
-              r={node.size}
-              fill={node.corrupted ? "rgba(175,90,255,0.2)" : style.fill}
-              stroke={node.corrupted ? "rgba(220,160,255,0.74)" : style.stroke}
-              strokeWidth="1.5"
-            />
-            <circle
-              cx={node.x - node.size * 0.25}
-              cy={node.y - node.size * 0.22}
-              r={node.size * 0.32}
-              fill={node.corrupted ? "rgba(220,150,255,0.32)" : style.core}
-            />
-            <rect
-              x={hpBarX}
-              y={hpBarY}
-              rx="4"
-              ry="4"
-              width={hpBarWidth}
-              height="5"
-              fill="rgba(255,255,255,0.12)"
-            />
-            {showRecentWork && (
-              <rect
-                x={hpBarX + hpWidth}
-                y={hpBarY}
-                rx="4"
-                ry="4"
-                width={minedWidth}
-                height="5"
-                fill={`rgba(255,255,255,${(recentWorkAlpha * 0.28).toFixed(2)})`}
-              />
-            )}
-            <rect
-              x={hpBarX}
-              y={hpBarY}
-              rx="4"
-              ry="4"
-              width={hpWidth}
-              height="5"
-              fill="rgba(255,255,255,0.7)"
-            />
-            {showRecentWork && !lowFxMode && (
-              <>
-                {Array.from({ length: 4 }, (_, i) => {
-                  const fraction = ((node.id * 37 + i * 23) % 100) / 100;
-                  const particleX = hpBarX + hpWidth + Math.max(2, minedWidth - 2) * fraction;
-                  const particleY = hpBarY + 2 + Math.sin(node.pulse + i * 1.7) * 3;
-                  const particleAlpha = recentWorkAlpha * (0.18 + i * 0.04);
-                  return (
-                    <circle
-                      key={`node-work-${node.id}-${i}`}
-                      cx={particleX}
-                      cy={particleY}
-                      r={0.9 + (i % 2) * 0.35}
-                      fill={`rgba(255,255,255,${particleAlpha.toFixed(2)})`}
-                    />
-                  );
-                })}
-              </>
-            )}
-            {node.corruption > 0 && (
-              <>
-                <rect
-                  x={node.x - 22}
-                  y={node.y + node.size + 18}
-                  rx="4"
-                  ry="4"
-                  width="44"
-                  height="4"
-                  fill="rgba(255,255,255,0.08)"
-                />
-                <rect
-                  x={node.x - 22}
-                  y={node.y + node.size + 18}
-                  rx="4"
-                  ry="4"
-                  width={(44 * corruptionPct) / 100}
-                  height="4"
-                  fill="rgba(195,120,255,0.92)"
-                />
-              </>
-            )}
-            {!lowFxMode && (
-              <text
-                x={node.x}
-                y={node.y + 4}
-                textAnchor="middle"
-                fontSize="10"
-                fill="rgba(0,0,0,1)"
-                fontWeight="bold"
-                style={{ letterSpacing: 1.5 }}
-                filter="url(#textBlur)"
-              >
-                {node.kind.toUpperCase()}
-              </text>
-            )}
-            <text
-              x={node.x}
-              y={node.y + 4}
-              textAnchor="middle"
-              fontSize="10"
-              fill={style.label}
-              fontWeight="bold"
-              style={{ letterSpacing: 1.5 }}
-            >
-              {node.kind.toUpperCase()}
-            </text>
-          </g>
-        );
-      })}
+      <FieldStructures
+        nodes={game.nodes}
+        tick={game.timers.tick}
+        lowFxMode={lowFxMode}
+        coarsePointer={coarsePointer}
+        onNodeClick={interactions?.onNodeClick}
+        onPulse={setPulse}
+      />
+      <FieldNodeFx
+        nodes={game.nodes}
+        tick={game.timers.tick}
+        t={frameClock}
+        still={Boolean(prefersReducedMotion)}
+      />
 
       {game.projectiles.map((projectile) => {
         if (projectile.tag === "turret-missile") {
@@ -1479,12 +1520,10 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
           const opacity = isFrozen ? 1 : Math.min(1, projectile.life / 12);
           const missileInteractive =
             Boolean(interactions?.onProjectileClick) && game.missileClickCooldown === 0 && !isFrozen;
-          const goldFill = "#ffd700";
-          const goldAccent = "#ffec6e";
           return (
             <g
               key={projectile.id}
-              transform={`translate(${projectile.x1},${projectile.y1}) rotate(${angle})`}
+              transform={`translate(${projectile.x1},${projectile.y1}) rotate(${angle + 90})`}
               opacity={opacity}
               role={missileInteractive ? "button" : undefined}
               tabIndex={missileInteractive ? 0 : undefined}
@@ -1502,46 +1541,48 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
               {missileInteractive && (
                 <rect x={-5.5} y={-5} width="11.5" height="10" fill="rgba(0,0,0,0.001)" />
               )}
-              {isFrozen ? (
-                <>
-                  {/* gold nose cone */}
-                  <polygon points="6,0 3,-2.5 3,2.5" fill={goldFill} />
-                  {/* gold body */}
-                  <rect x={-2} y={-2.5} width={5} height={5} rx={1} fill={goldFill} />
-                  {/* gold fins */}
-                  <polygon points="-2,-2.5 -5,-5 -3,-2.5" fill={goldAccent} />
-                  <polygon points="-2,2.5 -5,5 -3,2.5" fill={goldAccent} />
-                  {/* shimmer */}
-                  <polygon points="-2,-1.5 -5.5,0 -2,1.5" fill="rgba(255,230,80,0.85)" />
-                </>
-              ) : (
-                <>
-                  {/* nose cone — red tip */}
-                  <polygon points="6,0 3,-2.5 3,2.5" fill="#e53e3e" />
-                  {/* body — white/grey */}
-                  <rect x={-2} y={-2.5} width={5} height={5} rx={1} fill="#d1d5db" />
-                  {/* fins — red */}
-                  <polygon points="-2,-2.5 -5,-5 -3,-2.5" fill="#e53e3e" />
-                  <polygon points="-2,2.5 -5,5 -3,2.5" fill="#e53e3e" />
-                  {/* engine fire — orange */}
-                  <polygon points="-2,-1.5 -5.5,0 -2,1.5" fill="rgba(255,140,0,0.9)" />
-                </>
-              )}
+              <MissileBody
+                paint={isFrozen ? MISSILE_GOLD : MISSILE_PAINT}
+                age={projectile.maxLife - projectile.life}
+                t={frameClock}
+                still={Boolean(prefersReducedMotion)}
+              />
             </g>
           );
         }
         return (
           <g key={projectile.id}>
-            <line
-              x1={projectile.x1}
-              y1={projectile.y1}
-              x2={projectile.x2}
-              y2={projectile.y2}
-              stroke={projectile.color}
-              strokeWidth={projectile.width}
-              opacity={projectile.life / projectile.maxLife}
-              strokeLinecap="round"
-            />
+            {projectile.tag === "instant-beam" ? (
+              <TurretShot
+                x1={projectile.x1}
+                y1={projectile.y1}
+                x2={projectile.x2}
+                y2={projectile.y2}
+                progress={clamp(1 - (projectile.life + frameLag) / projectile.maxLife, 0, 1)}
+              />
+            ) : projectile.tag === "zapper-bolt" ? (
+              <ZapperBolt
+                x1={projectile.x1}
+                y1={projectile.y1}
+                x2={projectile.x2}
+                y2={projectile.y2}
+                id={projectile.id}
+                life={projectile.life + frameLag}
+                maxLife={projectile.maxLife}
+                still={Boolean(prefersReducedMotion)}
+              />
+            ) : (
+              <line
+                x1={projectile.x1}
+                y1={projectile.y1}
+                x2={projectile.x2}
+                y2={projectile.y2}
+                stroke={projectile.color}
+                strokeWidth={projectile.width}
+                opacity={projectile.life / projectile.maxLife}
+                strokeLinecap="round"
+              />
+            )}
             {projectile.tag === "zapper-bolt" && interactions?.onProjectileClick && (
               <line
                 x1={projectile.x1}
@@ -1680,37 +1721,7 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
           style={lostDroneInteractive ? { cursor: "pointer" } : undefined}
         >
           {lostDroneInteractive && <circle r={coarsePointer ? 30 : 22} fill="rgba(0,0,0,0.001)" />}
-          <ellipse rx="15" ry="11" fill="rgba(209, 213, 219, 0.12)" />
-          <ellipse
-            rx="10.5"
-            ry="8.2"
-            fill="rgba(148, 163, 184, 0.55)"
-            stroke="rgba(229, 231, 235, 0.42)"
-            strokeWidth="1"
-          />
-          <path
-            d="M -7 -6 L 2 0 L -4 7"
-            fill="none"
-            stroke="rgba(31, 41, 55, 0.82)"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 4 -7 L 8 -2 L 3 4"
-            fill="none"
-            stroke="rgba(55, 65, 81, 0.75)"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-          <rect x="-3" y="-15" width="8" height="5" rx="1.5" fill="rgba(100, 116, 139, 0.85)" />
-          <circle
-            cx="2"
-            cy="-12"
-            r="2.1"
-            fill={game.timers.tick % 16 < 6 ? "rgba(148, 163, 184, 0.45)" : "rgba(248, 113, 113, 0.85)"}
-          />
-          <path d="M 8 5 L 16 10" stroke="rgba(100, 116, 139, 0.8)" strokeWidth="1.4" strokeLinecap="round" />
-          <circle cx="17.5" cy="10.5" r="1.4" fill="rgba(226, 232, 240, 0.4)" />
+          <LostDroneBody lit={game.timers.tick % 16 >= 6} />
         </g>
       )}
 
@@ -1725,8 +1736,7 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
           fill) per §Coarse-Pointer FX Budget. */}
       {game.enemies.map((enemy) => {
         if (enemy.hp <= 0 || !isPriorityMarked(game, enemy.id)) return null;
-        const markStyle = ENEMY_STYLE[enemy.kind as Exclude<typeof enemy.kind, "corruptor">];
-        const markR = (markStyle?.radius ?? 12) + 20;
+        const markR = ENEMY_STYLE[enemy.kind].radius + 20;
         const markPulse = reduceFx ? 0 : Math.sin(game.timers.tick / 7) * 2;
         return (
           <g key={`mark-${enemy.id}`} opacity={isCloaked(enemy) ? 0.35 : 1} style={{ pointerEvents: "none" }}>
@@ -1787,78 +1797,23 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
               }
             : {};
 
-        if (enemy.role === "corruptor") {
-          const wobble = Math.sin((game.timers.tick + enemy.id * 11) / 7) * 2;
-          return (
-            <g key={enemy.id} opacity={enemyFadeAlpha} {...enemyInteractiveProps}>
-              {corpseInteractive && (
-                <circle cx={enemy.x} cy={enemy.y} r={coarsePointer ? 34 : 24} fill="rgba(0,0,0,0.001)" />
-              )}
-              <circle cx={enemy.x} cy={enemy.y} r="22" fill="rgba(160,70,255,0.08)" />
-              <circle
-                cx={enemy.x}
-                cy={enemy.y}
-                r={12 + wobble * 0.15}
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : "rgba(172,92,255,0.82)"}
-                stroke="rgba(240,190,255,0.55)"
-                strokeWidth="1.4"
-              />
-              <circle cx={enemy.x - 5} cy={enemy.y - 5} r="4" fill="rgba(245,210,255,0.75)" />
-              <path
-                d={`M ${enemy.x - 9} ${enemy.y + 9} q 7 10 18 4`}
-                stroke="rgba(235,180,255,0.7)"
-                strokeWidth="2"
-                fill="none"
-              />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + 18}
-                rx="4"
-                ry="4"
-                width="32"
-                height="4"
-                fill="rgba(255,255,255,0.12)"
-              />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + 18}
-                rx="4"
-                ry="4"
-                width={(32 * hpPct) / 100}
-                height="4"
-                fill="rgba(210,140,255,0.95)"
-              />
-            </g>
-          );
-        }
-
-        const style = ENEMY_STYLE[enemy.kind as Exclude<typeof enemy.kind, "corruptor">];
+        const style = ENEMY_STYLE[enemy.kind];
+        const pose = poses.get(enemy.id);
+        const dead = enemy.hp <= 0;
+        const cloaked = isCloaked(enemy);
         // Touch: on coarse pointers give both fading wrecks AND live inspectable
         // enemies an enlarged transparent hit-halo. On desktop (fine pointer) the
         // corpse keeps its existing small halo and live enemies keep relying on
         // their visible geometry — so desktop click precision is unchanged.
         const enemyHitR = coarsePointer ? style.radius + 24 : style.radius + 12;
         const showEnemyHit = corpseInteractive || (inspectInteractive && coarsePointer);
-        const enemyOpacity = (isCloaked(enemy) ? 0.2 : 1) * enemyFadeAlpha;
-        const threatPulse = 0.12 + Math.sin((game.timers.tick + enemy.id * 7) / 10) * 0.07;
-        const threatRing = (
-          <circle
-            cx={enemy.x}
-            cy={enemy.y}
-            r={style.radius + 18}
-            fill={`rgba(220,30,30,${threatPulse.toFixed(2)})`}
-            stroke="rgba(255,60,60,0.45)"
-            strokeWidth="1.2"
-            opacity={enemyOpacity}
-          />
-        );
+        const enemyOpacity = cloakAlpha(enemy, frameLag) * enemyFadeAlpha;
 
         // Shield overlay — rendered for any enemy that carries a shield layer
-        // (leech, phantom, zapper). Draws a translucent arc ring around the
-        // enemy whose opacity tracks shield fullness, plus a small shield bar
-        // stacked above the HP bar so the shield reads as the outer layer.
-        // Regenerating shields pulse subtly to telegraph that damage was
-        // recently absorbed.
+        // (leech, phantom, zapper). Draws a dashed ring around the enemy whose
+        // opacity tracks shield fullness, plus a small shield bar stacked above
+        // the HP bar so the shield reads as the outer layer. Regenerating
+        // shields pulse subtly to telegraph that damage was recently absorbed.
         const hasShield = enemy.shield !== undefined && enemy.shieldMax !== undefined && enemy.shieldMax > 0;
         const shieldPct = hasShield ? clamp((enemy.shield! / enemy.shieldMax!) * 100, 0, 100) : 0;
         const shieldRegenerating =
@@ -1866,336 +1821,127 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
         const shieldPulse = shieldRegenerating
           ? 0.55 + Math.sin((game.timers.tick + enemy.id * 9) / 6) * 0.25
           : 0.7;
-        const shieldRing =
-          hasShield && shieldPct > 0 ? (
-            <circle
-              cx={enemy.x}
-              cy={enemy.y}
-              r={style.radius + 7}
-              fill="none"
-              stroke={`rgba(140,220,255,${((shieldPct / 100) * shieldPulse * 0.85).toFixed(2)})`}
-              strokeWidth="1.8"
-              strokeDasharray="3 2.5"
-            />
-          ) : null;
-        const shieldGlow =
-          hasShield && shieldPct > 0 ? (
-            <circle
-              cx={enemy.x}
-              cy={enemy.y}
-              r={style.radius + 12}
-              fill={`rgba(140,220,255,${((shieldPct / 100) * 0.09).toFixed(2)})`}
-            />
-          ) : null;
-        const shieldBar = hasShield ? (
-          <>
-            <rect
-              x={enemy.x - 16}
-              y={enemy.y - style.radius - 18}
-              rx="3"
-              ry="3"
-              width="32"
-              height="3"
-              fill="rgba(255,255,255,0.10)"
-            />
-            <rect
-              x={enemy.x - 16}
-              y={enemy.y - style.radius - 18}
-              rx="3"
-              ry="3"
-              width={(32 * shieldPct) / 100}
-              height="3"
-              fill="rgba(140,220,255,0.95)"
-            />
-          </>
-        ) : null;
 
-        if (enemy.kind === "raider") {
-          return (
-            <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-              {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
-              {threatRing}
-              <circle cx={enemy.x} cy={enemy.y} r={style.radius + 14} fill={style.glow} />
-              {/* thick outer armour ring */}
-              <rect
-                x={enemy.x - 20}
-                y={enemy.y - 20}
-                width="40"
-                height="40"
-                rx="5"
-                fill="rgba(100,10,25,0.55)"
-                stroke={style.stroke}
-                strokeWidth="2.5"
-              />
-              {/* inner body */}
-              <rect
-                x={enemy.x - 14}
-                y={enemy.y - 14}
-                width="28"
-                height="28"
-                rx="3"
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-                stroke="rgba(255,100,120,0.5)"
-                strokeWidth="1"
-              />
-              {/* armour cross marks */}
-              <line
-                x1={enemy.x - 10}
-                y1={enemy.y}
-                x2={enemy.x + 10}
-                y2={enemy.y}
-                stroke="rgba(255,180,190,0.7)"
-                strokeWidth="2"
-              />
-              <line
-                x1={enemy.x}
-                y1={enemy.y - 10}
-                x2={enemy.x}
-                y2={enemy.y + 10}
-                stroke="rgba(255,180,190,0.7)"
-                strokeWidth="2"
-              />
-              <rect
-                x={enemy.x - 18}
-                y={enemy.y + style.radius + 10}
-                rx="4"
-                ry="4"
-                width="36"
-                height="5"
-                fill="rgba(255,255,255,0.12)"
-              />
-              <rect
-                x={enemy.x - 18}
-                y={enemy.y + style.radius + 10}
-                rx="4"
-                ry="4"
-                width={(36 * hpPct) / 100}
-                height="5"
-                fill="rgba(255,100,130,0.95)"
-              />
-            </g>
-          );
-        }
+        // 4.22 — every kind has its own body (EnemySprite), turned to face where
+        // it is heading. Bars and rings stay upright outside the turned group.
+        const body = (
+          <EnemyBody
+            enemy={enemy}
+            fill={style.fill}
+            stroke={style.stroke}
+            t={frameClock + enemy.id * 7}
+            near={!dead && Boolean(pose?.near)}
+            cloaked={cloaked}
+            spine={pose?.spine}
+            still={dead || Boolean(prefersReducedMotion)}
+            lag={frameLag}
+          />
+        );
+        // Grows in as it spawns and flinches when hit.
+        const bodyScale = dead ? 1 : (0.6 + 0.4 * enemyFadeAlpha) * (enemy.flash ? 0.92 : 1);
+        const barW = style.radius >= 20 ? 36 : 32;
+        const barY = enemy.y + style.radius + (enemy.kind === "corruptor" ? 12 : 8);
 
-        if (enemy.kind === "wisp") {
-          return (
-            <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-              {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
-              {/* motion trail — diamonds fading out behind the wisp */}
-              {enemy.trail.map(([tx, ty], i) => {
+        return (
+          <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
+            {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
+            {/* motion trail — diamonds fading out behind the wisp */}
+            {enemy.kind === "wisp" &&
+              enemy.trail.map(([tx, ty], i) => {
                 const t = (i + 1) / enemy.trail.length;
-                const alpha = t * 0.75;
                 const size = style.radius * t;
                 return (
                   <path
                     key={i}
                     d={`M ${tx} ${ty - size} L ${tx + size * 0.6} ${ty} L ${tx} ${ty + size} L ${tx - size * 0.6} ${ty} Z`}
-                    fill={`rgba(90,210,175,${alpha.toFixed(2)})`}
-                    stroke={`rgba(180,240,220,${(alpha * 0.6).toFixed(2)})`}
-                    strokeWidth="0.8"
+                    fill={style.fill}
+                    opacity={(t * 0.5).toFixed(2)}
                   />
                 );
               })}
-              {threatRing}
-              <circle cx={enemy.x} cy={enemy.y} r={style.radius + 14} fill={style.glow} />
-              {/* elongated narrow diamond — tall and thin to signal speed */}
-              <path
-                d={`M ${enemy.x} ${enemy.y - 15} L ${enemy.x + 7} ${enemy.y} L ${enemy.x} ${enemy.y + 15} L ${enemy.x - 7} ${enemy.y} Z`}
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-                stroke={style.stroke}
-                strokeWidth="1.4"
-              />
-              {/* inner bright core */}
-              <circle cx={enemy.x} cy={enemy.y} r="3" fill="rgba(200,245,230,0.9)" />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + style.radius + 8}
-                rx="4"
-                ry="4"
-                width="32"
-                height="4"
-                fill="rgba(255,255,255,0.12)"
-              />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + style.radius + 8}
-                rx="4"
-                ry="4"
-                width={(32 * hpPct) / 100}
-                height="4"
-                fill="rgba(90,210,175,0.95)"
-              />
-            </g>
-          );
-        }
-
-        if (enemy.kind === "zapper") {
-          const arcPulse = Math.sin((game.timers.tick + enemy.id * 5) / 8) * 0.4 + 0.6;
-          const charged = enemy.fireCooldown !== undefined && enemy.fireCooldown < 15;
-          return (
-            <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-              {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
-              {threatRing}
-              {shieldGlow}
-              <circle cx={enemy.x} cy={enemy.y} r={style.radius + 14} fill={style.glow} />
-              {/* triangular body */}
-              <path
-                d={`M ${enemy.x} ${enemy.y - 13} L ${enemy.x + 11} ${enemy.y + 9} L ${enemy.x - 11} ${enemy.y + 9} Z`}
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-                stroke={style.stroke}
-                strokeWidth="1.5"
-              />
-              {/* arc-antenna prongs */}
-              <line
-                x1={enemy.x - 4}
-                y1={enemy.y - 9}
-                x2={enemy.x - 10}
-                y2={enemy.y - 19}
-                stroke="rgba(210,130,255,0.85)"
-                strokeWidth="1.5"
-              />
-              <line
-                x1={enemy.x + 4}
-                y1={enemy.y - 9}
-                x2={enemy.x + 10}
-                y2={enemy.y - 19}
-                stroke="rgba(210,130,255,0.85)"
-                strokeWidth="1.5"
-              />
-              {/* charge orb at antenna tip — pulses brighter when ready to fire */}
-              <circle
-                cx={enemy.x - 10}
-                cy={enemy.y - 19}
-                r="2.5"
-                fill={charged ? "rgba(230,160,255,0.98)" : `rgba(180,80,255,${arcPulse.toFixed(2)})`}
-              />
-              <circle
-                cx={enemy.x + 10}
-                cy={enemy.y - 19}
-                r="2.5"
-                fill={charged ? "rgba(230,160,255,0.98)" : `rgba(180,80,255,${arcPulse.toFixed(2)})`}
-              />
-              {shieldRing}
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + style.radius + 8}
-                rx="4"
-                ry="4"
-                width="32"
-                height="4"
-                fill="rgba(255,255,255,0.12)"
-              />
-              <rect
-                x={enemy.x - 16}
-                y={enemy.y + style.radius + 8}
-                rx="4"
-                ry="4"
-                width={(32 * hpPct) / 100}
-                height="4"
-                fill="rgba(180,80,255,0.95)"
-              />
-              {shieldBar}
-            </g>
-          );
-        }
-
-        // mite — small fast circle with sharp antenna spikes
-        if (enemy.kind === "sapper") {
-          return (
-            <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-              {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
+            {/* blast radius, so the player can see who a sapper would catch */}
+            {enemy.kind === "sapper" && !dead && (
               <circle
                 cx={enemy.x}
                 cy={enemy.y}
-                r="60"
+                r={ENEMY_SPECIAL.sapper.explosionRadius}
                 fill="none"
                 stroke="#f43f5e"
                 strokeWidth="0.5"
                 opacity="0.3"
               />
-              {threatRing}
-              <circle cx={enemy.x} cy={enemy.y} r={style.radius + 11} fill={style.glow} />
+            )}
+            <g
+              transform={`translate(${enemy.x} ${enemy.y}) rotate(${(pose?.deg ?? 0).toFixed(1)}) scale(${bodyScale.toFixed(3)})`}
+            >
+              {dead && !reduceFx ? (
+                <EnemyWreck
+                  progress={clamp(1 - (enemy.dyingTicks + frameLag) / DEATH_FADE_TICKS, 0, 1)}
+                  radius={style.radius}
+                  seed={enemy.id}
+                  stroke={style.stroke}
+                >
+                  {body}
+                </EnemyWreck>
+              ) : (
+                body
+              )}
+            </g>
+            {hasShield && shieldPct > 0 && (
               <circle
                 cx={enemy.x}
                 cy={enemy.y}
-                r={style.radius}
-                fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-                stroke={style.stroke}
-                strokeWidth="1.5"
+                r={style.radius + 7}
+                fill="none"
+                stroke={`rgba(140,220,255,${((shieldPct / 100) * shieldPulse * 0.85).toFixed(2)})`}
+                strokeWidth="1.8"
+                strokeDasharray="3 2.5"
               />
-              <line
-                x1={enemy.x}
-                y1={enemy.y - 10}
-                x2={enemy.x}
-                y2={enemy.y + 10}
-                stroke="rgba(255,230,230,0.8)"
-                strokeWidth="1.5"
-              />
-              <line
-                x1={enemy.x - 10}
-                y1={enemy.y}
-                x2={enemy.x + 10}
-                y2={enemy.y}
-                stroke="rgba(255,230,230,0.8)"
-                strokeWidth="1.5"
-              />
-            </g>
-          );
-        }
-
-        return (
-          <g key={enemy.id} opacity={enemyOpacity} {...enemyInteractiveProps}>
-            {showEnemyHit && <circle cx={enemy.x} cy={enemy.y} r={enemyHitR} fill="rgba(0,0,0,0.001)" />}
-            {threatRing}
-            {shieldGlow}
-            <circle cx={enemy.x} cy={enemy.y} r={style.radius + 11} fill={style.glow} />
-            <circle
-              cx={enemy.x}
-              cy={enemy.y}
-              r={style.radius}
-              fill={enemy.flash ? "rgba(255,255,255,0.82)" : style.fill}
-              stroke={style.stroke}
-              strokeWidth="1.5"
-            />
-            {/* sharp antenna spikes */}
-            <line
-              x1={enemy.x - 5}
-              y1={enemy.y - 7}
-              x2={enemy.x - 10}
-              y2={enemy.y - 16}
-              stroke="rgba(255,200,100,0.75)"
-              strokeWidth="1.5"
-            />
-            <line
-              x1={enemy.x + 5}
-              y1={enemy.y - 7}
-              x2={enemy.x + 10}
-              y2={enemy.y - 16}
-              stroke="rgba(255,200,100,0.75)"
-              strokeWidth="1.5"
-            />
-            <circle cx={enemy.x - 10} cy={enemy.y - 16} r="1.5" fill="rgba(255,230,160,0.9)" />
-            <circle cx={enemy.x + 10} cy={enemy.y - 16} r="1.5" fill="rgba(255,230,160,0.9)" />
-            {shieldRing}
-            <rect
-              x={enemy.x - 16}
-              y={enemy.y + style.radius + 8}
-              rx="4"
-              ry="4"
-              width="32"
-              height="4"
-              fill="rgba(255,255,255,0.12)"
-            />
-            <rect
-              x={enemy.x - 16}
-              y={enemy.y + style.radius + 8}
-              rx="4"
-              ry="4"
-              width={(32 * hpPct) / 100}
-              height="4"
-              fill="rgba(255,165,60,0.95)"
-            />
-            {shieldBar}
+            )}
+            {enemy.kind !== "sapper" && (
+              <>
+                <rect
+                  x={enemy.x - barW / 2}
+                  y={barY}
+                  rx="4"
+                  ry="4"
+                  width={barW}
+                  height="4"
+                  fill="rgba(255,255,255,0.12)"
+                />
+                <rect
+                  x={enemy.x - barW / 2}
+                  y={barY}
+                  rx="4"
+                  ry="4"
+                  width={(barW * hpPct) / 100}
+                  height="4"
+                  fill={style.fill}
+                />
+              </>
+            )}
+            {hasShield && (
+              <>
+                <rect
+                  x={enemy.x - 16}
+                  y={enemy.y - style.radius - 18}
+                  rx="3"
+                  ry="3"
+                  width="32"
+                  height="3"
+                  fill="rgba(255,255,255,0.10)"
+                />
+                <rect
+                  x={enemy.x - 16}
+                  y={enemy.y - style.radius - 18}
+                  rx="3"
+                  ry="3"
+                  width={(32 * shieldPct) / 100}
+                  height="3"
+                  fill="rgba(140,220,255,0.95)"
+                />
+              </>
+            )}
           </g>
         );
       })}
@@ -2216,9 +1962,7 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
         const hpPct = scout.maxHp > 0 ? clamp(scout.hp / scout.maxHp, 0, 1) : 1;
         const showHpBar = hpPct < 1 - 1e-3;
         const damageFlash = scout.damageTicks > 0 ? Math.min(0.85, scout.damageTicks / 12) : 0;
-        const bodyStroke = retreating ? "rgba(255,180,120,0.6)" : "rgba(120,220,255,0.42)";
-        const hullFill = retreating ? "rgba(255,180,120,0.18)" : "rgba(160,235,255,0.86)";
-        const beamStroke = retreating ? "rgba(255,180,120,0.7)" : "rgba(120,220,255,0.90)";
+        const scoutPose = defenderPoses.scouts.get(scout.id);
 
         return (
           <g key={scout.id}>
@@ -2237,39 +1981,26 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
                 cx={scout.x}
                 cy={scout.y + bob}
                 r="18"
-                fill={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                fill="none"
+                stroke={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                strokeWidth="2"
               />
             )}
-            <circle
-              cx={scout.x}
-              cy={scout.y + bob}
-              r="16"
-              fill="rgba(80,200,255,0.10)"
-              stroke={bodyStroke}
-              strokeWidth="1.1"
-            />
-            <path
-              d={`M ${scout.x} ${scout.y + bob - 8} L ${scout.x + 5.5} ${scout.y + bob + 1.5} L ${scout.x} ${scout.y + bob + 8} L ${scout.x - 5.5} ${scout.y + bob + 1.5} Z`}
-              fill={hullFill}
-              stroke="rgba(210,248,255,0.82)"
-              strokeWidth="1"
-              opacity="0.94"
-            />
-            <circle cx={scout.x} cy={scout.y + bob - 0.5} r="3" fill="rgba(120,255,210,0.6)" />
-            <line
-              x1={scout.x}
-              y1={scout.y + bob}
-              x2={scout.x + Math.cos(scout.angle) * 18}
-              y2={scout.y + bob + Math.sin(scout.angle) * 18}
-              stroke={beamStroke}
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
+            <g
+              transform={`translate(${scout.x} ${scout.y + bob}) rotate(${scoutPose?.deg ?? angleToDeg(scout.angle)})`}
+            >
+              <ScoutBody
+                {...(retreating ? SCOUT_RETREAT_PAINT : SCOUT_PAINT)}
+                alert={scoutPose?.alert ?? 0}
+                t={frameClock + scout.id * 7}
+                still={Boolean(prefersReducedMotion)}
+              />
+            </g>
             {showHpBar && (
               <>
                 <rect
                   x={scout.x - 14}
-                  y={scout.y + bob + 14}
+                  y={scout.y + bob + 16}
                   rx="2"
                   ry="2"
                   width="28"
@@ -2278,7 +2009,7 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
                 />
                 <rect
                   x={scout.x - 14}
-                  y={scout.y + bob + 14}
+                  y={scout.y + bob + 16}
                   rx="2"
                   ry="2"
                   width={28 * hpPct}
@@ -2302,19 +2033,10 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
         if (rebooting) return null;
 
         const retreating = sentinel.retreating;
-        const pulse = Math.sin(sentinel.pulse) * 0.15 + 0.85;
-        const size = 9;
-        const points = [
-          `${sentinel.x},${sentinel.y - size}`,
-          `${sentinel.x + size * 0.7},${sentinel.y}`,
-          `${sentinel.x},${sentinel.y + size}`,
-          `${sentinel.x - size * 0.7},${sentinel.y}`,
-        ].join(" ");
         const hpPct = sentinel.maxHp > 0 ? clamp(sentinel.hp / sentinel.maxHp, 0, 1) : 1;
         const showHpBar = hpPct < 1 - 1e-3;
         const damageFlash = sentinel.damageTicks > 0 ? Math.min(0.85, sentinel.damageTicks / 12) : 0;
-        const bodyFill = retreating ? "#c2410c" : "#fbbf24";
-        const bodyStroke = retreating ? "#7c2d12" : "#f59e0b";
+        const sentinelPose = defenderPoses.sentinels.get(sentinel.id);
 
         return (
           <g key={sentinel.id}>
@@ -2322,35 +2044,40 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
               <circle
                 cx={sentinel.x}
                 cy={sentinel.y}
-                r="14"
-                fill={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                r="16"
+                fill="none"
+                stroke={`rgba(255,80,80,${damageFlash.toFixed(2)})`}
+                strokeWidth="2"
               />
             )}
-            <g transform={`rotate(${(sentinel.angle * 180) / Math.PI + 90}, ${sentinel.x}, ${sentinel.y})`}>
-              {sentinel.task === "Engaging" && (
-                <circle
-                  cx={sentinel.x}
-                  cy={sentinel.y}
-                  r={SENTINEL.rangeBase}
-                  fill="none"
-                  stroke="#fbbf24"
-                  strokeWidth="0.4"
-                  opacity="0.15"
-                />
-              )}
-              <polygon
-                points={points}
-                fill={bodyFill}
-                opacity={pulse}
-                stroke={bodyStroke}
-                strokeWidth="1.5"
+            {sentinel.task === "Engaging" && (
+              <circle
+                cx={sentinel.x}
+                cy={sentinel.y}
+                r={SENTINEL.rangeBase}
+                fill="none"
+                stroke="#fbbf24"
+                strokeWidth="0.4"
+                opacity="0.15"
+              />
+            )}
+            <g
+              transform={`translate(${sentinel.x} ${sentinel.y}) rotate(${sentinelPose?.deg ?? angleToDeg(sentinel.angle)})`}
+            >
+              <SentinelBody
+                paint={retreating ? SENTINEL_RETREAT : SENTINEL_PAINT}
+                deg={sentinelPose?.deg ?? angleToDeg(sentinel.angle)}
+                sinceStrike={sentinelPose?.sinceStrike ?? 1000}
+                rush={sentinelPose?.rush ?? 0}
+                t={frameClock + sentinel.id * 7}
+                still={Boolean(prefersReducedMotion)}
               />
             </g>
             {showHpBar && (
               <>
                 <rect
                   x={sentinel.x - 14}
-                  y={sentinel.y + 12}
+                  y={sentinel.y + 17}
                   rx="2"
                   ry="2"
                   width="28"
@@ -2359,7 +2086,7 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
                 />
                 <rect
                   x={sentinel.x - 14}
-                  y={sentinel.y + 12}
+                  y={sentinel.y + 17}
                   rx="2"
                   ry="2"
                   width={28 * hpPct}
@@ -2384,23 +2111,27 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
           onKeyDown={
             touristInteractive ? (event) => onSvgActivate(event, interactions?.onTouristClick) : undefined
           }
-          style={touristInteractive ? { cursor: "pointer", outline: "none" } : undefined}
+          className={
+            touristInteractive
+              ? "cursor-pointer outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
+              : undefined
+          }
         >
           {/* Transparent hit area so the tiny tourist is still reasonably clickable. */}
           {touristInteractive && <circle r={coarsePointer ? 26 : 16} fill="rgba(0,0,0,0.001)" />}
-          <circle r="8" fill="rgba(253, 230, 138, 0.16)" />
-          <circle r="5" fill="#fde68a" stroke="#f59e0b" strokeWidth="1" />
-          <rect x="5" y="-3" width="6" height="4" rx="1" fill="#374151" />
-          <circle cx="8" cy="-1" r="1.5" fill={game.touristWorker.squishTicks > 0 ? "#93c5fd" : "#60a5fa"} />
+          <TouristBody squished={game.touristWorker.squishTicks > 0} />
         </g>
       )}
 
       {game.agents
         .filter((agent) => agent.active)
         .map((agent) => {
-          const bob = prefersReducedMotion ? 0 : Math.sin((game.timers.tick + agent.id * 8) / 7) * 2;
+          // Only the drone hovers; miners and runners stay on the ground.
+          const bob =
+            prefersReducedMotion || agent.kind !== "drone"
+              ? 0
+              : Math.sin((game.timers.tick + agent.id * 8) / 7) * 2;
           const shieldActive = game.upgrades.shield > 0;
-          const panicOpacity = clamp(agent.panic / 100, 0, 1) * 0.22;
           const dotColor = AGENT_STYLE[agent.kind];
           const damaged = agent.hp < 35;
           const agentAlpha = spawnAlpha(game.timers.tick, agent.spawnTick);
@@ -2419,24 +2150,26 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
             agent.corruptingTicks > 0 && !isCorrupted
               ? agent.corruptingTicks / 210 // WARDEN.attachTicks
               : 0;
-          // Override body colours when corrupted or rebooting.
-          const bodyFill = isCorrupted
-            ? "rgba(120,40,180,0.55)"
+          // Override hull colours when corrupted, rebooting or damaged.
+          // Solid fills: a see-through hull would show the legs and treads drawn under it.
+          const hullFill = isCorrupted
+            ? "#4a2370"
             : isRebooting
-              ? "rgba(60,60,90,0.45)"
+              ? "#2a2c44"
               : damaged
-                ? "rgba(255,130,130,0.32)"
-                : "rgba(40,110,180,0.50)";
-          const bodyStroke = isCorrupted
+                ? "#5c2f3d"
+                : WORKER_HULL;
+          const hullStroke = isCorrupted
             ? "rgba(192,132,252,0.85)"
             : isRebooting
               ? "rgba(140,140,180,0.55)"
               : damaged
                 ? "rgba(255,150,150,0.75)"
-                : "rgba(120,220,255,0.80)";
-
-          // hexagon points helper — module-hoisted (hexPoints) to avoid per-render closure allocation.
-          const hex = hexPoints;
+                : WORKER_OUTLINE;
+          const pose = workerPoses.get(agent.id) ?? REST_POSE;
+          const mainCargo = CARGO_KEYS.reduce((best, key) =>
+            agent.cargo[key] > agent.cargo[best] ? key : best
+          );
 
           // 4.1.0 Fix 1(c) / 4.4.2 honest line: while a worker carries an active
           // `kind: "node"` suggestion, surface a cue to the target node so the
@@ -2501,6 +2234,18 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
                   cy={agent.y + bob}
                   r={coarsePointer ? 28 : 18}
                   fill="rgba(0,0,0,0.001)"
+                />
+              )}
+              {agent.id === pickedWorkerId && (
+                <circle
+                  cx={agent.x}
+                  cy={agent.y + bob}
+                  r={20}
+                  fill="none"
+                  stroke="rgba(120,220,255,0.9)"
+                  strokeWidth="2"
+                  strokeDasharray="5 4"
+                  style={{ pointerEvents: "none" }}
                 />
               )}
               {/* 4.1.0 Fix 1(c) / 4.4.2: HONORED "tasked" nudge indicator — a
@@ -2614,6 +2359,79 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
                 stroke="rgba(255,255,255,0.09)"
                 strokeDasharray="4 5"
               />
+              {/* 4.13 - mid-dodge: a thin broken white ring that fades as the window closes. */}
+              {agent.dodgeTicks > 0 && !isRebooting && (
+                <circle
+                  cx={agent.x}
+                  cy={agent.y}
+                  r="19"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.85)"
+                  strokeWidth="1.5"
+                  strokeDasharray="10 7"
+                  opacity={Math.min(1, agent.dodgeTicks / 12)}
+                  pointerEvents="none"
+                />
+              )}
+              {/* 4.14 - Pack Shield: a faint ring while the bubble has a charge. */}
+              {agent.shieldCharges > 0 && !isRebooting && (
+                <circle
+                  cx={agent.x}
+                  cy={agent.y}
+                  r="17"
+                  fill="none"
+                  stroke="rgb(125,211,252)"
+                  strokeWidth="1"
+                  opacity="0.4"
+                  pointerEvents="none"
+                />
+              )}
+              {/* The pop: a brighter ring that runs out toward where the attackers were shoved, fading as it goes. */}
+              {agent.shieldHitTicks > 0 && !isRebooting && (
+                <circle
+                  cx={agent.x}
+                  cy={agent.y}
+                  r={
+                    17 +
+                    (1 - agent.shieldHitTicks / WORKER_DEFENSE.packShield.hitTicks) *
+                      (WORKER_DEFENSE.packShield.knockback - 17) *
+                      0.6
+                  }
+                  fill="none"
+                  stroke="rgb(125,211,252)"
+                  strokeWidth="2"
+                  opacity={0.15 + (agent.shieldHitTicks / WORKER_DEFENSE.packShield.hitTicks) * 0.8}
+                  pointerEvents="none"
+                />
+              )}
+              {/* 4.11 — pack fill: a small bar under the worker in the colour of what it mostly carries. */}
+              {agent.cargoLoad > 0 &&
+                !isRebooting &&
+                (() => {
+                  const fill = clamp(agent.cargoLoad / HAULING.capacity[agent.kind], 0, 1);
+                  return (
+                    <g pointerEvents="none">
+                      <rect
+                        x={agent.x - 10}
+                        y={agent.y + 19}
+                        width="20"
+                        height="4"
+                        rx="2"
+                        fill="rgba(8,12,24,0.9)"
+                        stroke="rgba(255,255,255,0.28)"
+                        strokeWidth="0.6"
+                      />
+                      <rect
+                        x={agent.x - 10}
+                        y={agent.y + 19}
+                        width={(20 * fill).toFixed(1)}
+                        height="4"
+                        rx="2"
+                        fill={NODE_STYLE[mainCargo].core}
+                      />
+                    </g>
+                  );
+                })()}
               {agent.veteranRank > 0 &&
                 Array.from({ length: agent.veteranRank }, (_, index) => (
                   <path
@@ -2625,14 +2443,6 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
                     opacity="0.8"
                   />
                 ))}
-              {panicOpacity > 0 && (
-                <circle
-                  cx={agent.x}
-                  cy={agent.y + bob}
-                  r={20 + agent.panic * 0.04}
-                  fill={`rgba(255, 120, 120, ${panicOpacity})`}
-                />
-              )}
               {shieldActive && (
                 <circle
                   cx={agent.x}
@@ -2643,278 +2453,109 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
                   strokeWidth="2"
                 />
               )}
-              <circle
-                cx={agent.x}
-                cy={agent.y + bob}
-                r="22"
-                fill="rgba(80,200,255,0.08)"
-                stroke="rgba(80,200,255,0.18)"
-                strokeWidth="1"
-              />
-
-              {agent.kind === "miner" &&
-                (() => {
-                  // 3.2.1 — swing goes 0-23 then wraps. The previous curve was
-                  // `sin(πt)^0.55`, which left a non-zero residual at t≈1 and
-                  // snapped to 0 at the wrap, causing a one-tick visual gap.
-                  // The cosine form `(½(1−cos(2πt)))^0.55` (equivalent to
-                  // `sin(πt)²` raised to 0.55) lands smoothly with zero
-                  // derivative at both t=0 and t=1, so the arm rests cleanly
-                  // through the wraparound. Apex stays at t=0.5 (swing=12).
-                  // Gate on active-mining task (not on swing>0) — the wrap
-                  // hits swing=0 every cycle, so a swing-based gate strobes
-                  // the arm. Task changes only at state boundaries.
-                  const isMining = agent.task === "Mining" || agent.task === "Purging residue";
-                  if (!isMining) {
-                    return (
-                      <>
-                        <polygon
-                          points={hex(agent.x, agent.y + bob, 13)}
-                          fill={bodyFill}
-                          stroke={bodyStroke}
-                          strokeWidth="2"
-                        />
-                        <circle cx={agent.x} cy={agent.y + bob} r="5" fill={dotColor} />
-                      </>
-                    );
-                  }
-                  const swingT = agent.swing / 24;
-                  const swingProgress = Math.pow(0.5 * (1 - Math.cos(swingT * 2 * Math.PI)), 0.55);
-                  // arm pivots from right shoulder, sweeps from raised (-2.0 rad) to strike (-0.35 rad)
-                  const pickAngle = -2.0 + swingProgress * 1.65;
-                  const shoulderX = agent.x + 7;
-                  const shoulderY = agent.y + bob - 4;
-                  const armLen = 17;
-                  const tipX = shoulderX + Math.cos(pickAngle) * armLen;
-                  const tipY = shoulderY + Math.sin(pickAngle) * armLen;
-                  // pickaxe head — small cross perpendicular to arm
-                  const headAngle = pickAngle + Math.PI / 2;
-                  const h1x = tipX + Math.cos(headAngle) * 5;
-                  const h1y = tipY + Math.sin(headAngle) * 5;
-                  const h2x = tipX - Math.cos(headAngle) * 3;
-                  const h2y = tipY - Math.sin(headAngle) * 3;
-                  const isStriking = swingProgress > 0.88;
-                  return (
-                    // hexagon — sturdy, industrial
-                    <>
-                      <polygon
-                        points={hex(agent.x, agent.y + bob, 13)}
-                        fill={bodyFill}
-                        stroke={bodyStroke}
-                        strokeWidth="2"
-                      />
-                      <circle cx={agent.x} cy={agent.y + bob} r="5" fill={dotColor} />
-                      {/* arm — always rendered so wraparound doesn't blink */}
-                      <line
-                        x1={shoulderX}
-                        y1={shoulderY}
-                        x2={tipX}
-                        y2={tipY}
-                        stroke="rgba(160,235,255,0.90)"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                      />
-                      {/* pickaxe head */}
-                      <line
-                        x1={h1x}
-                        y1={h1y}
-                        x2={h2x}
-                        y2={h2y}
-                        stroke={dotColor}
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                      />
-                      {/* impact spark at strike */}
-                      {isStriking && (
-                        <circle
-                          cx={tipX}
-                          cy={tipY}
-                          r="4"
-                          fill="none"
-                          stroke={dotColor}
-                          strokeWidth="1.2"
-                          opacity="0.85"
-                        />
-                      )}
-                    </>
-                  );
-                })()}
-
-              {agent.kind === "runner" &&
-                (() => {
-                  const tdx = agent.tx - agent.x;
-                  const tdy = agent.ty - agent.y;
-                  const td = Math.hypot(tdx, tdy) || 1;
-                  const towardX = tdx / td;
-                  const towardY = tdy / td;
-                  const tailX = -towardX;
-                  const tailY = -towardY;
-                  const perpX = -tailY;
-                  const perpY = tailX;
-
-                  // jointed arm sweeps in an arc perpendicular to travel direction
-                  // upper arm is fixed; forearm hinges at elbow to sweep toward node
-                  const swingT = agent.swing / 24;
-                  // sweep: 0 = arm folded back, 1 = arm fully extended scooping inward
-                  const sweep = agent.swing > 0 ? Math.pow(Math.sin(swingT * Math.PI), 0.6) : 0;
-                  const upperLen = 9;
-                  const foreLen = 9;
-                  // shoulder: offset perpendicular to travel so the arm swings from the side
-                  const shoulderX = agent.x + perpX * 10;
-                  const shoulderY = agent.y + bob + perpY * 10;
-                  // elbow: upper arm points outward from shoulder
-                  const elbowX = shoulderX + perpX * upperLen;
-                  const elbowY = shoulderY + perpY * upperLen;
-                  // forearm hinges from elbow, sweeping from outward toward the node
-                  const foreAngle = Math.atan2(towardY, towardX) + (1 - sweep) * (Math.PI * 0.7);
-                  const tipX = elbowX + Math.cos(foreAngle) * foreLen;
-                  const tipY = elbowY + Math.sin(foreAngle) * foreLen;
-                  // pincher: two prongs angled inward (closing), gap closes as sweep increases
-                  const clawOpen = (1 - sweep) * 5 + 1;
-                  const clawAngle = foreAngle + Math.PI * 0.5;
-                  const p1x = tipX + Math.cos(clawAngle + 0.5) * clawOpen;
-                  const p1y = tipY + Math.sin(clawAngle + 0.5) * clawOpen;
-                  const p2x = tipX + Math.cos(clawAngle - 0.5) * clawOpen;
-                  const p2y = tipY + Math.sin(clawAngle - 0.5) * clawOpen;
-
-                  return (
-                    <>
-                      <path
-                        d={`M ${agent.x} ${agent.y + bob - 11} L ${agent.x + 15} ${agent.y + bob} L ${agent.x} ${agent.y + bob + 11} L ${agent.x - 15} ${agent.y + bob} Z`}
-                        fill={bodyFill}
-                        stroke={bodyStroke}
-                        strokeWidth="2"
-                      />
-                      <circle cx={agent.x} cy={agent.y + bob} r="5" fill={dotColor} />
-                      {/* speed streaks trailing opposite to movement */}
-                      <line
-                        x1={agent.x + perpX * 4}
-                        y1={agent.y + bob + perpY * 4}
-                        x2={agent.x + tailX * 20 + perpX * 4}
-                        y2={agent.y + bob + tailY * 20 + perpY * 4}
-                        stroke={dotColor}
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        opacity="0.60"
-                      />
-                      <line
-                        x1={agent.x - perpX * 4}
-                        y1={agent.y + bob - perpY * 4}
-                        x2={agent.x + tailX * 14 - perpX * 4}
-                        y2={agent.y + bob + tailY * 14 - perpY * 4}
-                        stroke={dotColor}
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        opacity="0.35"
-                      />
-                      {/* jointed grabber arm */}
-                      {agent.swing > 0 && (
-                        <>
-                          <line
-                            x1={shoulderX}
-                            y1={shoulderY}
-                            x2={elbowX}
-                            y2={elbowY}
-                            stroke="rgba(160,235,255,0.80)"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                          />
-                          <line
-                            x1={elbowX}
-                            y1={elbowY}
-                            x2={tipX}
-                            y2={tipY}
-                            stroke="rgba(160,235,255,0.80)"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                          />
-                          <line
-                            x1={tipX}
-                            y1={tipY}
-                            x2={p1x}
-                            y2={p1y}
-                            stroke={dotColor}
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                          />
-                          <line
-                            x1={tipX}
-                            y1={tipY}
-                            x2={p2x}
-                            y2={p2y}
-                            stroke={dotColor}
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                          />
-                        </>
-                      )}
-                    </>
-                  );
-                })()}
-
-              {agent.kind === "drone" &&
-                (() => {
-                  const swingT = agent.swing / 24;
-                  // tractor beam toward node
-                  const tdx = agent.tx - agent.x;
-                  const tdy = agent.ty - agent.y;
-                  const td = Math.hypot(tdx, tdy) || 1;
-                  const beamDirX = tdx / td;
-                  const beamDirY = tdy / td;
-                  const beamLen = agent.swing > 0 ? 18 + Math.sin(swingT * Math.PI * 4) * 4 : 0;
-                  const beamOpacity = agent.swing > 0 ? 0.25 + Math.sin(swingT * Math.PI * 2) * 0.15 : 0;
-                  // particle rides up the beam toward drone
-                  const particleT = 1 - (swingT % 0.5) * 2; // 1→0 twice per cycle
-                  const particleX = agent.x + beamDirX * beamLen * particleT;
-                  const particleY = agent.y + bob + beamDirY * beamLen * particleT;
-                  // orbit ring rotation from swing
-                  const orbitAngle = (agent.swing / 24) * Math.PI * 2;
-
-                  return (
-                    <>
-                      {/* tractor beam */}
-                      {agent.swing > 0 && (
-                        <>
-                          <line
-                            x1={agent.x}
-                            y1={agent.y + bob}
-                            x2={agent.x + beamDirX * beamLen}
-                            y2={agent.y + bob + beamDirY * beamLen}
-                            stroke={dotColor}
-                            strokeWidth="3"
-                            strokeLinecap="round"
-                            opacity={beamOpacity}
-                          />
-                          <circle cx={particleX} cy={particleY} r="2.5" fill={dotColor} opacity="0.85" />
-                        </>
-                      )}
-                      <circle
-                        cx={agent.x}
-                        cy={agent.y + bob}
-                        r="13"
-                        fill={bodyFill}
-                        stroke={bodyStroke}
-                        strokeWidth="2"
-                      />
-                      {/* rotating orbit ring */}
-                      <ellipse
-                        cx={agent.x}
-                        cy={agent.y + bob}
-                        rx="19"
-                        ry="5"
-                        fill="none"
-                        stroke={dotColor}
-                        strokeWidth="1.2"
-                        opacity="0.55"
-                        transform={`rotate(${(orbitAngle * 180) / Math.PI}, ${agent.x}, ${agent.y + bob})`}
-                      />
-                      <circle cx={agent.x} cy={agent.y + bob} r="5" fill={dotColor} />
-                    </>
-                  );
-                })()}
+              {/* 4.23 - the body is a sprite (WorkerSprite), turned to face where the worker is heading. */}
+              <g transform={`translate(${agent.x} ${agent.y + bob}) rotate(${pose.deg.toFixed(1)})`}>
+                <WorkerBody
+                  kind={agent.kind}
+                  hull={hullFill}
+                  outline={hullStroke}
+                  accent={dotColor}
+                  pose={pose}
+                  t={frameClock + agent.id * 7}
+                  swing={Math.max(0, agent.swing - frameLag)}
+                  load={clamp(agent.cargoLoad / HAULING.capacity[agent.kind], 0, 1)}
+                  loadColor={NODE_STYLE[mainCargo].core}
+                  still={Boolean(prefersReducedMotion)}
+                />
+              </g>
             </g>
           );
         })}
+
+      {/* 4.22 - a latched warden's claws and the energy it drains go over its host (WardenGrip). */}
+      {game.enemies.map((enemy) =>
+        enemy.kind === "warden" && enemy.latchedWorkerId != null && enemy.hp > 0 ? (
+          <g
+            key={`grip-${enemy.id}`}
+            transform={`translate(${enemy.x} ${enemy.y}) rotate(${(poses.get(enemy.id)?.deg ?? 0).toFixed(1)})`}
+            style={{ pointerEvents: "none" }}
+          >
+            <WardenGrip
+              fill={ENEMY_STYLE.warden.fill}
+              stroke={ENEMY_STYLE.warden.stroke}
+              t={frameClock + enemy.id * 7}
+              still={Boolean(prefersReducedMotion)}
+            />
+          </g>
+        ) : null
+      )}
+
+      {/* 4.17 - Shock Prod: four yellow sparks fly off an enemy a worker just jolted. Flat strokes, no glow. */}
+      {game.enemies.map((enemy) => {
+        if (enemy.hp <= 0 || enemy.calledOutAt === undefined || isCloaked(enemy)) return null;
+        const age = elapsedTicks(game.timers.tick, enemy.calledOutAt);
+        if (age >= WORKER_DEFENSE.shock.sparkTicks) return null;
+        const inner = ENEMY_STYLE[enemy.kind].radius + 2 + age;
+        return (
+          <g
+            key={`shock-${enemy.id}`}
+            transform={`translate(${enemy.x} ${enemy.y})`}
+            opacity={1 - age / WORKER_DEFENSE.shock.sparkTicks}
+            stroke="rgb(250,204,21)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            pointerEvents="none"
+          >
+            {[45, 135, 225, 315].map((deg) => (
+              <line key={deg} x1={inner} y1="0" x2={inner + 7} y2="0" transform={`rotate(${deg})`} />
+            ))}
+          </g>
+        );
+      })}
+
+      {/* 4.16 - smoke clouds, over the units they hide. Flat grey puffs, no glow; each grows in over a few ticks and
+          thins out over its last second. */}
+      {game.smokeClouds.map((cloud) => (
+        <g
+          key={`smoke-${cloud.id}`}
+          transform={`translate(${cloud.x} ${cloud.y})`}
+          opacity={Math.min(1, cloud.ticks / 30)}
+          pointerEvents="none"
+        >
+          <circle
+            r={WORKER_DEFENSE.smoke.radius}
+            fill="rgba(148,163,184,0.28)"
+            stroke="rgba(226,232,240,0.5)"
+            strokeWidth="1.5"
+            strokeDasharray="3 6"
+          />
+          <circle cx="-22" cy="-10" r="30" fill="rgba(203,213,225,0.24)" />
+          <circle cx="20" cy="-16" r="26" fill="rgba(203,213,225,0.24)" />
+          <circle cx="6" cy="20" r="32" fill="rgba(203,213,225,0.24)" />
+          <circle cx="-26" cy="22" r="20" fill="rgba(203,213,225,0.2)" />
+          <circle cx="32" cy="14" r="18" fill="rgba(203,213,225,0.2)" />
+        </g>
+      ))}
+
+      {/* 4.25 - Nexus Pulse: one flat ring spreads out from the city and fades over a second. Flat stroke, no glow.
+          Under reduced motion it is one static ring that only fades. */}
+      {game.pulseRingTicks > 0 &&
+        (() => {
+          // frameLag keeps it moving between sim ticks. It snaps out and settles, and holds before it fades.
+          const t = clamp(1 - (game.pulseRingTicks + frameLag) / NEXUS_PULSE.ringTicks, 0, 1);
+          return (
+            <circle
+              cx={500}
+              cy={540}
+              r={reduceFx ? 360 : 30 + (1 - (1 - t) ** 3) * 700}
+              fill="none"
+              stroke="rgb(165,180,252)"
+              strokeWidth={reduceFx ? 3 : 5 - 3 * t}
+              opacity={0.8 * (1 - t * t)}
+              pointerEvents="none"
+            />
+          );
+        })()}
 
       {clickPulse &&
         (() => {
@@ -3015,5 +2656,14 @@ function FieldSvgInner({ game, derived, interactions }: FieldSvgProps) {
  * button). The `interactions` prop in App.tsx is now a useMemo'd handler bundle
  * so identity stays stable across those renders.
  */
-export const FieldSvg = memo(FieldSvgInner);
+/**
+ * The field, fed from the per-frame field store: a frame between sim ticks
+ * redraws this component alone. Everything else arrives as props at tick rate.
+ */
+export const FieldSvg = memo(function FieldSvg({
+  fieldStore,
+  ...rest
+}: Omit<FieldSvgProps, "game"> & { fieldStore: ValueStore<GameState> }) {
+  return <FieldSvgInner game={useValueStore(fieldStore)} {...rest} />;
+});
 FieldSvg.displayName = "FieldSvg";

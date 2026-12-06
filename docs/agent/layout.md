@@ -1,19 +1,63 @@
 # Layout & HUD
 
-**Source files:** `src/App.tsx`, `src/components/FieldSvg.tsx`, `src/components/FieldPopover.tsx`, `src/components/Sidebar.tsx`, `src/components/idleModeButton.ts`, `src/components/V4OnboardingCard.tsx`, `src/components/FieldStatsStrip.tsx`, `src/components/EventChip.tsx`, `src/components/UpgradeIndicatorRail.tsx`, `src/hooks/useLowFxMode.ts`, `src/hooks/useCoarsePointer.ts`, `src/hooks/useTooltip.ts`
-**Tests:** none (visual)
+**Source files:** `src/App.tsx`, `src/components/FieldSvg.tsx`, `src/components/FieldPopover.tsx`, `src/components/Sidebar.tsx`, `src/components/idleModeButton.ts`, `src/components/V4OnboardingCard.tsx`, `src/components/FieldStatsStrip.tsx`, `src/components/EventChip.tsx`, `src/components/AbilityControl.tsx`, `src/components/UpgradeIndicatorRail.tsx`, `src/components/MobileTabs.tsx`, `src/components/Cost.tsx`, `src/components/resourceVisuals.ts`, `src/lib/haptics.ts`, `src/lib/mobileTabs.ts`, `src/lib/landscapeQuery.ts`, `src/hooks/useLandscapePhone.ts`, `tailwind.config.ts`, `src/hooks/useLowFxMode.ts`, `src/hooks/useCoarsePointer.ts`, `src/hooks/useTooltip.ts`
+**Tests:** `src/lib/mobileTabs.test.ts`, `src/lib/tourPlacement.test.ts`, `src/components/Cost.test.tsx`, `src/components/UpgradeTile.test.tsx`, `src/lib/haptics.test.ts` (the rest is visual)
 **Key invariants:** `lg` breakpoint, not `xl`; grid/flex children carry `min-w-0`; HUD lives in the field card footer on mobile; fixed-position tooltips with viewport ref.
 
 ## Responsive Layout
 
 The UI uses Tailwind with a responsive flex layout.
 
-- **Mobile / small tablet (< 1024 px)**: title + top chrome → field card (full width) → resource pills → sidebar stacked below.
-- **Desktop / large tablet (`lg`, ≥ 1024 px)**: field + sidebar side by side; sector status card collapses to a compact single-row bar positioned `absolute` top-right; speed presets and New Game button integrate into the title row.
+- **Phone (`phone:`, under 768 px wide, or held sideways)**: one screen, no page scroll, tabs instead of a stack. See "Phone Layout" below.
+- **Tablet held upright (768 to 1023 px)**: title + top chrome → sector status → resource pills → field card (full width) → sidebar stacked below.
+- **Desktop / large tablet (`lg`, ≥ 1024 px)**: field + sidebar side by side; sector status card collapses to a compact single-row bar positioned `absolute` top-right; speed presets and New Game button integrate into the title row. New Game is a two-click confirm: the first click arms it ("Wipe save? Click again", rose text) for 4 seconds, the second wipes.
 
 The `lg` threshold was chosen so 11-inch iPads in landscape (1194 px CSS) get the full desktop layout. **All structural layout classes use `lg:` prefixes** — `xl` (1280 px) is available for fine-tuning within the desktop layout (wider max-width, larger typography) but must not unlock layout features that should appear on iPad.
 
 Max content width is 1920 px with wider gutters at `xl`.
+
+## Phone Layout (4.9.0)
+
+Phones get a fixed `100dvh` shell with four tabs (`MobileTabBar`): Field, Upgrades, Colony, Log. The open tab is `mobileTab` state in `App`; it changes nothing above the phone widths.
+
+- **Two Tailwind screens, both raw media queries** (`tailwind.config.ts`, queries in `src/lib/landscapeQuery.ts`): `phone:` is every phone layout (under 768 px wide, or a phone held sideways), `land:` is the sideways one (landscape, at most 540 px tall, under 1024 px wide). As `screens` entries they sort after `sm:` to `2xl:`, so they win at the same width and `land:` wins over `phone:`. Do not turn them into plugin variants: those sort before `md:` and lose. The cost is that Tailwind generates no `max-*:` variants in this project.
+- **A panel opts in to its tabs with `onTabs(mobileTab, ...tabs)`**, which returns `phone:hidden` when the open tab is not one of them. Panels stay mounted; nothing is rendered twice.
+- **Upright**: compact two-row header (the eyebrow row dissolves into it with `phone:contents`), resource pills on top on every tab, a one-row sector status bar, then the open tab, then the tab bar. On the Field tab the SVG keeps the world's shape and sits at the bottom of its space (`phone:justify-end` on its wrapper), so spare height reads as sky.
+- **Sideways (`land:`)**: field on the left, a side panel in the middle, the tab bar as a column on the right. The Field tab is called Status there and the side panel shows the sector status card (`inPanel`), the achievement ribbon and the field HUD (events, stats strip, upgrade rail), which leave the field footer. `useLandscapePhone` exists only for those pieces that move in the DOM; plain styling uses `land:`.
+- **Short upright phones (`short:`, portrait, at most 730 px tall)**: what a phone browser shows with its toolbars up (about 390x664). The Field tab hides the achievement ribbon and the upgrade rail there (the footer inset drops from 124 px to 84 px to match) and shows `AchievementCount` beside the status badges instead, so the field keeps the world's shape. `short:` is listed after `phone:` in `tailwind.config.ts` so it wins.
+- **Smallest phones**: upright at 600 px tall or less (about 375x553), the page-level combo card is hidden (`[@media(orientation:portrait)_and_(max-height:600px)]:hidden` on `SectorStatusCard`); the combo stays in the stats row. Sideways under 740 px wide, the Archive and Source labels hide (`land:[@media(max-width:739px)]:hidden`) so the header stays on one row.
+- **No dead space on the right**: five resource pills use a six-column grid (three pills, then two wide ones); the autobuy group stretches to the full row (`phone:flex-1`); the sideways tab column spreads its tabs over the full height.
+- **Safe areas**: `index.html` sets `viewport-fit=cover`; the shell pads with `env(safe-area-inset-*)` on the bottom and, sideways, on both sides.
+- **Tour**: `TOUR_TAB` in `App` maps a tour target to its tab, and `Tour` calls `onTarget` so each step opens the tab that holds its element.
+- Check new HUD work at 390x844, 390x664 (browser toolbars showing), 360x640 and 844x390. Tablets held upright keep the stacked page on purpose.
+
+## Shapes: Only Pressable Things Are Boxes (4.30.0)
+
+The HUD keeps the original colours and fonts but drops the stack of pill shapes. A rounded box means "you can press this"; everything else is text on hairlines.
+
+- **Readouts are text.** Resource readouts, stat tiles, status badges, field stats, achievement and event chips are coloured text, with at most a dot or a thin divider. The three sidebar sections use `SECTION_CLASS` (`src/theme.ts`, a top hairline, no box); `PANEL_CLASS` (`rounded-lg`) is for overlays only.
+- **Upgrade tiles** sit on a top hairline that turns emerald when the upgrade is buyable; the rail icons are bare with a pulsing underline when ready.
+- **Tabs and segmented switches are underlined**, not pills: speed, the autobuy master (its `seg-thumb` is a sliding underline), log filters, Archive and Achievements tabs, the phone tab bar.
+- **Auto switches** are text with a square `AutoMark` (`HudPrimitives`). Buttons, toasts and the compact full screen pills use `rounded` / `rounded-md`, never `rounded-full`. Progress bars are square.
+- Dots stay round (status dots, background circles). New UI follows the same rule: no new pill shapes.
+
+## Upgrade Cards: Prices, Buy Slot, Haptics
+
+- **Prices are icons.** `Cost` (`src/components/Cost.tsx`) draws each part of a price as the resource's own icon and colour (`RESOURCE_VISUALS` in `resourceVisuals.ts`, shared with the resource bar) plus the amount. Parts still short (`lackingKeys`, a comma list so memoized tiles compare a string) are dimmed. Screen readers get `costWords` ("744 gold and 812 ore"); button aria-labels use the same words. Use `Cost` for any new price, never letters.
+- **The buy slot is a button only when a buy is live.** `UpgradeTile` shows a solid emerald BUY button, or a flat `role="status"` slot for a wait (clock, time, and a thin bar from `savedShare`: how much of the slowest part of the price is saved), Save up, Maxed and Locked. A tap on the flat slot fires the refused cue.
+- **`coarse:` screen** (`tailwind.config.ts`, `(pointer: coarse)`, listed last so it wins): pressable things in the upgrade card are at least 44 px tall on touch screens.
+- **Click feedback** lives in `index.css`, flat fills only (no glow, no blur). Every enabled button dips (standalone `scale`, so no layout shift and no transform clash) and gets a flat white wash while held. One-shot classes a component restarts by changing a `key`: `tile-flash` + `buy-land` + `level-flash` + `cost-in` when an upgrade lands (only after the level changes, never on first draw), `row-shake` + `cost-refuse` (short prices flash red) on a tap on the flat wait slot, `pop-in` when a switch turns on, `fire-flash` on an ability use, and `seg-thumb` slides the autobuy master's underline. Under `prefers-reduced-motion` only the colour changes stay; nothing moves.
+- **Haptics** (`src/lib/haptics.ts`, `useHaptics`): named cues `buy`, `toggle`, `refused`, `ability` through `navigator.vibrate`. Default on, stored under `nexusDriftHaptics`, silent under reduced motion and where vibrate is missing. iPhone Safari has no vibrate API, and the hidden `<input type="checkbox" switch>` label trick stopped working in iOS 26.5, so iPhone is a silent no-op. The header switch shows only on touch screens that can vibrate.
+
+## Full Screen Field (4.10.0)
+
+The button in the field's top right corner toggles `useFieldFullscreen` (`src/hooks/useFieldFullscreen.ts`). It works on every layout.
+
+- **The layout does the filling**: the shell goes `invisible` and the field card alone opts back in with `visible !fixed inset-0`. The card's header row, the achievement ribbon and the footer HUD are not shown, and the footer inset is dropped. Nothing is unmounted, so leaving the mode restores the page as it was.
+- **Browser full screen is an extra**: `requestFullscreen` is called where it exists (not iPhone Safari). Leaving browser full screen (Esc, a system gesture) leaves the mode via `fullscreenchange`; Esc also works without it.
+- Overlays that render outside the shell (toasts, worker popover, tooltips, tour, dialogs) stay on top. The top strip is the HUD: `ResourceBar` `floating` takes the resource row out of the hidden shell (`visible fixed`, compact `ResourcePill`s, no rate on phones, taps pass through) and the leave button sits at its right end. Toasts move to the top right under that strip (`NotificationStack` `topRight`, one row lower on an upright phone where the pills wrap to two rows) and stack downward; the pick-then-send chip sits under the strip too, at the left on a sideways phone and at the bottom on an upright one, so the three never overlap. Starting the tour leaves the mode first.
+- Upright screens only gain sky, so a `portrait:` hint asks the player to turn the screen.
+- Anything new inside the shell that must show in full screen has to live inside the field card, or opt back in with `visible fixed` the way the resource bar does.
 
 ## Grid And Flex Children Must Have `min-w-0`
 
@@ -27,7 +71,9 @@ If you add a new column to the main grid or put a new scrollable strip inside th
 
 The field card (left column of the `lg` grid) must have `lg:h-full overflow-hidden`. Without `lg:h-full` the card can grow taller than its grid cell, pushing its `absolute bottom-0` footer off-screen where it is clipped by the grid's `overflow-hidden`. Without `overflow-hidden` on the card itself, content inside can visually escape its bounds. The sidebar already carries `lg:h-full`; keep both columns in sync.
 
-`FieldSvg` uses `h-full min-h-[380px] w-full lg:min-h-0`. The `min-h-[380px]` floor keeps the mobile stacked layout readable; on `lg` it must be released (`lg:min-h-0`) so the SVG can shrink to fit its grid cell on short desktop viewports. Without `lg:min-h-0`, a 380 px SVG inside a shorter `lg:h-full overflow-hidden` card clips the bottom of the viewBox — where the city skyline renders.
+`FieldSvg` uses `aspect-[1000/620] w-full lg:aspect-auto lg:h-full` (plus `land:aspect-auto land:h-full` for a phone held sideways). Below `lg` the SVG takes the world's own shape, so the stacked layout has no empty bands above or below the field. On `lg` it fills its grid cell and has no minimum height, so it can shrink on short desktop viewports. Do not add a `min-h` floor on `lg`: a fixed-height SVG inside a shorter `lg:h-full overflow-hidden` card clips the bottom of the viewBox, where the city skyline renders.
+
+**The field has no sky of its own (4.8.6).** The SVG paints no background rect; the field card is the sky, and `App` sets the card's `backgroundColor` from `dayFactor(runtimeMs)` (night is the plain panel tone, noon slightly lighter). The ground path runs past the world box on both sides and fades out below it, and the horizon line fades at both ends, so a letterboxed field shows no edge. Keep full-world backdrop rects out of the SVG: any opaque or tinted `WORLD_W` x `WORLD_H` rect brings the hard box back.
 
 ## Viewport Sizing — `100dvh` Only
 
@@ -108,6 +154,12 @@ The 4.3.0 **press-and-hold lead marker** follows the same budget: while `game.le
 
 **Press-and-hold drag-to-lead gesture (4.3.0).** The field `<svg>` carries pointer handlers (`onPointerDown/Move/Up/Cancel`, `onLostPointerCapture`, `onClickCapture`) that implement tap-vs-drag disambiguation without stealing taps. A press promotes to **lead mode** only once it clears the tap threshold — held `LEAD_GESTURE.holdMs` (150) **or** moved `LEAD_GESTURE.moveThresholdPx` (8 screen px) — decided by the pure `shouldEnterLeadMode` helper in `lib/leadGesture.ts` (unit-tested, no DOM). Below the threshold the press stays a plain tap and the existing entity `onClick` handlers (node suggest / inspect) fire unchanged; a **completed** lead gesture sets `swallowClickRef` so `onClickCapture` eats exactly one trailing click (release never also fires a tap). Pointer→world coords go through the SVG's `getScreenCTM().inverse()` (handles viewBox scale + letterboxing). On promote it `setPointerCapture`s so the drag tracks off-target. App wires `onLeadStart` / `onLeadMove` / `onLeadEnd` → `setLeadPoint` / `clearLeadPoint` via `mutateGame`; the handlers no-op when App supplies no lead callbacks. Sim-side movement bias + neutrality live in [workers.md](workers.md) §Press-and-hold Lead.
 
+### Per-frame field smoothing (4.6.0)
+
+The sim ticks every 33 ms, so a field that only redraws on a tick moves in 30 steps a second no matter how fast the display is. `useGameLoop(initial, speed, smoothField)` now also publishes the field through `fieldStore` on every animation frame: `interpolateField(prevTick, currentTick, alpha)` from `src/lib/interpolateField.ts` blends the positions of agents, enemies, scouts, sentinels, the tourist, the lost drone and the heads of homing missiles, and passes everything else through as the current tick, plus `timers.frame` (the frame's instant as a fractional tick, the animation clock for enemy sprites, see [enemies.md](enemies.md#animation-clock)). `FieldSvg` subscribes to `fieldStore` (so a frame between ticks re-renders the field only, not `App`); every other consumer keeps reading `game`, which is always the real tick. A jump of more than 40 world units in one tick (respawn, blink) snaps. The blend is render-only and never reaches the sim, the save or the trace.
+
+`App.tsx` passes `smoothField = !lowFxMode`, so coarse-pointer desktop layouts keep the tick-rate field and their existing render budget. The admin-mode FPS readout (`FpsOverlay`, top-left while the admin panel is open) is the instrument for checking the result on a given machine.
+
 ### `prefers-reduced-motion`
 
 `FieldSvg.tsx` reads `useReducedMotion()` (framer-motion, same as `Background.tsx`) and folds it into the FX gate two ways:
@@ -115,6 +167,25 @@ The 4.3.0 **press-and-hold lead marker** follows the same budget: while `game.le
 - **`reduceFx = lowFxMode || prefersReducedMotion`** replaces `lowFxMode` at the continuous-motion FX gates already documented above (tasked-node ring pulse, click-acknowledge pulse) so reduced-motion users get the same static fallbacks. `reduceFx` is a superset of `lowFxMode`, so iPad (already low-FX) behaviour is unchanged — this only _adds_ the reduced-motion case.
 - **Un-budgeted continuous motions** that were not previously `lowFxMode`-gated (worker/scout bob, corruption shake, resource-node glow pulse) are zeroed/flattened on `prefersReducedMotion` **only** (not `reduceFx`), so their iPad look is preserved while reduced-motion users get a still field. Follow this split when adding new continuous field motion: gate documented FX-budget effects on `reduceFx`, and zero any always-on sine/bob/shake on `prefersReducedMotion`.
 
+## Next Goal Line (Sidebar)
+
+One row in the upgrade card, between the defender tiles and the upgrade tiles: `NEXT  Tier 2 Skirmish unlocks Shield Grid  41%` over a thin bar. It reuses the label + value + `Progress` pattern of the Threat / Defense Balance row, so it adds no new component. The text comes from `nextGoal(game, derived)` in `src/game/nextGoal.ts`, a pure function:
+
+- While any upgrade is still tier-gated, the goal is the lowest `minTier` above the current tier. It names the first two upgrades that tier opens (the hover text lists all of them) and the bar is the director score's progress from the current tier to that one.
+- Once every gate is open, the goal is prestige. The bar is the scarcer of gold / `PRESTIGE.goldGate` and gems / `PRESTIGE.gemsGate`, and the text names what is in the way: Autobuy off, the bank, too many hostiles, or corrupted nodes.
+
+- 4.20.2: a worker that is paid for (upgrade level 3 or 6) but still waits on the sector level (6 or 22; the first gate was 10 before 4.21.0) is a second candidate: `Sector 6 sends out your second miner`, bar measured from the previous slot gate. It takes the line only while its percentage is higher than the tier or prestige goal's, so the row always shows the closer of the two. Two waiting kinds are both named, three read as "crew". The kind to upgrade mapping is `WORKER_SLOT_UPGRADE` in `subsystems/workers.ts`, shared with `stepWorkerSlots`.
+
+A new kind of goal (an achievement, a turret slot) is a new candidate in that function; the row needs no change. The middle text truncates on narrow screens, so keep titles short.
+
+## Sound Switch (Header)
+
+A text button after New Game and Tour in `HeaderControls` (`App.tsx`): "Sound off" / "Sound on", `aria-pressed`, brighter when on. On phones the words give way to a speaker icon (`VolumeX` / `Volume2`), because the words push the Source link onto a third header row at 375 px and under. See `src/lib/sound.ts` in [architecture.md](architecture.md).
+
+## Ability Controls (`AbilityControl`)
+
+`src/components/AbilityControl.tsx` is the one control for anything the player can fire by hand or leave on Auto: a use button that counts down in seconds while the ability recharges (and can show a `detail`, such as what using it would bring) and an Auto switch beside it. `SmokeControl` and `PulseControl` (both on the field, same corner, the pulse a row below the bomb when both are built) and `TradeControl` (bottom row of the Economy card, shown once the Trade Post is bought) are thin wrappers that supply icon, labels and hover text. A new ability with a cooldown gets a wrapper, not a new button style. The Trade row wraps onto two lines in narrow columns (a phone held sideways) instead of squeezing the button text.
+
 ## Idle Mode Status Indicator (Sidebar)
 
-The sidebar "Idle Mode" control (`Sidebar.tsx`, the master autobuy all↔none quick-toggle) reads as a **lit/glowing status indicator** when idle mode is active (`game.upgradeAutoMaster === "all"`) and a normal muted button otherwise — it still toggles either way. The active treatment uses the existing `ready` (emerald) tone: a glowing emerald button (`shadow` + `ring`) with a leading status pip. No new colors. The styling and active-state logic are factored into pure, node-test-friendly helpers in `src/components/idleModeButton.ts` (`isIdleModeActive`, `idleModeButtonClass`, `idleModeDotClass`) so the tone-tracks-state contract is unit-tested without a DOM render.
+The sidebar "Idle Mode" control (`Sidebar.tsx`, the master autobuy all↔none quick-toggle) reads as a **lit status indicator** when idle mode is active (`game.upgradeAutoMaster === "all"`) and muted text otherwise; it still toggles either way. The active treatment uses the existing `ready` (emerald) tone: emerald text with a filled square pip (an outlined pip when off), no glow. No new colors. The styling and active-state logic are factored into pure, node-test-friendly helpers in `src/components/idleModeButton.ts` (`isIdleModeActive`, `idleModeButtonClass`, `idleModeDotClass`) so the tone-tracks-state contract is unit-tested without a DOM render.

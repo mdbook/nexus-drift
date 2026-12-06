@@ -1,7 +1,16 @@
-import { MINING, WORKER_ABILITIES, WORKER_AI, WORKER_PERSONALITY, WORKER_REGIONS } from "@/game/balance";
+import {
+  HAULING,
+  MINING,
+  WORKER_ABILITIES,
+  WORKER_AI,
+  WORKER_PERSONALITY,
+  WORKER_REGIONS,
+} from "@/game/balance";
+import { CARGO_KEYS } from "@/game/factories";
+import { computeDerived, hauledTargetRates } from "@/game/selectors";
 import { countThreats, threatAlongPath } from "@/game/subsystems/threatField";
 import type { SimTraceCtx, WorkerTargetTraceCandidate } from "@/game/trace";
-import type { Agent, Enemy, GameState, ResourceNode } from "@/game/types";
+import type { Agent, Enemy, GameState, ResourceNode, VisibleResourceKey } from "@/game/types";
 import { dist, elapsedTicks } from "@/game/utils";
 
 /** The "why" fields a caller can ask `scoreWorkerNode` to surface (trace-only). */
@@ -46,6 +55,27 @@ function buildDroneCoveredNodes(agents: Agent[], nodes: ResourceNode[]): Set<num
   return covered;
 }
 
+/**
+ * 4.11 — how far each hauled resource runs behind (+) or ahead (-) of its share of
+ * income, in [-1, 1]. Hauled income is what was banked over the readout window plus
+ * what is riding in packs right now, so one big deposit does not flip the answer.
+ * Which node kinds are on the field is luck; this is what keeps a colony with no
+ * gold nearby from starving of gold while ore piles up.
+ */
+export function haulNeed(state: GameState): Record<VisibleResourceKey, number> {
+  const targets = hauledTargetRates(computeDerived(state).rates);
+  const need = {} as Record<VisibleResourceKey, number>;
+  for (const key of CARGO_KEYS) {
+    const target = targets[key];
+    let hauled = state.haulRate[key];
+    for (const agent of state.agents) {
+      if (agent.active) hauled += agent.cargo[key] / HAULING.rateWindowSeconds;
+    }
+    need[key] = target > 0 ? Math.max(-1, Math.min(1, (target - hauled) / target)) : 0;
+  }
+  return need;
+}
+
 function scoreWorkerNode(
   agent: Agent,
   node: ResourceNode,
@@ -55,7 +85,8 @@ function scoreWorkerNode(
   droneCoveredNodes: Set<number> = new Set(),
   // ponytail: trace-only sink. When present it is filled with the already-computed
   // "why" locals (never recomputed); when undefined this fn behaves exactly as before.
-  why?: WorkerNodeScoreWhy
+  why?: WorkerNodeScoreWhy,
+  need?: Record<VisibleResourceKey, number>
 ): number {
   const d = dist(agent.x, agent.y, node.x, node.y);
   const hpFactor = node.hp / node.maxHp;
@@ -78,6 +109,9 @@ function scoreWorkerNode(
     score *= 1.6;
     score += 15 * agent.harvestBias;
   }
+
+  // 4.11 — pull toward the resource the haulers are behind on, away from the one in glut.
+  if (need) score *= 1 - WORKER_AI.haulNeedWeight * need[node.kind];
 
   // Contested penalty + evading-worker penalty (a node attracting panic is bad).
   // Quadratic contested penalty — a second worker on the same node is fine,
@@ -164,6 +198,7 @@ export function chooseWorkerTarget(state: GameState, agent: Agent, ctx?: SimTrac
 
   // Precompute which nodes are within drone scan radius for the scan ability.
   const droneCoveredNodes = buildDroneCoveredNodes(state.agents, state.nodes);
+  const need = haulNeed(state);
 
   const ranked = state.nodes
     .map((node) => {
@@ -176,7 +211,8 @@ export function chooseWorkerTarget(state: GameState, agent: Agent, ctx?: SimTrac
         contestedMap,
         node.id === agent.target,
         droneCoveredNodes,
-        why
+        why,
+        need
       );
       return { id: node.id, score, why };
     })
@@ -190,7 +226,16 @@ export function chooseWorkerTarget(state: GameState, agent: Agent, ctx?: SimTrac
   let stickyHeld = false;
   const current = agent.target != null ? state.nodes.find((n) => n.id === agent.target) : null;
   if (current) {
-    const currentScore = scoreWorkerNode(agent, current, liveEnemies, contestedMap, true, droneCoveredNodes);
+    const currentScore = scoreWorkerNode(
+      agent,
+      current,
+      liveEnemies,
+      contestedMap,
+      true,
+      droneCoveredNodes,
+      undefined,
+      need
+    );
     if (best.score >= currentScore * WORKER_AI.stickyThreshold) {
       chosenId = current.id;
       stickyHeld = true;

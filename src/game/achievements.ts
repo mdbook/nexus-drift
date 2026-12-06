@@ -202,7 +202,7 @@ export const ACHIEVEMENT_DEFS: AchievementDef[] = [
   {
     id: "all_upgrades_5",
     label: "Full Doctrine",
-    description: "Reach level 5 in every upgrade track.",
+    description: "Reach level 5 in every upgrade track (Sentinel Mech: its cap).",
     rarity: "rare",
     category: "progression",
   },

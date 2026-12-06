@@ -1,4 +1,13 @@
-import { GEM_UPGRADE_COST, UPGRADES } from "@/game/balance";
+import {
+  ENERGY_UPGRADE_COST,
+  FLUX_UPGRADE_COST,
+  GEM_UPGRADE_COST,
+  ORE_UPGRADE_COST,
+  NEXUS_PULSE,
+  TRADE,
+  UPGRADES,
+  WORKER_DEFENSE,
+} from "@/game/balance";
 import type {
   EnemyKind,
   EnemyVisual,
@@ -43,14 +52,14 @@ export const upgradeDefs: UpgradeDef[] = [
     label: "Auto Miner",
     baseCost: UPGRADES.miner.baseCost,
     growth: UPGRADES.miner.growth,
-    effectText: "+ Gold + Ore flow, extra crews at sector 22 / 42; unlock steps use flux + cores",
+    effectText: "+ Gold + Ore flow, extra crews at sector 6 / 22; unlock steps cost extra gold + ore",
   },
   {
     key: "drill",
     label: "Deep Drill",
-    baseCost: UPGRADES.drill.baseCost,
+    baseCost: { gold: UPGRADES.drill.baseCost, ore: ORE_UPGRADE_COST.drill },
     growth: UPGRADES.drill.growth,
-    effectText: "+ Ore + Gems extraction, extra drones at sector 22 / 42; unlock steps use flux + cores",
+    effectText: "+ Ore + Gems extraction, extra drones at sector 6 / 22; unlock steps cost extra gold + ore",
   },
   {
     key: "reactor",
@@ -67,7 +76,7 @@ export const upgradeDefs: UpgradeDef[] = [
     baseCost: UPGRADES.bot.baseCost,
     growth: UPGRADES.bot.growth,
     effectText:
-      "Adaptive counter-build logic, extra runners at sector 22 / 42; unlock steps use flux + cores",
+      "Adaptive counter-build logic, extra runners at sector 6 / 22; unlock steps cost extra gold + ore",
   },
   {
     key: "turret",
@@ -93,7 +102,7 @@ export const upgradeDefs: UpgradeDef[] = [
     label: "Assault Scout",
     baseCost: UPGRADES.scout.baseCost,
     growth: UPGRADES.scout.growth,
-    effectText: "Intercepts corrupters",
+    effectText: "Intercepts corruptors",
     minTier: 1,
   },
   {
@@ -133,8 +142,7 @@ export const upgradeDefs: UpgradeDef[] = [
     label: "Focused Beam",
     baseCost: { gold: 600, cores: 2 } satisfies Partial<Record<ResourceKey, number>>,
     growth: UPGRADES.focusedBeam.growth,
-    effectText:
-      "Extends turret beam range (+6px/level, capped by TURRET.rangeMax). All turret shots are now instant-hit.",
+    effectText: "Longer turret beam range (+6 per level, up to the range cap). Turret shots hit instantly.",
     minTier: 4,
   },
   {
@@ -143,8 +151,81 @@ export const upgradeDefs: UpgradeDef[] = [
     // 4.4.0: gems added as a sink (high-value late upgrade).
     baseCost: { gold: UPGRADES.missileLauncher.baseCost, gems: GEM_UPGRADE_COST.missileLauncher },
     growth: UPGRADES.missileLauncher.growth,
+    effectText: "Long-range missile silos: few shots, big hits, massive range. +12 dmg / level (costs gems).",
+  },
+  {
+    key: "tar",
+    label: "Tar Sprayer",
+    // 4.12.0: ore and energy, the two resources that pile up. No gold, so it
+    // does not slow the core upgrade pace.
+    baseCost: { ore: UPGRADES.tar.baseCost, energy: ENERGY_UPGRADE_COST.tar },
+    growth: UPGRADES.tar.growth,
     effectText:
-      "Long-range missile silos — few shots, big hits, massive range. +12 dmg / level (costs gems).",
+      "Fleeing workers drop tar that slows chasers. Stickier and more often per level (costs ore + energy).",
+    minTier: 1,
+    maxLevel: WORKER_DEFENSE.tar.maxLevel,
+  },
+  {
+    key: "dodge",
+    label: "Dodge Jets",
+    baseCost: { ore: UPGRADES.dodge.baseCost, gems: GEM_UPGRADE_COST.dodge },
+    growth: UPGRADES.dodge.growth,
+    effectText:
+      "Workers slip the first hits of an attack. Longer and more often per level (costs ore + gems).",
+    minTier: 1,
+    maxLevel: WORKER_DEFENSE.dodge.maxLevel,
+  },
+  {
+    key: "packShield",
+    label: "Pack Shield",
+    baseCost: { ore: UPGRADES.packShield.baseCost, flux: FLUX_UPGRADE_COST.packShield },
+    growth: UPGRADES.packShield.growth,
+    effectText:
+      "A bubble on each worker soaks one hit per level and shoves the attackers back. It refills when the worker unloads at its pad (costs ore + flux).",
+    minTier: 1,
+    maxLevel: WORKER_DEFENSE.packShield.maxLevel,
+  },
+  {
+    key: "smoke",
+    label: "Smoke Bomb",
+    // 4.16.0: energy only and open from the start, the stretch where workers have no other gear.
+    baseCost: { energy: UPGRADES.smoke.baseCost },
+    growth: UPGRADES.smoke.growth,
+    effectText:
+      "A smoke cloud on a worker in trouble: enemies inside lose sight of workers. Lasts longer and recharges sooner per level (costs energy).",
+    maxLevel: WORKER_DEFENSE.smoke.maxLevel,
+  },
+  {
+    key: "shock",
+    label: "Shock Prod",
+    baseCost: { gems: UPGRADES.shock.baseCost },
+    growth: UPGRADES.shock.growth,
+    effectText:
+      "Workers jolt every enemy that touches them, and turrets pick those enemies first. Harder jolts per level (costs gems).",
+    minTier: 1,
+    maxLevel: WORKER_DEFENSE.shock.maxLevel,
+  },
+  {
+    key: "trade",
+    label: "Trade Post",
+    // 4.19.0: paid in the two resources that pile up, and it sells them.
+    baseCost: { ore: UPGRADES.trade.baseCost, energy: ENERGY_UPGRADE_COST.trade },
+    growth: UPGRADES.trade.growth,
+    effectText:
+      "Sells spare ore, gems and energy for gold, one shipment at a time. It never touches what your next upgrades need. Better prices per level (costs ore + energy).",
+    minTier: TRADE.minTier,
+    maxLevel: TRADE.maxLevel,
+  },
+  {
+    key: "nexusPulse",
+    label: "Nexus Pulse",
+    // 4.25.0: cores and flux only, the two resources that pile up. No gold.
+    baseCost: { cores: UPGRADES.nexusPulse.baseCost, flux: FLUX_UPGRADE_COST.nexusPulse },
+    growth: UPGRADES.nexusPulse.growth,
+    effectText:
+      "A shockwave from the city hurts every enemy on the field and pushes corruption back. Harder per level. Each use burns some cores + flux too (costs cores + flux).",
+    minTier: NEXUS_PULSE.minTier,
+    maxLevel: NEXUS_PULSE.maxLevel,
   },
 ];
 
@@ -183,77 +264,71 @@ export const NODE_STYLE: Record<VisibleResourceKey, NodeVisual> = {
   },
 };
 
-export const ENEMY_STYLE: Record<Exclude<EnemyKind, "corruptor">, EnemyVisual> = {
+export const ENEMY_STYLE: Record<EnemyKind, EnemyVisual> = {
   mite: {
     fill: "rgba(255, 145, 55, 0.88)",
-    glow: "rgba(255, 120, 30, 0.22)",
     stroke: "rgba(255, 230, 180, 0.7)",
     radius: 11,
   },
   raider: {
     fill: "rgba(160, 20, 50, 0.92)",
-    glow: "rgba(200, 30, 60, 0.28)",
     stroke: "rgba(255, 160, 170, 0.75)",
     radius: 20,
   },
   wisp: {
     fill: "rgba(160, 200, 255, 0.92)",
-    glow: "rgba(120, 170, 255, 0.28)",
     stroke: "rgba(210, 230, 255, 0.80)",
     radius: 9,
   },
   rusher: {
     fill: "rgba(255, 214, 64, 0.92)",
-    glow: "rgba(255, 214, 64, 0.24)",
     stroke: "rgba(255, 246, 190, 0.8)",
     radius: 8,
   },
   brute: {
     fill: "rgba(110, 122, 145, 0.92)",
-    glow: "rgba(140, 156, 182, 0.24)",
     stroke: "rgba(224, 232, 246, 0.75)",
     radius: 22,
   },
   sapper: {
     fill: "rgba(255, 82, 119, 0.92)",
-    glow: "rgba(255, 82, 119, 0.24)",
     stroke: "rgba(255, 212, 224, 0.8)",
     radius: 6,
   },
   blight: {
     fill: "rgba(155, 240, 185, 0.88)",
-    glow: "rgba(114, 230, 145, 0.24)",
     stroke: "rgba(228, 255, 236, 0.8)",
     radius: 14,
   },
   leech: {
     fill: "rgba(129, 140, 248, 0.92)",
-    glow: "rgba(129, 140, 248, 0.24)",
     stroke: "rgba(224, 228, 255, 0.8)",
     radius: 12,
   },
   phantom: {
     fill: "rgba(226, 232, 240, 0.9)",
-    glow: "rgba(226, 232, 240, 0.2)",
     stroke: "rgba(255, 255, 255, 0.8)",
     radius: 13,
   },
   zapper: {
     fill: "rgba(180, 80, 255, 0.88)",
-    glow: "rgba(160, 60, 240, 0.28)",
     stroke: "rgba(230, 200, 255, 0.80)",
     radius: 10,
   },
   warden: {
     fill: "rgba(96, 40, 150, 0.78)",
-    glow: "rgba(150, 70, 220, 0.34)",
     stroke: "rgba(210, 170, 255, 0.82)",
     radius: 16,
+  },
+  corruptor: {
+    fill: "rgba(172, 92, 255, 0.9)",
+    stroke: "rgba(240, 190, 255, 0.8)",
+    radius: 12,
   },
 };
 
 export const AGENT_STYLE: Record<WorkerKind, string> = {
   miner: "rgba(255, 210, 80, 1.0)",
-  runner: "rgba(100, 200, 255, 1.0)",
+  runner: "rgba(34, 240, 255, 1.0)",
   drone: "rgba(120, 255, 190, 1.0)",
 };

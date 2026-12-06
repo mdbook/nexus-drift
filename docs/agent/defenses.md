@@ -138,3 +138,19 @@ The counter decrements each tick. Worker reboot clears `disabledTicks`.
 Source today: zapper-bolt impact sets `ZAPPER.disableDurationTicks = 210`. `stepZapperFire` picks the nearest eligible target across all four classes within `ZAPPER.firingRange` — scout/sentinel picks respect `rebootTicks > 0` (already-downed units are skipped).
 
 Renderer shows disabled entities greyscale with a pulsing orange ring.
+
+## Defender Sprites
+
+**Source files:** `src/components/DefenderSprite.tsx` (`TurretBody`, `SiloBody`, `MissileBody`, `ScoutBody`, `SentinelBody`), `src/lib/defenderPose.ts` (`DefenderPoseTracker`), `src/lib/defenderMotion.ts` (`recoilAt`, `slamAt`, `gemFacet`, the sentinel and missile paints), the `FieldDefenders` group, the missile, scout and sentinel blocks in `src/components/FieldSvg.tsx`.
+**Tests:** `src/components/DefenderSprite.test.tsx`, `src/lib/defenderPose.test.ts`, `src/lib/defenderMotion.test.ts`.
+
+Same scheme as the worker and enemy sprites: each body is drawn around 0,0 facing (or aiming) up, and `FieldSvg` places it with `translate(x y)` plus a rotation where the unit turns. Ranges, patrol and target lines, hp bars, disabled and broken overlays, reboot hiding and click targets stay outside the body. No filled disc or glow sits behind a unit: a damage flash is a thin ring, and the scout home pad is a ring too. Reduced motion draws every body `still`.
+
+- **Pose tracker:** the sim stores no facing, so `DefenderPoseTracker` (a `useState` in `FieldSvgInner`, updated once per render with `frameClock`) keeps render-only state keyed by id, per kind. Turrets, silos, scouts and sentinels get an `aim` / `deg` that eases toward the game angle the short way (`degrees = angle * 180 / PI + 90`, since sprites use 0 = up). `sinceShot` / `sinceStrike` count ticks since the unit's `cooldown` last went up, which is exactly when the sim resets it. Scout `alert` ramps over about 12 ticks while it has a target, sentinel `rush` over about 10 ticks while its task is "Intercepting". A negative or huge time step is a jump, and `snap` (reduced motion) skips the easing.
+- **Turret:** a ring pad with a sweeping tick, and a head with twin barrels that kick back one after the other on each shot. Broken turrets use a dull red paint and are `still`.
+- **Silo:** everything is read off `cooldown` and `MISSILE_SILO.fireIntervalTicks`. It vents and closes after a launch, its corner marks light up as it reloads, and for the last 60 ticks the doors open on the next missile. An inactive silo keeps its 0.22 opacity and is drawn `still` at a full cooldown.
+- **Missile:** `MISSILE_PAINT`, or `MISSILE_GOLD` for the frozen one. It faces up, so the projectile group rotates by the velocity angle plus 90 degrees; `age` is `maxLife - life`.
+- **Scout:** a lantern body with a swinging search cone, sonar pings and a radar dish. Locked on, the cone narrows and the dish swings to the front. Retreating uses a warm paint.
+- **Sentinel:** one cut gem; the light stays fixed so its facets change as it turns. A strike pulls back, slams forward and settles. Retreating uses `SENTINEL_RETREAT`.
+- **Memo:** `FieldStructures` (nodes) still re-renders only on a sim tick. Turrets and silos moved to `FieldDefenders`, which redraws every frame because their bodies animate between ticks.
+- **Paints** live in `defenderMotion.ts`, not the `.tsx`, so the sprite file only exports components (react-refresh lint).

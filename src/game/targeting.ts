@@ -1,6 +1,7 @@
 import { ENEMY_AI, ENEMY_TARGET_PRIORITY } from "@/game/balance";
 import { computeDerived } from "@/game/selectors";
 import { countThreats } from "@/game/subsystems/threatField";
+import { inSmoke } from "@/game/subsystems/workerDefense";
 import type { Agent, DerivedState, Enemy, GameState, ResourceNode } from "@/game/types";
 import { dist } from "@/game/utils";
 
@@ -49,6 +50,8 @@ export function findClosestEnemy(
  * when no active workers match the preference.
  */
 export function pickEnemyTarget(enemy: Enemy, state: GameState): Agent | null {
+  // 4.16 - an enemy standing in smoke cannot see workers.
+  if (inSmoke(state, enemy.x, enemy.y)) return null;
   const candidates = state.agents.filter((a) => a.active && a.hp > 0 && !a.corrupted && a.rebootTicks <= 0);
   if (!candidates.length) return null;
 

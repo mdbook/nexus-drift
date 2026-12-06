@@ -13,7 +13,8 @@ import type {
 // (see plan file "let-s-get-ready-for-playful-snowflake.md" Section A).
 export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> = {
   miner: { baseCost: 22, growth: 1.24 },
-  drill: { baseCost: 170, growth: 1.27 },
+  // 4.8.0: 170 → 110 gold, plus ORE_UPGRADE_COST.drill in ore (see balance-log.md).
+  drill: { baseCost: 110, growth: 1.27 },
   reactor: { baseCost: 520, growth: 1.3 },
   bot: { baseCost: 1100, growth: 1.32 },
   turret: { baseCost: 520, growth: 1.3 },
@@ -25,6 +26,20 @@ export const UPGRADES: Record<UpgradeKey, { baseCost: number; growth: number }> 
   archive: { baseCost: 0, growth: 1.3 },
   focusedBeam: { baseCost: 600, growth: 1.35 },
   missileLauncher: { baseCost: 600, growth: 1.3 },
+  // 4.12.0: no gold. baseCost is ore; the energy share is ENERGY_UPGRADE_COST.tar.
+  tar: { baseCost: 400, growth: 1.3 },
+  // 4.13.0: baseCost is ore; the gem share is GEM_UPGRADE_COST.dodge.
+  dodge: { baseCost: 500, growth: 1.3 },
+  // 4.14.0: baseCost is ore; the flux share is FLUX_UPGRADE_COST.packShield.
+  packShield: { baseCost: 200, growth: 1.3 },
+  // 4.16.0: baseCost is energy, the whole price. Open from the start, when energy has no other use.
+  smoke: { baseCost: 50, growth: 1.5 },
+  // 4.17.0: baseCost is gems, the whole price. Gems pile up from the second tier on.
+  shock: { baseCost: 60, growth: 1.35 },
+  // 4.19.0: no gold. baseCost is ore; the energy share is ENERGY_UPGRADE_COST.trade.
+  trade: { baseCost: 600, growth: 1.45 },
+  // 4.25.0: no gold. baseCost is cores; the flux share is FLUX_UPGRADE_COST.nexusPulse.
+  nexusPulse: { baseCost: 30, growth: 1.4 },
 };
 
 export const WORKER = {
@@ -201,8 +216,9 @@ export const ENEMY_CONTACT_DAMAGE: Record<EnemyKind, number> = {
  * Most kinds keep workers (1.0) as the primary target with small secondary
  * weights on defence infrastructure. Specialists pivot harder:
  *  - brute: pushes for turrets (0.85) / city (0.4) on the charge
- *  - sapper: wants to detonate on turrets (1.2 — higher than workers) so we
- *    see it arc toward the line rather than always running past
+ *  - sapper: steers for turrets (1.2, higher than workers) so we see it arc
+ *    toward the line rather than always running past; its blast still only
+ *    triggers near workers and only hurts workers (subsystems/combat.ts)
  *  - rusher: chases scouts (0.9) since they're the softest roamers
  *  - raider / wisp: pick off scouts (0.7); city: 0 so early-game enemies don't camp city when no workers are nearby
  *  - phantom: assassinates sentinels (0.6), the only mobile tank line
@@ -290,11 +306,19 @@ export const ZAPPER = {
   disableDurationTicks: 210,
 } as const;
 
+const PHANTOM_READY_TICKS = 150;
+const PHANTOM_FADE_OUT_TICKS = 18;
+const PHANTOM_CLOAKED_TICKS = 60;
+
 export const ENEMY_SPECIAL = {
   sapper: {
     explosionRadius: 60,
     explosionDamage: 18,
     triggerRadius: 22,
+    /** Share of turret damage a sapper takes: armor plating, so roughly 1 in 7 gets past the turrets in a long game. */
+    turretDamageTaken: 0.25,
+    /** Inside a working turret's range the sapper drops its creep and dashes (ENEMY_AI.ambusherDash*). */
+    dashUnderFire: true,
   },
   corruptor: {
     corruptionRatePerTick: 0.12,
@@ -309,10 +333,17 @@ export const ENEMY_SPECIAL = {
     goldDrainPerTick: 0.4,
     energyDrainPerTick: 0.02,
   },
+  // 4.30: the phantom picks its moment. It stays visible for at least `readyTicks`, then holds
+  // there until a hit lands or it closes within `nearTargetRange` px of the worker it hunts; it
+  // then melts out over `fadeOutTicks` and is hidden for `cloakedTicks` (repositioning behind the
+  // worker) before it gathers again at 0. `cloakTicks` counts along that path.
   phantom: {
-    visibleTicks: 90,
-    cloakedTicks: 30,
-    cycleTicks: 120,
+    readyTicks: PHANTOM_READY_TICKS,
+    fadeOutTicks: PHANTOM_FADE_OUT_TICKS,
+    visibleTicks: PHANTOM_READY_TICKS + PHANTOM_FADE_OUT_TICKS,
+    cloakedTicks: PHANTOM_CLOAKED_TICKS,
+    cycleTicks: PHANTOM_READY_TICKS + PHANTOM_FADE_OUT_TICKS + PHANTOM_CLOAKED_TICKS,
+    nearTargetRange: 56,
   },
   brute: {
     coreDropAmount: 1,
@@ -467,6 +498,17 @@ export const SCOUT = {
   cleanseSynergyPerExtra: 0.6,
 } as const;
 
+/**
+ * Away progress: passive income credited for time the tab was hidden or closed.
+ * Only the passive rates count (nobody mines or fights while away), so this is
+ * always well under active play. Shorter than `minMs` credits nothing; longer
+ * than `capMs` credits the cap.
+ */
+export const AWAY = {
+  minMs: 60_000,
+  capMs: 8 * 60 * 60_000,
+} as const;
+
 export const FLUX = {
   softCap: 200,
   overCapBuffer: 50,
@@ -613,16 +655,23 @@ export const COMBAT = {
 
 // 3.0.0: passive gold income and XP accumulation are dramatically slowed so
 // base progression keys off mining output rather than timer-style drip, and
-// sector level takes hours to climb. Mining yields themselves are also cut
-// (MINING.yield below) to anchor the overall gold curve against the new
-// upgrade costs.
+// sector level takes hours to climb. (The per-node mining yields that were cut
+// alongside are gone since 4.11: see HAULING.)
 export const ECONOMY = {
   prestigeMultiplier: 0.12,
   threatPenaltyFloor: 0.6,
+  /**
+   * 4.11 — share of the gold/ore/gems/energy rates that still arrives on its own.
+   * The rest has to be mined and hauled home (`HAULING.loadShare` sizes the packs to replace it).
+   * Score, city growth and autobuy keep reading the full nominal rates.
+   */
+  passiveShare: 0.5,
   threatPenaltyPerEnemy: 0.025,
   threatPenaltyPerShield: 0.015,
   rates: {
-    goldBase: 0.18,
+    // 4.8.0: 0.18 → 0.45. A flat add, so it lifts the opening and fades as
+    // miners and drills take over the gold curve (see balance-log.md).
+    goldBase: 0.45,
     goldPerMiner: 0.16,
     goldPerDrill: 0.1,
     oreBase: 0.32,
@@ -686,8 +735,6 @@ export const MINING = {
   corruptedDamagePenalty: 0.78,
   critChanceBase: 0.18,
   critChancePerBot: 0.01,
-  // 3.0.0: per-haul yields cut ~3× to keep the stretched upgrade curve honest.
-  yield: { gold: 4.5, ore: 3.4, gems: 1.2, energy: 1.8 } as Record<VisibleResourceKey, number>,
   contactRadiusMin: 24,
   contactRadiusRatio: 0.52,
 } as const;
@@ -845,6 +892,12 @@ export const DEFENSE = {
     // mid-game even as the player pours cores/flux into the late-game kit.
     focusedBeam: 1.3,
     missileLauncher: 2.2,
+    // 4.12.0: worker self-defense counts for less than a gun.
+    tar: 0.6,
+    dodge: 0.6,
+    packShield: 0.6,
+    smoke: 0.6,
+    shock: 0.6,
   },
   threat: {
     corruptorMultiplier: 1.3,
@@ -886,8 +939,11 @@ export const WORKER_SLOTS_BY_UPGRADE: Record<WorkerKind, number[]> = {
 // for hours even after the deadlock is unblocked. Pulling them in lets a second
 // miner/runner/drone land in the first ~30-40 min and a third by the first
 // prestige window. (Still AND-gated by WORKER_SLOTS_BY_UPGRADE: upgrade L3 / L6.)
+// 4.21.0: 2nd crew slot 10 -> 6. Sector 10 lands near minute 60, not the 30-40
+// promised above, while the upgrade is bought by minute 3-10. Sector 6 lands
+// near minute 30. The 3rd slot stays at 22.
 export const WORKER_SLOTS_BY_LEVEL = [
-  1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3,
+  1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3,
 ] as const;
 
 // 4.1 economy-deadlock fix: the slot-unlock surcharge on the miner/drill/bot
@@ -902,8 +958,10 @@ export const WORKER_SLOTS_BY_LEVEL = [
 export const WORKER_SLOT_UNLOCK_RESOURCE_COSTS: Partial<
   Record<number, Partial<Record<ResourceKey, number>>>
 > = {
-  3: { gold: 80, ore: 150 },
-  6: { gold: 500, ore: 900 },
+  // 4.8.0: gold 80 → 40 and 500 → 120. Gold was the early bottleneck while ore
+  // sat unused, and the 564 G step parked autobuy at miner L5 for half an hour.
+  3: { gold: 40, ore: 150 },
+  6: { gold: 120, ore: 900 },
 };
 
 /**
@@ -977,8 +1035,6 @@ export const ENEMY_AI = {
   ambusherDashSpeedScale: 1.8,
   ghostRepositionOffset: 120, // px behind worker's movement direction
   ghostRepositionLead: 24,
-  ghostRepositionPhaseStart: 0.3, // cloakPhase fraction at which ghost begins repositioning
-  ghostRepositionPhaseEnd: 0.75, // cloakPhase fraction at which ghost stops repositioning
   squadBearingBuckets: 6,
   squadBucketTicks: 45, // spawn-tick / this = squadId bucket size
   tankTargetRefreshTicks: 36,
@@ -1090,6 +1146,20 @@ export const WORKER_AI = {
   regroupPanicThreshold: 70,
   regroupWeight: 0.05,
   stickyThreshold: 0.64, // only switch target if candidate score is < this * current — lower = stickier
+  // 4.11 — how hard node choice leans toward the resource hauling is behind on (0 = off).
+  haulNeedWeight: 0.45,
+  // 4.15 - fleeing workers are pushed off the field edges: strength, and how far in (px) it reaches.
+  // Sim grid in docs/agent/balance-log.md "4.15.0: Edge push".
+  edgePush: 2.5,
+  edgeBuffer: 140,
+  // 4.28 - a worker boxed in on most sides stops weaving: it picks the widest gap between the
+  // threats (field edges count as threats) and commits to it for `breakoutTicks`, taking hits
+  // on the way out instead of circling. Surrounded = at least `breakoutMinThreats` threats and
+  // no gap wider than `breakoutMaxGap` radians.
+  breakoutMinThreats: 3,
+  breakoutMaxGap: (Math.PI * 8) / 9,
+  breakoutTicks: 36,
+  breakoutEdgeReach: 60,
   threatMemoryDecay: 0.92,
   threatMemoryGain: 0.18,
   cornerRotationCandidates: [
@@ -1151,10 +1221,40 @@ export const WORKER_LEAD = {
  * design: a healthy colony's gem bank (hundreds→thousands) easily covers them,
  * so gems become a meaningful recurring SPEND without re-gating progression.
  */
+/**
+ * 4.8.0: ore share of an upgrade's base cost, scaled by that upgrade's growth
+ * like GEM_UPGRADE_COST below. Moves part of the Deep Drill price off gold (the
+ * early bottleneck) onto ore, which piled up unused through the first hour.
+ */
+export const ORE_UPGRADE_COST = {
+  drill: 120,
+} as const;
+
+/**
+ * 4.12.0: energy share of an upgrade's base cost, scaled by growth like the two
+ * blocks around it. Energy had nothing to spend it on; worker gear runs on it.
+ */
+export const ENERGY_UPGRADE_COST = {
+  tar: 60,
+  trade: 120,
+} as const;
+
 export const GEM_UPGRADE_COST = {
   reactor: 15,
   arsenal: 12,
   missileLauncher: 18,
+  // 4.13.0
+  dodge: 40,
+} as const;
+
+/**
+ * 4.14.0: flux share of an upgrade's base cost, scaled by growth like the
+ * others. Flux sits at its soft cap (`FLUX.softCap`) from the first tier on,
+ * so the Pack Shield is paid mostly in it.
+ */
+export const FLUX_UPGRADE_COST = {
+  packShield: 40,
+  nexusPulse: 30,
 } as const;
 
 /**
@@ -1210,8 +1310,206 @@ export const SCOUT_AI = {
   cornerWallBuffer: 60,
 } as const;
 
+/**
+ * 4.11 — hauling. Mining no longer pays the bank: what is mined rides on the worker
+ * until it walks it to its home pad. `capacity` is in mining ticks (21 sim ticks, about
+ * 0.7 s each), so a pack takes the same time to fill at any upgrade level.
+ * A worker heads home once `cargoLoad >= capacity`; a worker that goes down loses its cargo.
+ * `loadShare` is the share of all crew time that goes into loading each resource, losses
+ * included (measured, see balance-log.md). It sizes a mining tick's load so that a crew
+ * keeping that pace hauls the non-passive half of the income rate. Raise a value to make
+ * that resource's packs smaller. There is no per-node yield any more.
+ * `critBonusTicks`: a critical haul adds this many mining ticks of load, times the combo.
+ * `rateWindowSeconds` is the averaging window of the hauled-income readout (`state.haulRate`).
+ */
+export const HAULING = {
+  rateWindowSeconds: 60,
+  capacity: { miner: 24, runner: 32, drone: 24 } as Record<WorkerKind, number>,
+  loadShare: { gold: 0.026, ore: 0.078, gems: 0.026, energy: 0.03 } as Record<VisibleResourceKey, number>,
+  critBonusTicks: 2,
+  /** How close to the home pad counts as delivered. */
+  depositRadius: 22,
+  /** A fleeing worker with at least this much of its pack filled bends its escape toward home. */
+  fleeHomeFill: 0.5,
+  /** Pull of that bend, on the scale of `WORKER_AI.regroupWeight`. */
+  fleeHomeWeight: 0.02,
+} as const;
+
 export const WORKERS_AT_HOME: Record<WorkerKind, { x: number; y: number; speed: number; task: TaskState }> = {
   miner: { x: 160, y: 440, speed: 1.1, task: "Surveying" },
   runner: { x: 320, y: 440, speed: 1.28, task: "Hauling" },
   drone: { x: 700, y: 440, speed: 1.02, task: "Optimizing" },
 };
+
+/**
+ * 4.12.0 - worker defense upgrades. Things workers do to get away from what is
+ * chasing them. Every active ability here must also work with nobody at the
+ * controls (the headless sim and idle players), so each one is either passive
+ * or carries an auto mode.
+ */
+export const WORKER_DEFENSE = {
+  /**
+   * Tar Sprayer (`tar` upgrade). A worker that is running from an enemy drops a
+   * patch of tar where it stands; enemies inside the patch move at `slow` speed.
+   * Passive: no button. Each worker has its own cooldown.
+   */
+  tar: {
+    maxLevel: 8,
+    /** Patch radius in world px. */
+    radius: 46,
+    /** How long a patch lasts (about 5 s at 1x). */
+    durationTicks: 150,
+    /** Enemy speed multiplier inside a patch at level 1, better by `slowPerLevel` each level. */
+    slowBase: 0.62,
+    slowPerLevel: 0.04,
+    /** Per-worker ticks between drops at level 1 (about 14 s), shorter by `cooldownPerLevel` each level. */
+    cooldownBase: 420,
+    cooldownPerLevel: 24,
+  },
+  /**
+   * Dodge Jets (`dodge` upgrade). When a worker is about to take a hit and its
+   * dodge is ready, it slips the hit and every other one for a short window,
+   * with a small speed burst to open a gap. Passive, per-worker cooldown, no
+   * dice: the same chase always plays out the same way.
+   */
+  dodge: {
+    maxLevel: 8,
+    /** Ticks of no damage at level 1 (combat lands every 12 ticks, so 3 hits), longer by `windowPerLevel`. */
+    windowBase: 30,
+    windowPerLevel: 6,
+    /** Ticks between dodges at level 1 (about 12 s), shorter by `cooldownPerLevel` each level. */
+    cooldownBase: 360,
+    cooldownPerLevel: 20,
+    /** A worker with a well-filled pack (`HAULING.fleeHomeFill`) is ready again this much sooner. */
+    loadedCooldownScale: 0.75,
+    /** Flee speed multiplier while the window is open. */
+    speedMult: 1.25,
+  },
+  /**
+   * Pack Shield (`packShield` upgrade). A bubble that soaks whole hits, one
+   * charge per hit and one charge per level. It refills only when the worker
+   * unloads at its pad (or redeploys after a reboot), so a worker out on a
+   * long trip has to make its charges last. Passive.
+   */
+  packShield: {
+    maxLevel: 6,
+    chargesPerLevel: 1,
+    /** Ticks the pop flash shows after a soaked hit; the worker bolts for as long. */
+    hitTicks: 24,
+    /** A pop shoves every enemy in contact out to this distance from the worker (contact damage reaches 32). */
+    knockback: 64,
+  },
+  /**
+   * Smoke Bomb (`smoke` upgrade). The one worker-defense ability with a button:
+   * a cloud dropped on a worker in trouble. Enemies standing in the cloud
+   * cannot see workers, so they stop chasing and their hits do not land.
+   * One cooldown for the whole colony, shared by the button and Auto.
+   */
+  smoke: {
+    maxLevel: 5,
+    /** Cloud radius in world px (contact damage reaches 32, so everything on the worker is inside). */
+    radius: 64,
+    /** How long a cloud lasts at level 1 (5 s at 1x), longer by `durationPerLevel` each level. */
+    durationBase: 150,
+    durationPerLevel: 15,
+    /** Ticks between bombs at level 1 (45 s), shorter by `cooldownPerLevel` each level. */
+    cooldownBase: 1350,
+    cooldownPerLevel: 150,
+    /** The button looks for the worker with the most enemies within this distance. */
+    dangerRadius: 104,
+  },
+  /**
+   * Shock Prod (`shock` upgrade). Every enemy touching a worker takes a jolt
+   * each combat tick, whether or not its own hit landed, and is called out to
+   * the turrets for a moment. Passive: nothing to press, so no auto mode.
+   */
+  shock: {
+    maxLevel: 8,
+    /** Damage per touching enemy per combat tick at level 1, more by `damagePerLevel` each level. */
+    damageBase: 3,
+    damagePerLevel: 1.5,
+    /** Ticks a jolted enemy stays called out (5 s at 1x). */
+    callOutTicks: 150,
+    /** Turret target score cut for a called-out enemy (lower score = shot first). */
+    turretScoreBonus: 60,
+    /** Ticks the sparks on a jolted enemy show (a jolt lands every 12 ticks). */
+    sparkTicks: 9,
+  },
+} as const;
+
+/**
+ * Worker-defense upgrade keys. They are left out of `totalUpgrades` and
+ * `weightedUpgradeScore`, so buying worker gear does not raise the director
+ * score: the tier curve stays where the core upgrades put it.
+ */
+export const WORKER_DEFENSE_KEYS: readonly UpgradeKey[] = [
+  "tar",
+  "dodge",
+  "packShield",
+  "smoke",
+  "shock",
+  "nexusPulse",
+];
+
+/**
+ * 4.19.0: the Trade Post (`trade` upgrade). From the third hour on, ore, gems
+ * and energy pile up while every upgrade waits on gold. A shipment sells a
+ * share of the surplus for gold.
+ *
+ * Surplus is what sits in the bank above the reserve: the next level of every
+ * open upgrade that costs that resource, plus the prestige gem gate. Selling
+ * only the surplus means a shipment never delays an upgrade or a prestige.
+ *
+ * One cooldown serves the button and Auto, like the Smoke Bomb. Each level
+ * raises the price. Numbers and the sim runs behind them: balance-log.md
+ * "4.19.0: Trade Post".
+ */
+export const TRADE = {
+  minTier: 2,
+  maxLevel: 8,
+  /** Ticks between shipments (about 20 s at 1x). */
+  cooldownTicks: 600,
+  /** Share of each resource's surplus one shipment carries. */
+  share: 0.25,
+  /** Gold per unit sold at level 1. */
+  prices: { ore: 0.08, gems: 0.4, energy: 0.2 },
+  /** Extra price per level above the first. */
+  priceBonusPerLevel: 0.08,
+  /** A shipment worth less gold than this stays home and the cooldown does not start. */
+  minGold: 5,
+} as const;
+
+/**
+ * 4.25.0: the Nexus Pulse (`nexusPulse` upgrade). Cores and flux piled up
+ * unused: cores until the first prestige wipes them, flux at its soft cap from
+ * the first hour. The pulse is paid only in those two, never gold: a shockwave
+ * from the city that hurts every combat enemy on the field and knocks
+ * corruption back on every node.
+ *
+ * One cooldown serves the button and Auto, like the Smoke Bomb. Auto fires
+ * when enough enemies are on the field and the bank stays above the reserve
+ * (the next cores and flux cost of every open upgrade) after paying. Numbers
+ * and the sim runs behind them: balance-log.md "4.25.0: Nexus Pulse".
+ */
+export const NEXUS_PULSE = {
+  minTier: 4,
+  maxLevel: 5,
+  /** Ticks between pulses (30 s at 1x). */
+  cooldownTicks: 900,
+  /** Paid on every use, whatever the level. */
+  useCost: { cores: 15, flux: 30 },
+  /**
+   * Share of its full health every combat enemy loses at level 1, more by
+   * `damageSharePerLevel` each level. A share, not a number: enemy health grows
+   * about tenfold between the unlock and hour 8, and a flat hit stops mattering.
+   */
+  damageShare: 0.12,
+  damageSharePerLevel: 0.04,
+  /** Corruption (of 100) knocked off every node at level 1, more by `corruptionPerLevel` each level. */
+  corruptionBase: 20,
+  corruptionPerLevel: 10,
+  /** Auto waits for at least this many combat enemies on the field. */
+  autoMinEnemies: 8,
+  /** Ticks the ring on the field takes to expand and fade (1 s at 1x). */
+  ringTicks: 30,
+} as const;

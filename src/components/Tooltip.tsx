@@ -44,7 +44,7 @@ export function TooltipPanel({
         transform: placement === "below" ? "translateY(8px)" : "translateY(calc(-100% - 8px))",
       }}
       className={cn(
-        "pointer-events-none z-50 max-w-[calc(100vw-2rem)] rounded-2xl border bg-slate-950/95 p-2.5 text-left shadow-hud backdrop-blur-xl",
+        "pointer-events-none z-50 max-w-[calc(100vw-2rem)] rounded-md border bg-slate-950/95 p-2.5 text-left shadow-hud",
         borderClass
       )}
     >

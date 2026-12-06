@@ -21,49 +21,34 @@ import { PANEL_CLASS } from "@/theme";
 
 type RarityMeta = {
   label: string;
-  border: string;
-  bg: string;
   text: string;
   dot: string;
-  badgeBg: string;
   badgeText: string;
 };
 
 const RARITY_META: Record<AchievementRarity, RarityMeta> = {
   common: {
     label: "Common",
-    border: "border-white/12",
-    bg: "bg-white/5",
     text: "text-white/80",
     dot: "bg-white/40",
-    badgeBg: "bg-white/10",
     badgeText: "text-white/50",
   },
   uncommon: {
     label: "Uncommon",
-    border: "border-cyan-400/20",
-    bg: "bg-cyan-900/15",
     text: "text-cyan-100/90",
     dot: "bg-cyan-400",
-    badgeBg: "bg-cyan-900/40",
     badgeText: "text-cyan-300/80",
   },
   rare: {
     label: "Rare",
-    border: "border-violet-400/25",
-    bg: "bg-violet-900/20",
     text: "text-violet-100/90",
     dot: "bg-violet-400",
-    badgeBg: "bg-violet-900/40",
     badgeText: "text-violet-300/80",
   },
   legendary: {
     label: "Legendary",
-    border: "border-amber-400/30",
-    bg: "bg-amber-900/20",
     text: "text-amber-100/90",
     dot: "bg-amber-400",
-    badgeBg: "bg-amber-900/40",
     badgeText: "text-amber-300/90",
   },
 };
@@ -77,13 +62,13 @@ type CategoryMeta = {
 };
 
 const CATEGORY_META: Record<AchievementCategory | "all", CategoryMeta> = {
-  all: { label: "All", icon: Award, activeClass: "bg-white/15 text-white/90" },
-  combat: { label: "Combat", icon: Swords, activeClass: "bg-rose-900/40 text-rose-200" },
-  corruption: { label: "Corruption", icon: Biohazard, activeClass: "bg-fuchsia-900/40 text-fuchsia-200" },
-  mining: { label: "Mining", icon: Pickaxe, activeClass: "bg-amber-900/40 text-amber-200" },
-  progression: { label: "Progression", icon: TrendingUp, activeClass: "bg-cyan-900/40 text-cyan-200" },
-  survival: { label: "Survival", icon: Shield, activeClass: "bg-emerald-900/40 text-emerald-200" },
-  secret: { label: "Secret", icon: Star, activeClass: "bg-violet-900/40 text-violet-200" },
+  all: { label: "All", icon: Award, activeClass: "text-white/90" },
+  combat: { label: "Combat", icon: Swords, activeClass: "text-rose-200" },
+  corruption: { label: "Corruption", icon: Biohazard, activeClass: "text-fuchsia-200" },
+  mining: { label: "Mining", icon: Pickaxe, activeClass: "text-amber-200" },
+  progression: { label: "Progression", icon: TrendingUp, activeClass: "text-cyan-200" },
+  survival: { label: "Survival", icon: Shield, activeClass: "text-emerald-200" },
+  secret: { label: "Secret", icon: Star, activeClass: "text-violet-200" },
 };
 
 const CATEGORY_TABS: Array<AchievementCategory | "all"> = [
@@ -243,7 +228,7 @@ export function AchievementsModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/8 px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4">
           <div>
             <h2 id="achievements-modal-title" className="text-lg font-semibold tracking-tight text-white">
               Achievements
@@ -256,9 +241,9 @@ export function AchievementsModal({
               <span>{Math.round((unlockedCount / totalCount) * 100)}% complete</span>
             </div>
             {/* Progress bar */}
-            <div className="mt-2 h-1 w-48 overflow-hidden rounded-full bg-white/10">
+            <div className="mt-2 h-1 w-48 overflow-hidden bg-white/10">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 transition-all duration-500"
+                className="h-full bg-cyan-200 transition-all duration-500"
                 style={{ width: `${(unlockedCount / totalCount) * 100}%` }}
               />
             </div>
@@ -270,7 +255,7 @@ export function AchievementsModal({
               title={showHidden ? "Hide secret achievements" : "Reveal secret achievements"}
               aria-label={showHidden ? "Hide secret achievements" : "Reveal secret achievements"}
               aria-pressed={showHidden}
-              className="rounded-full border border-white/10 bg-white/5 p-2 text-white/40 transition hover:bg-white/10 hover:text-white/70"
+              className="rounded border border-white/10 bg-white/5 p-2 text-white/40 transition hover:bg-white/10 hover:text-white/70"
             >
               {showHidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
             </button>
@@ -278,7 +263,7 @@ export function AchievementsModal({
               type="button"
               onClick={onClose}
               aria-label="Close achievements modal"
-              className="rounded-full border border-white/10 bg-white/5 p-2 text-white/40 transition hover:bg-white/10 hover:text-white/70"
+              className="rounded border border-white/10 bg-white/5 p-2 text-white/40 transition hover:bg-white/10 hover:text-white/70"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -286,7 +271,7 @@ export function AchievementsModal({
         </div>
 
         {/* Category tabs */}
-        <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/8 px-4 py-2.5 [scrollbar-width:none]">
+        <div className="flex shrink-0 gap-3 overflow-x-auto border-b border-white/10 px-4 py-2 [scrollbar-width:none]">
           {CATEGORY_TABS.map((cat) => {
             const meta = CATEGORY_META[cat];
             const Icon = meta.icon;
@@ -298,17 +283,15 @@ export function AchievementsModal({
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategory(cat)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] uppercase tracking-[0.18em] transition-colors ${
+                className={`flex shrink-0 items-center gap-1.5 border-b px-0.5 py-1 text-[10px] uppercase tracking-[0.18em] transition-colors ${
                   isActive
-                    ? meta.activeClass
-                    : "bg-white/5 text-white/35 hover:bg-white/10 hover:text-white/60"
+                    ? `border-current ${meta.activeClass}`
+                    : "border-transparent text-white/35 hover:text-white/60"
                 }`}
               >
                 <Icon className="h-3 w-3" />
                 <span>{meta.label}</span>
-                <span
-                  className={`rounded-full px-1 text-[9px] ${isActive ? "bg-white/20" : "bg-white/8 text-white/30"}`}
-                >
+                <span className="text-[9px] opacity-60">
                   {unlocked}/{total}
                 </span>
               </button>
@@ -317,7 +300,7 @@ export function AchievementsModal({
         </div>
 
         {/* Achievement list */}
-        <div className="flex flex-col gap-1.5 overflow-y-auto px-4 py-3 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
+        <div className="flex flex-col overflow-y-auto px-4 py-1 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
           {sorted.map((def) => {
             const unlocked = !!achievements[def.id];
             const isHidden = def.hidden && !unlocked;
@@ -332,11 +315,9 @@ export function AchievementsModal({
                     achievementRefs.current[def.id] = node;
                   }}
                   tabIndex={-1}
-                  className="flex items-center gap-3 rounded-2xl border border-white/8 bg-white/3 px-3 py-2.5 opacity-50"
+                  className="flex items-center gap-3 border-b border-white/10 px-1 py-2.5 opacity-50"
                 >
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5">
-                    <span className="text-sm text-white/20">?</span>
-                  </div>
+                  <span className="w-5 shrink-0 text-center text-sm text-white/20">?</span>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium text-white/20">Hidden Achievement</div>
                     <div className="mt-0.5 text-xs text-white/15">Keep playing to discover this one.</div>
@@ -352,24 +333,20 @@ export function AchievementsModal({
                   achievementRefs.current[def.id] = node;
                 }}
                 tabIndex={-1}
-                className={`flex items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors ${
+                className={`flex items-start gap-3 border-b border-white/10 px-1 py-2.5 transition-colors ${
                   flashAchievementId === def.id ? "achievement-target-pulse" : ""
                 } ${
-                  unlocked ? `${meta.border} ${meta.bg}` : "border-white/8 bg-white/3 opacity-55"
+                  unlocked ? "" : "opacity-55"
                 } focus:outline-none focus:ring-2 focus:ring-cyan-300/55 focus:ring-offset-0`}
               >
                 {/* Icon / check */}
-                <div
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
-                    unlocked ? `${meta.border} ${meta.bg}` : "border-white/10 bg-white/5"
+                <span
+                  className={`w-5 shrink-0 text-center text-sm ${
+                    unlocked ? meta.dot.replace("bg-", "text-") : "text-white/20"
                   }`}
                 >
-                  {unlocked ? (
-                    <span className={`text-sm ${meta.dot.replace("bg-", "text-")}`}>✓</span>
-                  ) : (
-                    <span className="text-sm text-white/20">○</span>
-                  )}
-                </div>
+                  {unlocked ? "✓" : "○"}
+                </span>
 
                 {/* Text */}
                 <div className="min-w-0 flex-1">
@@ -386,8 +363,8 @@ export function AchievementsModal({
                 {/* Rarity badge */}
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[9px] uppercase tracking-[0.15em] ${
-                      unlocked ? `${meta.badgeBg} ${meta.badgeText}` : "bg-white/5 text-white/20"
+                    className={`text-[9px] uppercase tracking-[0.15em] ${
+                      unlocked ? meta.badgeText : "text-white/20"
                     }`}
                   >
                     {meta.label}
@@ -411,7 +388,7 @@ export function AchievementsModal({
         </div>
 
         {/* Footer legend */}
-        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/8 px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/10 px-5 py-3">
           {(Object.keys(RARITY_META) as AchievementRarity[]).map((r) => {
             const m = RARITY_META[r];
             return (

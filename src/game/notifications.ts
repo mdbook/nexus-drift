@@ -21,7 +21,7 @@
  */
 
 import type { AchievementId, AchievementRarity } from "@/game/achievements";
-import type { EnemyKind, GameState } from "@/game/types";
+import type { EnemyKind, GameState, VisibleResourceKey } from "@/game/types";
 
 export type NotificationTone = "common" | "uncommon" | "rare" | "legendary" | "combat" | "void" | "info";
 
@@ -43,7 +43,17 @@ export type EnemyDiscoveredNotification = {
   maxTicks: number;
 };
 
-export type Notification = AchievementNotification | EnemyDiscoveredNotification;
+export type AwayNotification = {
+  kind: "away";
+  id: string;
+  creditedMs: number;
+  gains: Record<VisibleResourceKey, number>;
+  tone: "info";
+  ticks: number;
+  maxTicks: number;
+};
+
+export type Notification = AchievementNotification | EnemyDiscoveredNotification | AwayNotification;
 
 export type NotificationKind = Notification["kind"];
 
@@ -82,6 +92,23 @@ export function buildEnemyDiscoveredNotification(enemyKind: EnemyKind): EnemyDis
     tone: VOID_ENEMY_KINDS.has(enemyKind) ? "void" : "combat",
     ticks: NOTIFICATION_TICKS_DISCOVERY,
     maxTicks: NOTIFICATION_TICKS_DISCOVERY,
+  };
+}
+
+/** `tick` keeps ids unique per return; a second return on the same tick is the same visit. */
+export function buildAwayNotification(
+  tick: number,
+  creditedMs: number,
+  gains: Record<VisibleResourceKey, number>
+): AwayNotification {
+  return {
+    kind: "away",
+    id: `away:${tick}`,
+    creditedMs,
+    gains: { ...gains },
+    tone: "info",
+    ticks: NOTIFICATION_TICKS_DEFAULT,
+    maxTicks: NOTIFICATION_TICKS_DEFAULT,
   };
 }
 

@@ -13,22 +13,22 @@ type Props = {
 
 const TONE_STYLE: Record<EventEffectTone, { chip: string; tooltipAccent: string; dot: string }> = {
   boon: {
-    chip: "border-emerald-400/40 bg-emerald-900/40 text-emerald-100",
+    chip: "text-emerald-200",
     tooltipAccent: "border-emerald-400/40",
     dot: "bg-emerald-300",
   },
   threat: {
-    chip: "border-red-500/40 bg-red-950/50 text-red-100",
+    chip: "text-red-200",
     tooltipAccent: "border-red-500/40",
     dot: "bg-red-400",
   },
   mixed: {
-    chip: "border-yellow-600/50 bg-yellow-900/50 text-yellow-100",
+    chip: "text-yellow-200",
     tooltipAccent: "border-yellow-500/40",
     dot: "bg-yellow-300",
   },
   neutral: {
-    chip: "border-white/20 bg-white/5 text-white/80",
+    chip: "text-white/75",
     tooltipAccent: "border-white/20",
     dot: "bg-white/55",
   },
@@ -89,7 +89,7 @@ export const EventChip = memo(function EventChip({ event, def, inspected = false
           setClickedFeedback(true);
           onInspect?.(event.id);
         }}
-        className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${style.chip}`}
+        className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap py-0.5 text-xs font-medium transition hover:brightness-125 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${style.chip}`}
         style={isOneShotCard ? { opacity: oneShotFadeOpacity } : undefined}
         aria-pressed={inspected}
         {...triggerProps}
@@ -124,7 +124,7 @@ export const EventChip = memo(function EventChip({ event, def, inspected = false
             )}
           </div>
           {!isOneShotCard && (
-            <div className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-[0.2em] text-white/60">
+            <div className="shrink-0 text-[10px] uppercase tracking-[0.2em] tabular-nums text-white/60">
               {secondsRemaining}s
             </div>
           )}

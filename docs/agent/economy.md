@@ -10,7 +10,7 @@
 
 - Gold anchors the early economy.
 - Cores come from elite combat kills (brutes, phantoms).
-- Flux comes from anti-corruption play (purges, corruptor kills).
+- Flux comes from anti-corruption play (purges, corruptor kills). It sits at its soft cap from the first tier on; since 4.14.0 the Pack Shield is the upgrade that spends it (`FLUX_UPGRADE_COST`, 40 at level 1, growth 1.3, 6 levels).
 - Gems fund a few mid/late upgrades (see Gem upgrade sinks below).
 - Upgrade costs can consume multiple resource types.
 
@@ -22,13 +22,13 @@ Operator commands cost **nothing**. The 4.4.0 action-energy economy (a flat ener
 - **No drag-to-lead drain** — the old `stepLeadDrain` function and its `advanceGame` call were deleted. A held lead never bleeds energy and is **never auto-released** — the lead clears only on the real pointer-up (`clearLeadPoint`). This dissolves the flicker at the source: nothing floors energy, so nothing auto-clears `leadPoint`.
 - **`OPERATOR_ACTIONS` removed** — the whole constant object (`nudgeWorkerCost` / `markThreatCost` / `sendHomeCost` / `leadDrainPerTick` / `startingEnergy`) was deleted from `balance.ts`. The fresh-colony energy seed (25) is now an inline literal in `createInitialGameState` alongside the other mined-resource seeds; existing saves keep their stored energy (no migration / schema bump).
 
-**Energy is now a sink-less-for-the-player mined resource.** It is still one of the four mineable resources (nodes, mining, HUD display, city-integrity-modulated production all intact) and is still **drained by the leech enemy special** (`ENEMY_SPECIAL.leech.energyDrainPerTick`, `combat.ts`) and valued in the income score / autobuy reactor weighting. But nothing **player-controlled** spends it anymore, so absent a leech it just accumulates — acceptable by operator decision (like gems pre-4.4.0). A future energy sink can be added; do not invent one now.
+**Energy is now a sink-less-for-the-player mined resource.** It is still one of the four mineable resources (nodes, mining, HUD display, city-integrity-modulated production all intact) and is still **drained by the leech enemy special** (`ENEMY_SPECIAL.leech.energyDrainPerTick`, `combat.ts`) and valued in the income score / autobuy reactor weighting. But nothing **player-controlled** spends it anymore, so absent a leech it just accumulates — acceptable by operator decision (like gems pre-4.4.0). Since 4.12.0 the Tar Sprayer upgrade costs energy (`ENERGY_UPGRADE_COST`, `balance.ts`), the first thing a player could spend it on. Since 4.16.0 the Smoke Bomb costs energy only (`UPGRADES.smoke`, 50 at level 1, growth 1.5, 5 levels) and is open from the start, so energy has a use in the early game too; past both caps it accumulates again. Since 4.19.0 the Trade Post sells the spare for gold (see Trade Post below), so the pile no longer sits idle in the late game.
 
 **Trace-neutrality (invariant):** all removed logic was UI-path only (`interactions.ts` helpers / the UI-only `state.leadPoint`), never on the headless/replay path, so this is a strict no-op there. `trace.test.ts` and `runHeadless` stay byte-identical; no rng is added.
 
 ### Gem upgrade sinks (4.4.0)
 
-Gems previously piled up unused. `GEM_UPGRADE_COST` (`balance.ts`) adds a gem component to three high-value mid/late upgrades in `data.ts` — **reactor, arsenal, missileLauncher** — scaled by each upgrade's growth factor like any other cost key. Modest by design: a healthy colony's gem bank (hundreds→thousands) easily covers them, so gems become a real recurring spend without re-gating progression or the Tier-0 deadlock fix.
+Gems previously piled up unused. `GEM_UPGRADE_COST` (`balance.ts`) adds a gem component to three high-value mid/late upgrades in `data.ts` — **reactor, arsenal, missileLauncher** — scaled by each upgrade's growth factor like any other cost key. Modest by design: a healthy colony's gem bank (hundreds→thousands) easily covers them, so gems become a real recurring spend without re-gating progression or the Tier-0 deadlock fix. Since 4.13.0 Dodge Jets also costs gems (40 at level 1, growth 1.3, 8 levels), and since 4.17.0 the Shock Prod costs gems only (`UPGRADES.shock`, 60 at level 1, growth 1.35, 8 levels).
 
 ## Sector Level XP Curve
 
@@ -40,7 +40,7 @@ Sample thresholds: L0 30, L1 46, L2 64, L5 127, L10 250, L21 600. The first leve
 
 ## Starting Economy
 
-Starting `gold` = 60, starting `ore` = 20 in `createInitialGameState`. Miner upgrade `baseCost` = 22, drill upgrade `baseCost` = 170. Growth factors (1.24, 1.27) are untouched, so by level 8+ the costs are within ~5% of historical curve — only the cheap early rungs are cheaper.
+Starting `gold` = 60, starting `ore` = 20 in `createInitialGameState`. Miner upgrade `baseCost` = 22. Drill upgrade base cost = 110 gold + 120 ore (4.8.0; was 170 gold; the ore share is `ORE_UPGRADE_COST.drill` and scales by the drill's growth like the gold share). Growth factors (1.24, 1.27) are untouched. `ECONOMY.rates.goldBase` = 0.45 (4.8.0; was 0.18), a flat add that mostly matters in the opening. See [balance-log.md](balance-log.md) for the 4.8.0 measurements.
 
 The first miner upgrade is affordable on tick 1 by design, so a fresh run has a clickable decision immediately.
 
@@ -48,8 +48,13 @@ The first miner upgrade is affordable on tick 1 by design, so a fresh run has a 
 
 Workers harvest assigned nodes with kind-specific behavior and crit chances.
 
-- Corrupted nodes yield less.
-- Foundry upgrades increase per-haul yield (respawn timing is unchanged — nodes respawn immediately on exhaustion).
+Since 4.11.0 income has two halves. `ECONOMY.passiveShare` (0.5) of the nominal gold, ore, gems and energy rates arrives on its own (`derived.rates`); the rest has to be mined and hauled home ([workers.md](workers.md), Hauling). `derived.totalIncome` stays nominal, so score, city growth and autobuy do not swing with the haulers. Away progress pays only the passive half.
+
+- One mining tick loads `hauledTargetRates(rates)[kind] * tickSeconds / (crew * HAULING.loadShare[kind])` into each working worker's pack. `loadShare` is the measured share of crew time spent loading that resource, so a crew at that pace hauls the missing half. Hauled income therefore follows upgrades, prestige and threat or corruption penalties exactly like the passive half. There is no per-node yield (`MINING.yield` is gone), and miner and drill damage only decide how fast a node breaks.
+- Corrupted nodes yield less (the load is scaled by the node's corruption).
+- Foundry upgrades add 5% load per level (respawn timing is unchanged: nodes respawn immediately on exhaustion). Event yield multipliers scale the load too.
+- The combo multiplies the critical haul bonus only. Before 4.11.0 it multiplied every node payout, which was about 2% of income.
+- `stats.mined` counts units loaded, so the 1,000 and 10,000 mining achievements land at about 8 minutes and 50 minutes.
 - Temporary cache nodes disappear on exhaustion instead of respawning.
 
 ### Node visuals must stay presentation-only
@@ -60,19 +65,32 @@ Partially mined resource nodes may show fading recent-work visuals in `FieldSvg.
 
 ## Purchase path (`src/game/purchases.ts`)
 
-`purchaseUpgrade(state, key, opts?)` is the single shared buy path for **both** manual (the 4.0 UI) and automatic (`stepAutobuy`) purchases: cost-check → `deductUpgradeCost` → `state.upgrades[key] += 1` → `state.stats.spent +=` → `appendLog(..., "upgrade")`. Returns `{ ok: true }` or `{ ok: false, reason }` where reason is `"insufficient"` (can't afford), `"locked"` (below `minTier`), or `"maxed"` (hard cap — only Sentinel, capped by deployed slots). Reuses the helpers in `utils.ts` (`nextUpgradeCost` / `canAffordUpgrade` / `deductUpgradeCost` / `getUpgradeCostTotal`); it does not reimplement them.
+`purchaseUpgrade(state, key, opts?)` is the single shared buy path for **both** manual (the 4.0 UI) and automatic (`stepAutobuy`) purchases: cost-check → `deductUpgradeCost` → `state.upgrades[key] += 1` → `state.stats.spent +=` → `appendLog(..., "upgrade")`. Returns `{ ok: true }` or `{ ok: false, reason }` where reason is `"insufficient"` (can't afford), `"locked"` (below `minTier`), or `"maxed"` (hard cap — Sentinel by deployed slots, any other upgrade by `UpgradeDef.maxLevel`, 4.12.0). Reuses the helpers in `utils.ts` (`nextUpgradeCost` / `canAffordUpgrade` / `deductUpgradeCost` / `getUpgradeCostTotal`); it does not reimplement them.
 
 `opts.enforceGates` (default `true`) toggles the tier/max gates; **autobuy passes `false`** because it applies its own candidate gating upstream and deliberately fast-tracks some emergency picks below their `minTier` — affordability is always checked regardless. `opts.log` overrides the default `Purchased <label> v<level>` line (the emergency path uses it for `Ops bot fast-tracked …`; the manual UI uses it for `Operator purchased …`).
 
 `purchaseFailReason(state, key, opts?)` is the **read-only** twin of `purchaseUpgrade` — same gate order (`locked` → `maxed` → `insufficient`), returns the reason or `undefined` if the buy would succeed, mutates nothing. `purchaseUpgrade` is now defined in terms of it, and the manual-purchase UI uses it to decide whether an `UpgradeTile` is a live buy button or a disabled tile with a tone/tooltip reason (single source of truth so button state and the actual buy never disagree).
 
-**Manual purchase UI (4.0 phase 1b).** `UpgradeTile` (`HudPrimitives.tsx`) is a clickable Buy button when `purchaseFailReason` is `undefined`, else disabled showing the reason in the existing tone vocabulary (emerald `ready` = buyable, amber `warn` = locked, cyan `calm` = maxed, muted white = insufficient/queue). Each tile also carries an always-settable per-upgrade **Auto** chip wired to `upgradeAutoFlags[key]` via `setUpgradeAutoFlag`, and the Sidebar upgrade-panel header has an **All / None / Custom** master switch wired to `upgradeAutoMaster` via `setUpgradeAutoMaster`. All three clicks route through App's `mutateGame` store closure (`onPurchase` / `onToggleAuto` / `onSetAutoMaster`) — the same dispatch the field interactions use; no parallel state system.
+**Manual purchase UI (4.0 phase 1b).** `UpgradeTile` (`HudPrimitives.tsx`) is a clickable Buy button when `purchaseFailReason` is `undefined`, else disabled showing the reason in the existing tone vocabulary (emerald `ready` = buyable, amber `warn` = locked, cyan `calm` = maxed, muted white = insufficient; 4.7.0: that label is the wait until passive income covers the cost, from `secondsUntilAffordable` + `formatWait` in `purchases.ts`, e.g. "45 sec" / "3 min", else "Save up"). Each tile also carries an always-settable per-upgrade **Auto** chip wired to `upgradeAutoFlags[key]` via `setUpgradeAutoFlag`, and the Sidebar upgrade-panel header has an **All / None / Custom** master switch wired to `upgradeAutoMaster` via `setUpgradeAutoMaster`. All three clicks route through App's `mutateGame` store closure (`onPurchase` / `onToggleAuto` / `onSetAutoMaster`) — the same dispatch the field interactions use; no parallel state system.
 
 ## Autobuy
 
 Weighted upgrade prioritization with emergency paths (e.g. buy sentinel if 2+ brutes alive). Reads final resource totals after income and combat rewards. Multi-resource cost shapes are supported. Purchases execute through `purchaseUpgrade` (above).
 
 **4.0 flag gating.** Before selecting a candidate, `stepAutobuy` filters upgrades through `isAutoEligible(state, key)`: `upgradeAutoMaster === "all"` → always auto (byte-identical to pre-4.0), `"none"` → never, `"custom"` → only when `upgradeAutoFlags[key] === true`. The filter runs **before** the trace emit so the traced `candidates`/`chosenKey` reflect only what was auto-eligible. The emergency path respects the same flags: an opted-out emergency pick falls through to the (also-filtered) ranking.
+
+## Trade Post (4.19.0)
+
+`src/game/subsystems/trade.ts`, constants in `TRADE` (`balance.ts`). The `trade` upgrade (Tier 2, 600 ore + 120 energy, growth 1.45, 8 levels) sells ore, gems and energy for gold. It exists because from about hour 3 every upgrade waits on gold while the other three banks grow.
+
+- **Surplus.** `tradeReserve` adds up the next level of every open upgrade (not capped, not tier-locked) per resource, plus `PRESTIGE.gemsGate` gems. Surplus is the bank minus that reserve. A shipment can never delay an upgrade or a prestige.
+- **A shipment** (`sellSurplus`) sells `TRADE.share` (25%) of each surplus at `TRADE.prices` (ore 0.08, gems 0.4, energy 0.2 gold per unit), times `tradePriceAtLevel` (+8% per level above the first, so x1.56 at level 8). Then `state.tradeCooldown` is set to `TRADE.cooldownTicks` (600, about 20 s at 1x). A shipment worth less than `TRADE.minGold` (5) stays home and does not start the cooldown.
+- **Button and Auto share the cooldown**, like the Smoke Bomb. `stepTrade` runs every tick after `stepAutobuy`: it counts the cooldown down, and with `state.tradeAuto` on it sends the shipment on the autobuy beat (`timers.auto === 0`). The button calls `sellSurplusByHand`, which also writes a log line. Auto shipments are silent.
+- **Readouts.** `state.tradeLastGold` (the "last +N G" text in the row) and `stats.tradeGold` (run total).
+- **Director score.** Trade levels count toward the director score like any economy upgrade; `trade` is not in `WORKER_DEFENSE_KEYS`.
+- **UI.** A row at the bottom of the Economy card in `Sidebar.tsx`, shown once the post is bought: `TradeControl`, built on the shared `AbilityControl` (use button with countdown + Auto switch) that `SmokeControl` also uses.
+
+Not built: selling cores, buying flux. Numbers and sim runs: [balance-log.md](balance-log.md), "4.19.0: Trade Post".
 
 ## Prestige
 

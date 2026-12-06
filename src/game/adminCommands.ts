@@ -1,5 +1,5 @@
 import { WARDEN } from "@/game/balance";
-import { upgradeDefs } from "@/game/data";
+import { getUpgradeDef, upgradeDefs } from "@/game/data";
 import { activateEvent, EVENT_DEFS, getEventDef, recomputeEventModifiers } from "@/game/events/eventDefs";
 import { recordEnemyDiscovery, spawnEnemy } from "@/game/factories";
 import { computeDerived } from "@/game/selectors";
@@ -231,7 +231,8 @@ function applyPreset(state: GameState, preset: string) {
       state.resources.flux += 600;
       state.resources.cores += 160;
       for (const key of UPGRADE_KEYS) {
-        state.upgrades[key] = Math.max(state.upgrades[key], key === "missileLauncher" ? 5 : 7);
+        const want = Math.min(key === "missileLauncher" ? 5 : 7, getUpgradeDef(key).maxLevel ?? Infinity);
+        state.upgrades[key] = Math.max(state.upgrades[key], want);
       }
       break;
     }

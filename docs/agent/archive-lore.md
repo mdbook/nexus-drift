@@ -16,11 +16,13 @@ The **Field Archive** (opened from the sidebar `archive` button, or deep-linked 
 - **World Lore** — the sector backstory (baseline + gated deep-lore entries).
 - **Classified** — secret / easter-egg entries, redacted until earned.
 
+Each worker, enemy and defense entry shows a portrait drawn by `src/components/ArchivePortrait.tsx`: the same sprite component the field uses (`WorkerBody`, `EnemyBody`, `TurretBody` and so on), at rest and facing up. New field art therefore shows up in the archive with no second drawing to keep in step. A new unit kind needs one line in that file's frame table (how far its body reaches, so it fills the frame). Resource entries still use small drawings inside `WikiOverlay.tsx`.
+
 The World Lore + Classified categories carry the deep story layer. Some of their entries are **gated**: they render as `▓▓ CLASSIFIED ▓▓` in the index and a `[DATA CORRUPTED]` / redacted dossier in the content pane, showing only a one-line **Recovery Condition** hint, until the player earns them.
 
 ## The Backstory Throughline
 
-The **Nexus** is a pre-charter resonance structure buried under the home district; the gem seams are tuned to it. Mining woke it, and the **Drift** is its field bleeding outward — a tide that rewrites matter (corruption in the seams) and prints hostiles patterned on the colony's own scanned schematics (which is why the twelve enemies mirror our worker/defense silhouettes — the `sec-pattern` reveal). The original **first shift** was assimilated, not killed; the autonomous crews now run on their cached directives with no live operators. **Flux** is reclaimed Drift; **cores** are crystallized Nexus torn from elite kills (hence prestige-proof). **Prestige** is not a fresh start — it re-runs the same sector in a loop the Nexus optimizes for continuation, and "the drift remembers" every iteration. Whether the player is the operator running the loop or the thing the loop is running is left open.
+The **Nexus** is a pre-charter resonance structure buried under the home district; the gem seams are tuned to it. Mining woke it, and the **Drift** is its field bleeding outward — a tide that rewrites matter (corruption in the seams) and prints hostiles patterned on the colony's own scanned schematics (which is why the twelve enemies mirror our worker/defense silhouettes — the `sec-pattern` reveal). The original **first shift** was assimilated, not killed; the autonomous crews now run on their cached directives with no live operators. **Flux** is reclaimed Drift; **cores** are crystallized Nexus torn from elite kills (so the fold takes them back: prestige wipes them). **Prestige** is not a fresh start — it re-runs the same sector in a loop the Nexus optimizes for continuation, and "the drift remembers" every iteration. Whether the player is the operator running the loop or the thing the loop is running is left open.
 
 ## How Unlocks Work (no new save field)
 

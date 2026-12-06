@@ -65,11 +65,13 @@ function Indicator({ label, value, tone, icon: Icon, detail, pulse = false }: In
         ref={triggerRef}
         type="button"
         aria-label={`${label}: ${value}`}
-        className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 md:px-3"
+        className="group flex shrink-0 items-center gap-1.5 rounded px-2 py-1 text-xs transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 md:px-3"
         {...triggerProps}
       >
         <Icon className={cn("h-3 w-3 md:h-3.5 md:w-3.5", style.text)} />
-        <span className="hidden text-[10px] uppercase tracking-[0.2em] text-white/45 md:inline">{label}</span>
+        <span className="hidden text-[10px] uppercase tracking-[0.2em] text-white/45 md:inline land:hidden">
+          {label}
+        </span>
         <span className={cn("font-semibold tabular-nums", style.text)}>{value}</span>
         <span
           aria-hidden
@@ -107,7 +109,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
   const integrityTone: IndicatorTone = integrity < 45 ? "danger" : integrity < 72 ? "warn" : "ready";
 
   const combatTone: IndicatorTone =
-    derived.combatThreats === 0 ? "calm" : derived.hostilePressure ? "danger" : "warn";
+    derived.visibleCombatThreats === 0 ? "calm" : derived.hostilePressure ? "danger" : "warn";
 
   const corruptionTone: IndicatorTone = derived.corruptionPressure ? "toxic" : "ready";
 
@@ -129,7 +131,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
           CSS overflow interaction rule clips overflow-y and swallows upward
           absolute tooltips. The outer div carries shrink-0 so the card's flex
           column never squeezes this strip against the SVG flex-1 above it. */}
-      <div className="flex items-center gap-1 overflow-x-auto px-3 pb-2 pt-1.5 md:gap-1.5 md:px-4">
+      <div className="flex items-center gap-1 overflow-x-auto px-3 pb-2 pt-1.5 md:gap-1.5 md:px-4 land:flex-wrap land:px-3">
         <Indicator
           label="Crews"
           value={activeCrews}
@@ -159,7 +161,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
           detail={
             derived.activeTurrets > 0
               ? `${derived.activeTurrets} static turrets online. Upgrade Defense Turret to unlock more.`
-              : "No perimeter turrets deployed — Defense Turret unlocks at threat tier 3 (Raid)."
+              : "No perimeter turrets deployed. Defense Turret unlocks at threat tier 2 (Skirmish)."
           }
         />
         <Indicator
@@ -190,13 +192,13 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
         )}
         <Indicator
           label="Combat"
-          value={derived.combatThreats}
+          value={derived.visibleCombatThreats}
           tone={combatTone}
           icon={Swords}
           detail={
-            derived.combatThreats === 0
+            derived.visibleCombatThreats === 0
               ? "Perimeter clear. No combat targets on the field."
-              : `${derived.combatThreats} hostile${derived.combatThreats === 1 ? "" : "s"} engaging the perimeter.`
+              : `${derived.visibleCombatThreats} hostile${derived.visibleCombatThreats === 1 ? "" : "s"} engaging the perimeter.`
           }
           pulse={derived.hostilePressure}
         />
@@ -214,7 +216,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
         />
         <Indicator
           label="Tier"
-          value={`T${derived.progression.tier}`}
+          value={`T${derived.progression.rawTier}`}
           tone={tierTone}
           icon={Swords}
           detail={
@@ -228,7 +230,7 @@ export const FieldStatsStrip = memo(function FieldStatsStrip({ game, derived }: 
           value={`x${game.combo.toFixed(1)}`}
           tone={comboTone}
           icon={Activity}
-          detail="Sector combo multiplier. Climbs with kills, clears, and steady play. Feeds prestige bonuses."
+          detail="Multiplier on everything your workers mine. Climbs with each sector level and each prestige."
         />
       </div>
     </div>

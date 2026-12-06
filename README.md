@@ -57,7 +57,7 @@ There is nothing to configure. The game has no config file and no environment va
 ## Features
 
 - **You run the colony.** Click-to-buy upgrades with tooltips that explain any gate, optional autobuy per tile, and soft guidance: click a node to nudge a worker, click an enemy to mark it a priority. Operator actions are free.
-- **Idle at heart.** Idle Mode puts everything on autobuy and the colony runs hands-off. Long runs autosave every 30 seconds and pause while the tab is hidden.
+- **Idle at heart.** Idle Mode puts everything on autobuy and the colony runs hands-off. Long runs autosave every 30 seconds and when you close or leave the tab, and pause while the tab is hidden.
 - **Workers with personality.** Miners, runners and drones each have per-unit variance and class abilities (overclock, sprint burst, corruption scan).
 - **Defense in layers.** Missile silos first, then turrets, scouts and sentinels, all of which can be broken and rebuilt.
 - **A real enemy roster.** Rushers, brutes, sappers, blights, leeches, phantoms, zappers and late-game Void Wardens, each with its own AI behavior.

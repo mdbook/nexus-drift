@@ -186,6 +186,7 @@ export function stepAutobuy(state: GameState, ctx?: SimTraceCtx) {
       // trace's candidates/chosenKey reflect only what was actually auto-eligible.
       if (!isAutoEligible(state, def.key)) return false;
       if (def.minTier !== undefined && derived.progression.tier < def.minTier) return false;
+      if (def.maxLevel !== undefined && state.upgrades[def.key] >= def.maxLevel) return false;
 
       const smartGate =
         (def.key !== "bot" || state.upgrades.drill >= 2) &&
@@ -240,7 +241,7 @@ export function stepAutobuy(state: GameState, ctx?: SimTraceCtx) {
     state.upgradeAutoMaster !== "none" &&
     state.resources.gold > PRESTIGE.goldGate &&
     state.resources.gems > PRESTIGE.gemsGate &&
-    state.enemies.length < PRESTIGE.maxEnemies &&
+    state.enemies.filter((enemy) => enemy.hp > 0).length < PRESTIGE.maxEnemies &&
     derived.corruptedNodes === 0
   ) {
     state.resources.gold *= PRESTIGE.resetMultipliers.gold;

@@ -1,3 +1,4 @@
+import { isCloaked, phantomFading } from "@/game/enemyUtils";
 import {
   EVADE_BONUS_PER_THREAT,
   EVADE_ENTER_RADIUS,
@@ -13,14 +14,17 @@ import {
   ENEMY_MOVEMENT,
   ENEMY_SEPARATION,
   ENEMY_SPECIAL,
+  HAULING,
   WORKER,
   WORKER_ABILITIES,
   WORKER_BLOCKING,
   WORKER_AI,
+  WORKER_DEFENSE,
   WORKER_LEAD,
   ZAPPER,
 } from "@/game/balance";
 import { chooseFleeDirectionTarget, chooseWorkerTarget } from "@/game/ai/workerTargeting";
+import { CARGO_KEYS, emptyCargo } from "@/game/factories";
 import { computeDerived } from "@/game/selectors";
 import type { SimTraceCtx } from "@/game/trace";
 import { pickEnemyTargetMulti } from "@/game/targeting";
@@ -31,6 +35,14 @@ import {
   resolveAntiCornerEvasion,
   updateThreatMemory,
 } from "@/game/subsystems/workerAI";
+import {
+  inSmoke,
+  rechargeShield,
+  stepSmoke,
+  stepTarPatches,
+  tarSpeedFactor,
+  tryDropTar,
+} from "@/game/subsystems/workerDefense";
 import type { Agent, Enemy, GameState } from "@/game/types";
 import { clamp, dist, normalize, appendLog } from "@/game/utils";
 
@@ -158,8 +170,61 @@ function shouldScanFleeTarget(tick: number, agentId: number): boolean {
   return positiveModulo(tick, interval) === phase;
 }
 
+/** 4.11 — pay a worker's cargo into the bank and note it in the hauled-income readout. */
+function bankCargo(state: GameState, agent: Agent) {
+  for (const key of CARGO_KEYS) {
+    state.resources[key] += agent.cargo[key];
+    state.haulRate[key] += agent.cargo[key] / HAULING.rateWindowSeconds;
+    agent.cargo[key] = 0;
+  }
+  agent.cargoLoad = 0;
+  // 4.14 - the pad tops the Pack Shield back up.
+  rechargeShield(state, agent);
+}
+
 // ponytail: `ctx` is the opt-in decision-trace sink, forwarded to the worker-target
 // picks below. Undefined on the production path → no instrumentation, no behavior change.
+/**
+ * 4.15 - push away from the field edges a fleeing worker gets clamped to. Zero beyond
+ * `WORKER_AI.edgeBuffer`, so mid-field evasion is untouched. Same scale as the threat terms (~1/d).
+ */
+export function edgePush(x: number, y: number) {
+  const push = (gap: number) =>
+    gap < WORKER_AI.edgeBuffer ? WORKER_AI.edgePush * (1 / Math.max(6, gap) - 1 / WORKER_AI.edgeBuffer) : 0;
+  return {
+    x: push(x - 20) - push(WORLD_W - 20 - x),
+    y: push(y - 50) - push(WORLD_H - 32 - y),
+  };
+}
+
+/**
+ * 4.28 - heading through the widest gap when the worker is boxed in, else null. Threats and
+ * nearby field edges are bearings around the worker; surrounded = no gap wider than
+ * `WORKER_AI.breakoutMaxGap`.
+ */
+export function breakoutHeading(x: number, y: number, threats: Array<{ x: number; y: number }>) {
+  if (threats.length < WORKER_AI.breakoutMinThreats) return null;
+  const angles = threats.map((t) => Math.atan2(t.y - y, t.x - x));
+  const reach = WORKER_AI.breakoutEdgeReach;
+  if (x - 20 < reach) angles.push(Math.PI);
+  if (WORLD_W - 20 - x < reach) angles.push(0);
+  if (y - 50 < reach) angles.push(-Math.PI / 2);
+  if (WORLD_H - 32 - y < reach) angles.push(Math.PI / 2);
+  angles.sort((a, b) => a - b);
+  let bestGap = -1;
+  let bestMid = 0;
+  for (let i = 0; i < angles.length; i += 1) {
+    const from = angles[i];
+    const to = i + 1 < angles.length ? angles[i + 1] : angles[0] + Math.PI * 2;
+    if (to - from > bestGap) {
+      bestGap = to - from;
+      bestMid = from + (to - from) / 2;
+    }
+  }
+  if (bestGap > WORKER_AI.breakoutMaxGap) return null;
+  return { x: Math.cos(bestMid), y: Math.sin(bestMid) };
+}
+
 export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
   if (!state.nodes.length) return;
   const liveEnemies = state.enemies.filter((enemy) => enemy.hp > 0);
@@ -187,6 +252,10 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       // Keep timers ticking down so state doesn't stale-freeze.
       if (agent.sprintCooldown > 0) agent.sprintCooldown -= 1;
       if (agent.sprintTicks > 0) agent.sprintTicks -= 1;
+      if (agent.tarCooldown > 0) agent.tarCooldown -= 1;
+      if (agent.dodgeCooldown > 0) agent.dodgeCooldown -= 1;
+      if (agent.dodgeTicks > 0) agent.dodgeTicks -= 1;
+      if (agent.shieldHitTicks > 0) agent.shieldHitTicks -= 1;
       if (agent.kind === "miner") agent.overclockTicks = 0;
       return;
     }
@@ -201,10 +270,16 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       agent.ty = agent.homeY;
       agent.target = null;
       agent.task = "Rebooting";
+      // 4.11 — a worker that went down (combat or cleanse) comes back empty.
+      if (agent.cargoLoad > 0) {
+        agent.cargo = emptyCargo();
+        agent.cargoLoad = 0;
+      }
       agent.hp = Math.min(agent.maxHp, agent.hp + agent.maxHp / WORKER.respawn.rebootDuration);
       if (agent.rebootTicks === 0) {
         agent.hp = agent.maxHp;
         agent.spawnTick = state.timers.tick;
+        rechargeShield(state, agent);
         appendLog(state, `${agent.kind} worker redeployed.`, "combat");
       }
       return;
@@ -213,6 +288,10 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     // Decrement per-agent sprint timers every tick (runner ability).
     if (agent.sprintCooldown > 0) agent.sprintCooldown -= 1;
     if (agent.sprintTicks > 0) agent.sprintTicks -= 1;
+    if (agent.tarCooldown > 0) agent.tarCooldown -= 1;
+    if (agent.dodgeCooldown > 0) agent.dodgeCooldown -= 1;
+    if (agent.dodgeTicks > 0) agent.dodgeTicks -= 1;
+    if (agent.shieldHitTicks > 0) agent.shieldHitTicks -= 1;
 
     updateThreatMemory(agent, combatEnemies);
 
@@ -243,14 +322,24 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     // Sample blocking before movement for the current tick. If future nodes can
     // move, update node positions first and keep deriving worker velocity from
     // previous/current x/y; tx/ty below are only destination anchors.
-    const blocking = measureWorkerEnemyBlocking(agent, liveEnemies);
+    const blockingSample = measureWorkerEnemyBlocking(agent, liveEnemies);
+    // 4.14 - mid-dodge or just after the bubble pops, a worker is not slowed by the bodies around it.
+    // Touching enemies otherwise cut its speed below theirs, so without this it can never get clear.
+    const bolting = agent.dodgeTicks > 0 || agent.shieldHitTicks > 0;
+    const blocking = bolting ? { ...blockingSample, speedScale: 1 } : blockingSample;
 
     // Workers already at the node get a tighter evasion trigger so they can
     // finish a harvest before fleeing. Only applies when not already evading
     // or recovering — if they're mid-panic the normal exit radius persists.
     const recovering = agent.damageTicks > 0 && agent.hp < agent.maxHp * WORKER.recoveryHpThreshold;
     const nodeWorkRadius = clamp(node.size * 0.45, 16, 24);
-    const atNode = !recovering && Math.hypot(node.x - agent.x, node.y - agent.y) <= nodeWorkRadius;
+    // 4.13 / 4.14 - a worker that just dodged or had its bubble hit bolts like one that was hit:
+    // no holding the node on a miss.
+    const atNode =
+      !recovering &&
+      agent.dodgeTicks <= 0 &&
+      agent.shieldHitTicks <= 0 &&
+      Math.hypot(node.x - agent.x, node.y - agent.y) <= nodeWorkRadius;
     const threatRadius =
       agent.evadeTicks > 0
         ? EVADE_EXIT_RADIUS
@@ -291,21 +380,56 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
         vy += (rdy / rmag) * WORKER_AI.regroupWeight;
       }
 
-      const direction = resolveAntiCornerEvasion(
-        normalize(vx, vy, agent.evadeDx, agent.evadeDy),
-        agent,
-        combatEnemies
-      );
+      // 4.11 — a worker with a well-filled pack runs for home, so the cargo gets banked
+      // instead of dragged around the field. The threat terms above still steer it off the enemy.
+      if (agent.cargoLoad >= HAULING.capacity[agent.kind] * HAULING.fleeHomeFill) {
+        const hdx = agent.homeX - agent.x;
+        const hdy = agent.homeY - agent.y;
+        const hmag = Math.max(1, Math.hypot(hdx, hdy));
+        vx += (hdx / hmag) * HAULING.fleeHomeWeight;
+        vy += (hdy / hmag) * HAULING.fleeHomeWeight;
+      }
 
-      const blendedDirection = normalize(
-        agent.evadeDx * 0.7 + direction.x * 0.3,
-        agent.evadeDy * 0.7 + direction.y * 0.3,
-        direction.x,
-        direction.y
-      );
+      // 4.15 - the field edges push back, harder the closer the worker is, so a fleeing worker
+      // turns along a wall instead of pinning itself against it.
+      const edge = edgePush(agent.x, agent.y);
+      vx += edge.x;
+      vy += edge.y;
 
-      agent.evadeDx = blendedDirection.x;
-      agent.evadeDy = blendedDirection.y;
+      if (agent.breakoutTicks <= 0) {
+        const breakout = breakoutHeading(
+          agent.x,
+          agent.y,
+          evadeThreats.map(({ enemy }) => enemy)
+        );
+        if (breakout) {
+          agent.breakoutTicks = WORKER_AI.breakoutTicks;
+          agent.breakoutDx = breakout.x;
+          agent.breakoutDy = breakout.y;
+        }
+      }
+
+      if (agent.breakoutTicks > 0) {
+        // 4.28 - committed: no re-blending toward each new threat, which is what made it circle.
+        agent.evadeDx = agent.breakoutDx;
+        agent.evadeDy = agent.breakoutDy;
+      } else {
+        const direction = resolveAntiCornerEvasion(
+          normalize(vx, vy, agent.evadeDx, agent.evadeDy),
+          agent,
+          combatEnemies
+        );
+
+        const blendedDirection = normalize(
+          agent.evadeDx * 0.7 + direction.x * 0.3,
+          agent.evadeDy * 0.7 + direction.y * 0.3,
+          direction.x,
+          direction.y
+        );
+
+        agent.evadeDx = blendedDirection.x;
+        agent.evadeDy = blendedDirection.y;
+      }
       // 3.0.0 Step 8: super-linear panic cascade. Single-enemy encounters barely
       // extend evasion; real surrounds (3-4+) compound hard so fleeing workers
       // don't casually walk back through a pile of bodies.
@@ -313,6 +437,10 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
         Math.max(0, Math.pow(evadeThreats.length, 1.5) - 1) * EVADE_BONUS_PER_THREAT
       );
       agent.evadeTicks = Math.max(agent.evadeTicks, EVADE_PERSIST_TICKS + cascadeBonus);
+
+      // 4.12 - Tar Sprayer: leave a slowing patch behind for whatever is chasing. A worker only
+      // sprays at something it can see: a cloaked warden or phantom nearby does not set it off.
+      if (evadeThreats.some(({ enemy }) => !isCloaked(enemy))) tryDropTar(state, agent);
 
       // Runner sprint: triggered when threatened with high enough panic and
       // the cooldown has elapsed. Gives a short speed burst during evasion.
@@ -341,6 +469,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     if (agent.spookedTicks > 0 && agent.evadeTicks === 0) {
       agent.spookedTicks -= 1;
     }
+    if (agent.breakoutTicks > 0) agent.breakoutTicks = agent.evadeTicks > 0 ? agent.breakoutTicks - 1 : 0;
 
     if (agent.evadeTicks > 0) {
       if (!recovering && evadeThreats.length === 0 && shouldScanFleeTarget(state.timers.tick, agent.id)) {
@@ -351,10 +480,12 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       const veteranBonus = 1 + agent.veteranRank * 0.05;
       const sprintMult =
         agent.kind === "runner" && agent.sprintTicks > 0 ? WORKER_ABILITIES.sprintSpeedMult : 1;
+      const dodgeMult = agent.dodgeTicks > 0 ? WORKER_DEFENSE.dodge.speedMult : 1;
       const evadeSpeed =
         agent.speed *
         agent.speedMod *
         sprintMult *
+        dodgeMult *
         veteranBonus *
         (WORKER.evadeSpeedBase +
           Math.min(WORKER.evadeSpeedPanicCap, agent.panic / WORKER.evadePanicDivisor)) *
@@ -365,6 +496,10 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       agent.ty = clamp(agent.y + agent.evadeDy * 84, 50, WORLD_H - 32);
       agent.swing = 0;
       agent.task = "Evading";
+      // 4.11 — a fleeing worker that crosses its pad still drops off what it carries.
+      if (agent.cargoLoad > 0 && dist(agent.x, agent.y, agent.homeX, agent.homeY) <= HAULING.depositRadius) {
+        bankCargo(state, agent);
+      }
       agent.panic = clamp(
         agent.panic +
           (evadeThreats.length > 0 ? WORKER.panicDelta.evadingWithThreat : WORKER.panicDelta.evadingPassive),
@@ -422,7 +557,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       agent.ty = lead.y;
       agent.swing = (agent.swing + 1) % 24;
       agent.task = "Following";
-      agent.panic = clamp(agent.panic - WORKER.panicDelta.traversing, 0, 100);
+      agent.panic = clamp(agent.panic + WORKER.panicDelta.traversing, 0, 100);
       agent.hp = clamp(
         agent.hp + WORKER.healRate.traversing + state.upgrades.shield * WORKER.healRate.traversingShield,
         0,
@@ -444,8 +579,11 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     // sim/trace path. `chooseWorkerTarget` ignores "home" and still scores a
     // fall-through node target; this override just replaces the destination.
     const homeCommanded = agent.suggestedTarget?.kind === "home";
-    const destination =
-      recovering || homeCommanded ? { x: agent.homeX, y: agent.homeY, size: 18, corrupted: false } : node;
+    // 4.11 — a full worker walks its cargo home. Like Send-home this sits after the
+    // evade branch, so a threatened hauler still flees first.
+    const haulingHome = agent.cargoLoad >= HAULING.capacity[agent.kind];
+    const headingHome = recovering || homeCommanded || haulingHome;
+    const destination = headingHome ? { x: agent.homeX, y: agent.homeY, size: 18, corrupted: false } : node;
 
     const dx = destination.x - agent.x;
     const dy = destination.y - agent.y;
@@ -454,7 +592,24 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
       ? 22
       : homeCommanded
         ? WORKER_AI.suggestionArrivalRadius
-        : clamp(destination.size * 0.45, 16, 24);
+        : haulingHome
+          ? HAULING.depositRadius
+          : clamp(destination.size * 0.45, 16, 24);
+
+    // 4.11 — any worker that reaches its pad banks whatever it carries (a full hauler,
+    // a hurt worker limping in, a Send-home order). A hauler then picks its next node from home.
+    if (headingHome && d <= workRadius && agent.cargoLoad > 0) {
+      bankCargo(state, agent);
+      if (haulingHome && !recovering) {
+        agent.target = chooseWorkerTarget(state, agent, ctx);
+        agent.tx = agent.homeX;
+        agent.ty = agent.homeY;
+        agent.swing = 0;
+        agent.task = "Hauling";
+        agent.damageTicks = Math.max(0, agent.damageTicks - 1);
+        return;
+      }
+    }
 
     // Clear the forced-home marker once the worker reaches home; normal AI resumes.
     if (homeCommanded && d <= workRadius) {
@@ -474,7 +629,7 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
           ? "Purging residue"
           : (WORK_TASKS[agent.kind] ?? "Working");
       agent.panic = clamp(
-        agent.panic - (recovering ? WORKER.panicDelta.recovering : WORKER.panicDelta.working),
+        agent.panic + (recovering ? WORKER.panicDelta.recovering : WORKER.panicDelta.working),
         0,
         100
       );
@@ -536,9 +691,15 @@ export function stepWorkers(state: GameState, ctx?: SimTraceCtx) {
     agent.tx = destination.x;
     agent.ty = destination.y;
     agent.swing = 0;
-    agent.task = recovering ? "Recovering" : homeCommanded ? "Returning" : "Traversing";
+    agent.task = recovering
+      ? "Recovering"
+      : haulingHome
+        ? "Hauling"
+        : homeCommanded
+          ? "Returning"
+          : "Traversing";
     agent.panic = clamp(
-      agent.panic - (recovering ? WORKER.panicDelta.traversingRecovering : WORKER.panicDelta.traversing),
+      agent.panic + (recovering ? WORKER.panicDelta.traversingRecovering : WORKER.panicDelta.traversing),
       0,
       100
     );
@@ -627,12 +788,15 @@ export function stepLostDrone(state: GameState) {
 
 export function stepEnemies(state: GameState) {
   const derived = computeDerived(state);
+  stepTarPatches(state);
+  stepSmoke(state);
   state.enemies.forEach((enemy) => {
     // Skip enemies that are in the death fade-out — they no longer act.
     if (enemy.hp <= 0) return;
 
     enemy.flash = Math.max(0, enemy.flash - 1);
-    const speedScale = state.eventModifiers.enemySpeedScale;
+    // 4.12 - an enemy standing in a tar patch moves slower.
+    const speedScale = state.eventModifiers.enemySpeedScale * tarSpeedFactor(state, enemy.x, enemy.y);
 
     // 3.1.5 — a latched warden is a parasite pinned to its host worker.
     // Its position is overwritten by stepWardenAttach each tick; skipping
@@ -722,7 +886,11 @@ export function stepEnemies(state: GameState) {
     // doesn't jitter between workers every tick. All other enemies re-pick
     // every tick (cheap and keeps responsiveness on non-worker pivots).
     const currentTankTarget =
-      enemy.kind === "brute" && enemy.targetKind === "agent" && enemy.targetId !== null
+      enemy.kind === "brute" &&
+      enemy.targetKind === "agent" &&
+      enemy.targetId !== null &&
+      // 4.16 - smoke breaks a brute's lock too.
+      !inSmoke(state, enemy.x, enemy.y)
         ? (state.agents.find(
             (agent) =>
               agent.id === enemy.targetId &&
@@ -798,16 +966,9 @@ export function stepEnemies(state: GameState) {
           desiredY = agentTarget.y + (wdy / wmag) * lead;
         }
       } else if (archetype === "ghost") {
-        // 3.1.0 — permanentCloak enemies (wardens) have no cycle to gate on,
-        // so they're always in the reposition phase.
-        const alwaysReposition = enemy.permanentCloak === true;
-        const cloakPhase = alwaysReposition
-          ? (ENEMY_AI.ghostRepositionPhaseStart + ENEMY_AI.ghostRepositionPhaseEnd) / 2
-          : (enemy.cloakTicks ?? 0) / ENEMY_SPECIAL.phantom.cycleTicks;
-        if (
-          alwaysReposition ||
-          (cloakPhase > ENEMY_AI.ghostRepositionPhaseStart && cloakPhase < ENEMY_AI.ghostRepositionPhaseEnd)
-        ) {
+        // Wardens (permanentCloak) always slip behind; a phantom closes in head on while it is
+        // visible and only slips behind once it has started to fade.
+        if (enemy.permanentCloak === true || phantomFading(enemy)) {
           const wdx = agentTarget.tx - agentTarget.x;
           const wdy = agentTarget.ty - agentTarget.y;
           const wmag = Math.hypot(wdx, wdy);
@@ -849,10 +1010,21 @@ export function stepEnemies(state: GameState) {
       const dxRaw = target.x - enemy.x;
       const dyRaw = target.y - enemy.y;
       const dRaw = Math.hypot(dxRaw, dyRaw);
+      // A sapper inside a working turret's range stops creeping and dashes through it.
+      const underFire =
+        enemy.kind === "sapper" &&
+        ENEMY_SPECIAL.sapper.dashUnderFire &&
+        state.turrets.some(
+          (turret, index) =>
+            index < derived.activeTurrets &&
+            turret.brokenTicks <= 0 &&
+            turret.disabledTicks <= 0 &&
+            dist(enemy.x, enemy.y, turret.x, turret.y) <= turret.range
+        );
       if ((enemy.dashTicks ?? 0) > 0) {
         speedMultiplier *= ENEMY_AI.ambusherDashSpeedScale;
         enemy.dashTicks = (enemy.dashTicks ?? 0) - 1;
-      } else if (dRaw < ENEMY_AI.ambusherDashTrigger) {
+      } else if (dRaw < ENEMY_AI.ambusherDashTrigger || underFire) {
         enemy.dashTicks = ENEMY_AI.ambusherDashDuration;
         speedMultiplier *= ENEMY_AI.ambusherDashSpeedScale;
       } else {
@@ -942,7 +1114,13 @@ export function stepEnemies(state: GameState) {
     }
 
     if (enemy.kind === "phantom" && enemy.cloakTicks !== undefined) {
-      enemy.cloakTicks = (enemy.cloakTicks + 1) % ENEMY_SPECIAL.phantom.cycleTicks;
+      const { readyTicks, cycleTicks, nearTargetRange } = ENEMY_SPECIAL.phantom;
+      const closeToPrey =
+        targetIsAgent && Math.hypot(target.x - enemy.x, target.y - enemy.y) <= nearTargetRange;
+      // Ready and waiting: hold until it gets close (a hit also starts the fade, see damageEnemy).
+      if (enemy.cloakTicks !== readyTicks || closeToPrey) {
+        enemy.cloakTicks = (enemy.cloakTicks + 1) % cycleTicks;
+      }
     }
   });
 

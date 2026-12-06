@@ -102,11 +102,11 @@ Categories and examples:
 - `state.stats.purges` counts completed node cleanses only — increment in `stepScouts()` when a node is actually cleansed; do not increment for corruptor or blight deaths.
 - `state.stats.sentinelKills` counts lethal sentinel hits only. Credit at the damage site in `stepSentinels()`, not later in `resolveEnemyDeaths()` based on `targetId`.
 - `state.stats.wardensKilled` increments in `resolveEnemyDeaths()` only when a warden is killed before attaching; successful attachment removes the warden without kill credit.
-- Other tracked stats: `phantomsKilled`, `leechesKilled`, `sappersKilled`, `corruptedPurified`, `corruptedWorkerOutbreakTicks`, `turretsBroken`, `autobuyOffTicks` (4.0 — continuous master-autobuy-off ticks). Migration adds `?? 0` fallbacks for all of these.
+- Other tracked stats: `phantomsKilled`, `leechesKilled`, `sappersKilled`, `corruptedPurified`, `corruptedWorkerOutbreakTicks`, `turretsBroken`, `autobuyOffTicks` (4.0 — continuous master-autobuy-off ticks), `workersLost` (4.13.0, workers knocked out by enemies). Migration adds `?? 0` fallbacks for all of these.
 
 ### Display-tier gotcha
 
-`derived.progression.tier` is a capped display tier (max 5 — `Settling` → `Cataclysm`). Any legacy late-game gate that talks about tier 8/9/10 must use `derived.progression.score / PROGRESSION.tiersPerScore`, not the capped `tier` field. Current examples: threat-rank achievements and the lost-drone event roll.
+`derived.progression.tier` is a capped display tier (max 5 — `Settling` → `Cataclysm`). Any legacy late-game gate that talks about tier 8/9/10 must use `derived.progression.score / PROGRESSION.tiersPerScore`, not the capped `tier` field. Current examples: threat-rank achievements and the lost-drone event roll. Since 4.8.5 the two tier readouts (stats strip pill, sidebar Threat Tier tile) print the uncapped `rawTier` number with the capped label (`T7 Cataclysm`), so the tier the player sees matches what those gates use. `all_upgrades_5` (Full Doctrine) treats the Sentinel track as done at its hard cap (`state.sentinels.length`), because that track cannot reach level 5.
 
 ### Input-driven helpers (authoritative)
 
@@ -130,9 +130,11 @@ Keep these helpers authoritative — `App.tsx`, `EventChip.tsx`, and `FieldSvg.t
 
 ## Unified Notification Stack
 
-`NotificationStack` renders the head three entries of `state.notifications` (cap = `NOTIFICATION_VISIBLE_LIMIT`); additional entries hold in an invisible queue with paused timers and promote automatically as visible slots free up.
+`NotificationStack` renders the head three entries of `state.notifications` (cap = `NOTIFICATION_VISIBLE_LIMIT`); additional entries hold in an invisible queue with paused timers and promote automatically as visible slots free up. The stack is `fixed`: bottom-right on phone, lower-left of the field (above its footer strip) from `lg` up so it never covers the sidebar's buy buttons.
 
 Per-kind body components route off `notification.kind` (achievement / enemy-discovered). Adding a new toast variant is a three-step contract documented at the top of `src/game/notifications.ts`:
+
+4.20.4: on the two layouts with little height (Tailwind `land:` and `short:`, see `src/lib/landscapeQuery.ts`) a card is 3.25rem tall instead of 5.5rem. The description line is hidden, the enemy card moves View archive up beside the name, and the away card drops its label so the gains keep their line. Classes only, in `NotificationStack.tsx`; a new card kind needs the same `land:` / `short:` pair.
 
 1. Extend the `Notification` discriminated union.
 2. Add a builder (`buildAchievementNotification`, `buildEnemyDiscoveredNotification`, etc.).

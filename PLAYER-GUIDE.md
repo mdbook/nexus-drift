@@ -102,6 +102,9 @@ Tap a worker drone to open its **inspect popover**. It shows what the worker is
 doing right now, its current target with a one-line reason ("mining",
 "fleeing", "spooked", "returning"), and its HP.
 
+- **Send to a node** lets you pick who goes. Tap it, then tap the node you
+  want: this worker heads there instead of whichever one is closest. A dashed
+  ring marks the worker you picked. Cancel (or Escape) backs out.
 - **Send home** is a forced recall. The worker drops what it's doing, heads
   back to the home pad (still dodging threats on the way), and goes back to
   normal work once it gets there. Use it to pull a drone out of a hot zone.

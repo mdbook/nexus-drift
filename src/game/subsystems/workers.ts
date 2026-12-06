@@ -1,11 +1,18 @@
 import { WORKER_SLOTS_BY_LEVEL, WORKER_SLOTS_BY_UPGRADE, WORKERS_AT_HOME } from "@/game/balance";
-import type { GameState } from "@/game/types";
+import type { GameState, UpgradeKey, WorkerKind } from "@/game/types";
+
+export const WORKER_KINDS = ["miner", "runner", "drone"] as const;
+
+/** The upgrade track that pays for each worker kind's extra slots. */
+export const WORKER_SLOT_UPGRADE: Record<WorkerKind, UpgradeKey> = {
+  miner: "miner",
+  runner: "bot",
+  drone: "drill",
+};
 
 export function stepWorkerSlots(state: GameState) {
-  const kinds = ["miner", "runner", "drone"] as const;
-  for (const kind of kinds) {
-    const upgradeLevel =
-      kind === "miner" ? state.upgrades.miner : kind === "runner" ? state.upgrades.bot : state.upgrades.drill;
+  for (const kind of WORKER_KINDS) {
+    const upgradeLevel = state.upgrades[WORKER_SLOT_UPGRADE[kind]];
     const slots = WORKER_SLOTS_BY_UPGRADE[kind];
     const upgradeActiveCount = slots[Math.min(upgradeLevel, slots.length - 1)];
     const levelActiveCount = WORKER_SLOTS_BY_LEVEL[Math.min(state.level, WORKER_SLOTS_BY_LEVEL.length - 1)];

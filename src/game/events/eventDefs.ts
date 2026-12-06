@@ -261,7 +261,7 @@ export const EVENT_DEFS: EventDef[] = [
   {
     id: "hunter_pack",
     label: "Hunter Pack",
-    description: "Coordinated raiders inbound — enemies faster, turret locks slowed for 40s.",
+    description: "Coordinated rushers inbound — enemies faster, turret locks slowed for 40s.",
     flavor: "Something coordinated is pressing in. The signals are too clean to be random.",
     tone: "threat",
     effects: [

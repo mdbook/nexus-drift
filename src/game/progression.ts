@@ -20,7 +20,7 @@ type ProgressionMetrics = {
   liveEnemyCount: number;
 };
 
-const THREAT_LABELS = ["Settling", "Probe", "Skirmish", "Raid", "Siege", "Cataclysm"] as const;
+export const THREAT_LABELS = ["Settling", "Probe", "Skirmish", "Raid", "Siege", "Cataclysm"] as const;
 
 export function computeProgressionDirector(metrics: ProgressionMetrics): ProgressionDirector {
   const score =

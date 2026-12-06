@@ -6,7 +6,7 @@ What the game does, grouped by area. For how to play, see the [Player Guide](../
 
 - **You run the colony.** Upgrade tiles are click-to-buy when affordable, with a tone-coded tooltip explaining any gate or shortfall; autobuy stays as an opt-in fallback with a per-tile Auto chip and a master **All / None / Custom** switch. Fresh 4.0 runs start in manual mode; loaded 3.x saves come up on autobuy-everything, unchanged.
 - **Soft field guidance.** Click a resource node to nudge the nearest idle worker toward it; click an enemy to inspect it and mark it a defense priority. Both are soft - the AI stays authoritative under threat and every safety/flee rule still wins.
-- **Inspect popovers.** Click a worker, enemy, or the city core for a fixed-position popover (task / HP / modifiers, or hp / regen / energy factor); the worker popover can Send-home and the enemy popover can Mark-priority.
+- **Inspect popovers.** Click a worker, enemy, or the city core for a fixed-position popover (task / HP / modifiers, or hp / regen / energy factor); the worker popover can Send-to-a-node (pick the worker, then click the node) or Send-home, and the enemy popover can Mark-priority.
 - **One-tap Idle Mode** returns the classic hands-off sim, and a first-run overlay explains the model once (skipped for returning saves).
 - **Operator actions are free (4.5.1).** Node nudges, threat marks, send-home and the held drag-to-lead cost nothing. Energy is still a mined resource.
 
@@ -15,10 +15,20 @@ What the game does, grouped by area. For how to play, see the [Player Guide](../
 - Fully browser-run simulation with no network gameplay dependency
 - Deterministic seeded RNG in the simulation layer for reproducible runs
 - **3.0.0**: Economy stretched 5–8× for multi-session play - the second turret is a 25-35 min milestone, the third worker of any kind takes hours, and overnight runs are now first-class
-- Each worker kind (miner / runner / drone) supports up to 3 simultaneous units, dual-gated by upgrade level and sector level (level 10 / 22), with Gold+Ore slot-unlock surcharges
+- Each worker kind (miner / runner / drone) supports up to 3 simultaneous units, dual-gated by upgrade level and sector level (level 6 / 22), with Gold+Ore slot-unlock surcharges
 - **3.0.0**: Workers now have per-individual variance (speed ±12%, fear ±20%, harvest bias ±15%) plus class abilities: miner overclock, runner sprint burst, drone corruption scan
 - Workers commit hard to partially mined resources; one or two nearby enemies no longer dislodge an undamaged harvesting worker; live enemy bodies slow movement; fleeing workers can retarget ahead
 - Flux and Cores feed multi-resource upgrades (Foundry, Data Archive, Sentinel Mechs)
+- **Tar Sprayer (4.12.0)**: fleeing workers drop tar patches that slow whatever is chasing them. Passive, 8 levels, paid in ore and energy
+- **Dodge Jets (4.13.0)**: a worker slips the first hits of an attack and bolts, then the jets recharge. Passive, 8 levels, paid in ore and gems
+- **Pack Shield (4.14.0)**: a bubble on each worker soaks one hit per level, shoves the attackers back when it pops, and refills when the worker unloads at its pad. Passive, 6 levels, paid in ore and flux
+- **Smoke Bomb (4.16.0)**: a button on the field drops a smoke cloud on the worker in the most trouble; enemies inside lose sight of workers. One shared cooldown with a countdown, and an Auto switch that throws it for you. Open from the start, 5 levels, paid in energy
+- **Shock Prod (4.17.0)**: workers jolt every enemy that touches them, and turrets shoot those enemies first. Passive, opens at Tier 1, 8 levels, paid in gems
+- **Sound (4.20.0)**: eight short, quiet cues (buy, sell, smoke, achievement, new enemy, new tier, prestige, worker lost), synthesized in the browser. Off by default, switched on from the header, remembered across visits
+- **Trade Post (4.19.0)**: sells spare ore, gems and energy for gold, one shipment about every 20 seconds, from a Sell button in the economy card or on Auto. It keeps back what the next upgrades and a prestige need. Opens at Tier 2, 8 levels, paid in ore and energy
+- **Nexus Pulse (4.25.0)**: a shockwave from the city that hurts every enemy on the field and pushes corruption back, from a Pulse button on the field or on Auto. Each pulse takes a share of every combat enemy's full health (12% at level 1, 28% at level 5). Opens at Tier 4, 5 levels, paid in cores and flux, and every use costs a little of both too. Auto saves for the next level first. It exists to spend the cores and flux that pile up
+- **Next goal (4.18.0)**: one line above the upgrades names the next threat tier, what it unlocks and how far off it is. Once every tier is open it tracks prestige and says what is still in the way. A worker that is paid for but waiting on the sector level takes the line when it is the closer goal (4.20.2)
+- **Room to run (4.15.0)**: a chased worker near the edge of the field turns and runs along it instead of pinning itself against it
 - Seeded random events (12 event types) temporarily bend yields, speed, corruption pressure, and surprise spawns
 
 ## Combat & Enemies
@@ -28,7 +38,12 @@ What the game does, grouped by area. For how to play, see the [Player Guide](../
 - **3.0.1**: Enemy target selection now excludes undeployed slots, corrupted/rebooting workers, and stale rebooted structure targets; void warden cooldown and kill-credit blockers are fixed
 - Zappers hold at firing distance and fire bolts that disable workers, turrets, scouts, or sentinels for ~7 seconds; late-game Void Wardens stalk isolated workers and, once within range, latch on as parasites - pinning to the host, uncloaking for the 3.5-second corruption window, and giving defenses a real shot to burn them off before the worker converts
 - **3.0.0**: Turrets, scouts, sentinels, and the home district all have structural HP and can be broken, retreated, or destroyed. Turrets break for ~80 s; scouts reboot for ~20 s; sentinels reboot for ~40 s
-- **3.1.5 defense flip**: Missile Silos are now the colony's first defense - one silo is armed from the very start, available on a gold-only `missileLauncher` track from Tier 0. Defense Turrets gate to Tier 3 "Raid" so the close-range perimeter line shows up alongside the brute (the first enemy that targets turrets) and the sapper. Long-range silo + short-range turret remain a deliberate split: turret range is hard-clamped to 270 px and silo range scales with the upgrade (400 px + 6 px per level), so silos always out-reach turrets
+- **3.1.5 defense flip**: Missile Silos are now the colony's first defense - one silo is armed from the very start, available on a gold-only `missileLauncher` track from Tier 0. Defense Turrets gate to Tier 3 "Raid" so the close-range perimeter line shows up alongside the brute (the first enemy that targets turrets) and the sapper. (4.1 moved the turret gate down to Tier 2 "Skirmish".) Long-range silo + short-range turret remain a deliberate split: turret range is hard-clamped to 270 px and silo range scales with the upgrade (400 px + 6 px per level), so silos always out-reach turrets
+- **4.24.0 new guard**: turrets, missile silos, missiles, scouts and sentinels are sprites too. The turret is a twin gun with recoil, the silo a hatch that opens on the next missile, the missile a small white rocket, the scout a lantern with a search cone and sonar pings, the sentinel a cut amber gem that slams into its target; each eases round to face its target. The discs behind turrets and scouts are gone and a hit is a thin red ring
+- **4.30.0 flying runner**: the runner is a flying quad (a cargo chassis on four thruster pods) instead of the walking machine. It rolls into turns, the pods on the outside burn harder, and it hovers at a node while the clamp arm grabs
+- **4.23.0 new crew**: the three workers are sprites too. The miner is a drill rig, the runner a four-legged walking machine, the drone a saucer; each turns to face where it is going, faces its node while it works, shows how full it is, and has its own working and sprinting animation. The blue disc behind each worker is gone and panic is a thin red ring
+- **4.22.0 new looks**: every enemy kind has its own shape and animations for moving, attacking, its special move, getting hit and dying, and turns to face where it is going. The red disc and glow around each enemy are gone
+- **4.26.0 new ground**: resource nodes are outcrops of the resource itself (`NodeSprite.tsx`: ore boulders, gold nuggets in rock, a gem crystal cluster, an energy shell with a pulsing core and charge running down its cracks) that lose pieces as they are mined; the city is solid lit buildings; turret shots, zapper bolts, the tourist drone, the lost drone and tar patches have their own drawings (`FieldEffects.tsx`). No glow discs or word labels on nodes, no panic ring on workers
 - Shielded enemies show a cyan shield layer; shield damage is consumed before HP without overflow in the same hit
 - 74 achievements across 4 rarity tiers (common / uncommon / rare / legendary) and 6 categories, including the 4.0 operator-model set (first manual purchase, autobuy-off milestone, full manual run)
 
@@ -46,10 +61,12 @@ What the game does, grouped by area. For how to play, see the [Player Guide](../
 
 ## Controls & Persistence
 
+- The field redraws every display frame with unit positions smoothed between sim ticks, so motion follows the screen's refresh rate (60, 120 or higher) instead of stepping 30 times a second. Admin mode shows a live FPS and frame-time readout in the top-left corner
+- Away progress: time with the tab hidden or closed pays out passive income when you come back (1 minute minimum, 8 hours maximum), with a short "while you were away" summary. Nothing can attack the colony while you are gone
 - Speed presets: `1x`, `2x`, `4x` stay in the top chrome on every breakpoint; hidden admin mode behind `Space` × 5 extends that same selector with `10x`, `20x`, and `100x`
 - The hidden admin console now includes live diagnostics, scenario/preset buttons, shell toggles, a dedicated event-trigger section, and a command terminal (`status`, `grant`, `upgrade`, `spawn`, `event`, `heal`, `clear`, `preset`, and more) for QA and balance setup; it can collapse into a tiny quick-send command panel when you need the field visible
 - The shell now polls `/version` roughly every 5 minutes (and when the tab regains focus), extracts a flat semver from the response, and shows a live-update banner with `Refresh`, `Close`, and session-only `Don't Show Again` actions when a newer build is live; the admin console can also force that banner open for testing
-- Long runs autosave every 30 seconds, restore on reload, and pause cleanly while the tab is hidden
+- Long runs autosave every 30 seconds and whenever the tab is hidden or closed, restore on reload, and pause cleanly while the tab is hidden
 - Save files carry a schema version for explicit forward-compatible migration
 - In-game release history: click the version badge next to `Autonomous Colony Sim`; the version badge itself now also participates in a hidden secret achievement
 - A source link sits in the top project chrome beside the version badge

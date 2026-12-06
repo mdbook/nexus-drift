@@ -211,7 +211,24 @@ export function makeWorker(kind: Agent["kind"], id: number, currentTick = 0, slo
     spottedTicks: 0,
     rebootTicks: 0,
     spookedTicks: 0,
+    breakoutTicks: 0,
+    breakoutDx: 0,
+    breakoutDy: 0,
+    cargo: emptyCargo(),
+    cargoLoad: 0,
+    tarCooldown: 0,
+    dodgeTicks: 0,
+    dodgeCooldown: 0,
+    shieldCharges: 0,
+    shieldHitTicks: 0,
   };
+}
+
+/** The resources a worker can carry (and the hauled-income readout tracks). */
+export const CARGO_KEYS: readonly VisibleResourceKey[] = ["gold", "ore", "gems", "energy"];
+
+export function emptyCargo(): Agent["cargo"] {
+  return { gold: 0, ore: 0, gems: 0, energy: 0 };
 }
 
 /** Initial turret HP — baseline from balance.TURRET_HP.hpBase. */
@@ -442,7 +459,7 @@ export function spawnEnemy(
 /**
  * 3.2.1 — record an enemy kind as "discovered" the first time it appears in a
  * run. The first sighting pushes a unified Notification (kind: enemy-discovered)
- * which the bottom-right NotificationStack surfaces with a "View archive"
+ * which the NotificationStack surfaces with a "View archive"
  * action. Subsequent sightings are no-ops (idempotent: by tick stamp here, by
  * notification id inside `pushNotification`).
  */
@@ -479,6 +496,13 @@ export function createInitialGameState(seed?: number): GameState {
       archive: 0,
       focusedBeam: 0,
       missileLauncher: 0,
+      tar: 0,
+      dodge: 0,
+      packShield: 0,
+      smoke: 0,
+      shock: 0,
+      trade: 0,
+      nexusPulse: 0,
     },
     // 4.0 identity: fresh players buy manually. Autobuy is opt-in from here.
     upgradeAutoMaster: "none",
@@ -502,6 +526,16 @@ export function createInitialGameState(seed?: number): GameState {
     missileSilos: makeMissileSilos(),
     enemies: [],
     projectiles: [],
+    tarPatches: [],
+    smokeClouds: [],
+    smokeCooldown: 0,
+    smokeAuto: true,
+    tradeCooldown: 0,
+    tradeAuto: true,
+    tradeLastGold: 0,
+    pulseCooldown: 0,
+    pulseAuto: true,
+    pulseRingTicks: 0,
     city: makeCityState(),
     stats: {
       mined: 0,
@@ -521,6 +555,9 @@ export function createInitialGameState(seed?: number): GameState {
       corruptedPurified: 0,
       corruptedWorkerOutbreakTicks: 0,
       turretsBroken: 0,
+      workersLost: 0,
+      tradeGold: 0,
+      pulseUses: 0,
       eventsExperienced: [],
       eventTagsInspected: [],
       touristClicks: 0,
@@ -540,6 +577,7 @@ export function createInitialGameState(seed?: number): GameState {
     lostDrone: null,
     lostWorkerFound: false,
     activeEvents: [],
+    haulRate: emptyCargo(),
     eventModifiers: {
       yieldMultiplier: 1,
       energyRate: 1,
@@ -596,10 +634,11 @@ export function cloneGameState(prev: GameState): GameState {
     workerDeathFlash: prev.workerDeathFlash ? { ...prev.workerDeathFlash } : null,
     leadPoint: prev.leadPoint ? { ...prev.leadPoint } : undefined,
     activeEvents: prev.activeEvents.map((event) => ({ ...event })),
+    haulRate: { ...prev.haulRate },
     eventModifiers: { ...prev.eventModifiers },
     log: prev.log.map((entry) => ({ ...entry })),
     nodes: prev.nodes.map((node) => ({ ...node })),
-    agents: prev.agents.map((agent) => ({ ...agent })),
+    agents: prev.agents.map((agent) => ({ ...agent, cargo: { ...agent.cargo } })),
     turrets: prev.turrets.map((turret) => ({ ...turret })),
     scouts: prev.scouts.map((scout) => ({ ...scout })),
     sentinels: prev.sentinels.map((sentinel) => ({ ...sentinel })),
@@ -609,6 +648,8 @@ export function cloneGameState(prev: GameState): GameState {
       trail: enemy.trail.map(([x, y]) => [x, y] as [number, number]),
     })),
     projectiles: prev.projectiles.map((projectile) => ({ ...projectile })),
+    tarPatches: prev.tarPatches.map((patch) => ({ ...patch })),
+    smokeClouds: prev.smokeClouds.map((cloud) => ({ ...cloud })),
     city: { ...prev.city },
     notifications: prev.notifications.map((entry) => ({ ...entry })),
     archiveLog: prev.archiveLog.map((entry) => ({ ...entry })),
@@ -659,6 +700,9 @@ export function migrateGameState(raw: SerializedGameState): GameState {
       corruptedPurified: raw.stats?.corruptedPurified ?? 0,
       corruptedWorkerOutbreakTicks: raw.stats?.corruptedWorkerOutbreakTicks ?? 0,
       turretsBroken: raw.stats?.turretsBroken ?? 0,
+      workersLost: raw.stats?.workersLost ?? 0,
+      tradeGold: raw.stats?.tradeGold ?? 0,
+      pulseUses: raw.stats?.pulseUses ?? 0,
       eventsExperienced: Array.isArray(raw.stats?.eventsExperienced)
         ? [
             ...new Set(
@@ -715,6 +759,7 @@ export function migrateGameState(raw: SerializedGameState): GameState {
           revertOnExpire: event.revertOnExpire ?? true,
         }))
       : base.activeEvents,
+    haulRate: { ...base.haulRate, ...raw.haulRate },
     eventModifiers: { ...base.eventModifiers, ...raw.eventModifiers },
     log: Array.isArray(raw.log)
       ? raw.log.map((entry) =>
@@ -762,6 +807,17 @@ export function migrateGameState(raw: SerializedGameState): GameState {
             spottedTicks: agent.spottedTicks ?? 0,
             rebootTicks: agent.rebootTicks ?? 0,
             spookedTicks: agent.spookedTicks ?? 0,
+            breakoutTicks: agent.breakoutTicks ?? 0,
+            breakoutDx: agent.breakoutDx ?? 0,
+            breakoutDy: agent.breakoutDy ?? 0,
+            // 4.11 — pre-hauling saves have no cargo: workers start empty.
+            cargo: { ...emptyCargo(), ...(agent.cargo ?? {}) },
+            cargoLoad: agent.cargoLoad ?? 0,
+            tarCooldown: agent.tarCooldown ?? 0,
+            dodgeTicks: agent.dodgeTicks ?? 0,
+            dodgeCooldown: agent.dodgeCooldown ?? 0,
+            shieldCharges: agent.shieldCharges ?? 0,
+            shieldHitTicks: agent.shieldHitTicks ?? 0,
           };
         })
       : base.agents,
@@ -858,6 +914,20 @@ export function migrateGameState(raw: SerializedGameState): GameState {
     projectiles: Array.isArray(raw.projectiles)
       ? raw.projectiles.map((projectile) => ({ ...projectile }))
       : base.projectiles,
+    // 4.12 - saves from before tar have no patches.
+    tarPatches: Array.isArray(raw.tarPatches) ? raw.tarPatches.map((patch) => ({ ...patch })) : [],
+    // 4.16 - saves from before the Smoke Bomb: no clouds, ready, Auto on.
+    smokeClouds: Array.isArray(raw.smokeClouds) ? raw.smokeClouds.map((cloud) => ({ ...cloud })) : [],
+    smokeCooldown: raw.smokeCooldown ?? 0,
+    smokeAuto: raw.smokeAuto ?? true,
+    // 4.19 - saves from before the Trade Post: ready, Auto on.
+    tradeCooldown: raw.tradeCooldown ?? 0,
+    tradeAuto: raw.tradeAuto ?? true,
+    tradeLastGold: raw.tradeLastGold ?? 0,
+    // 4.25 - saves from before the Nexus Pulse: ready, Auto on, no ring.
+    pulseCooldown: raw.pulseCooldown ?? 0,
+    pulseAuto: raw.pulseAuto ?? true,
+    pulseRingTicks: 0,
     notifications: migrateNotifications(raw),
     archiveLog: Array.isArray(raw.archiveLog)
       ? raw.archiveLog.map((entry) =>

@@ -1,9 +1,10 @@
-import { memo, type ComponentType } from "react";
+import { memo, useMemo, type ComponentType } from "react";
+import { Cost } from "@/components/Cost";
 import { useTooltip } from "@/hooks/useTooltip";
 import { TooltipPanel } from "@/components/Tooltip";
 import { upgradeDefs } from "@/game/data";
 import type { DerivedState, GameState, UpgradeKey } from "@/game/types";
-import { canAffordUpgrade, formatUpgradeCost, nextUpgradeCost } from "@/game/utils";
+import { canAffordUpgrade, lackingKeys, nextUpgradeCost } from "@/game/utils";
 import { cn } from "@/lib/cn";
 
 type Props = {
@@ -31,36 +32,43 @@ const UPGRADE_CATEGORY: Record<UpgradeKey, UpgradeCategory> = {
   archive: "elite",
   focusedBeam: "defense",
   missileLauncher: "defense",
+  tar: "defense",
+  dodge: "defense",
+  packShield: "defense",
+  smoke: "defense",
+  shock: "defense",
+  trade: "yield",
+  nexusPulse: "defense",
 };
 
 const CATEGORY_STYLE: Record<
   UpgradeCategory,
-  { dot: string; ring: string; glow: string; tooltipBorder: string; label: string }
+  { dot: string; ready: string; glow: string; tooltipBorder: string; label: string }
 > = {
   yield: {
     dot: "bg-amber-300",
-    ring: "ring-amber-300/40",
+    ready: "bg-amber-300/80",
     glow: "0 0 10px rgba(253,230,138,0.55)",
     tooltipBorder: "border-amber-300/40",
     label: "text-amber-200",
   },
   defense: {
     dot: "bg-cyan-300",
-    ring: "ring-cyan-300/40",
+    ready: "bg-cyan-300/80",
     glow: "0 0 10px rgba(103,232,249,0.55)",
     tooltipBorder: "border-cyan-300/40",
     label: "text-cyan-200",
   },
   support: {
     dot: "bg-fuchsia-300",
-    ring: "ring-fuchsia-300/40",
+    ready: "bg-fuchsia-300/80",
     glow: "0 0 10px rgba(240,171,252,0.55)",
     tooltipBorder: "border-fuchsia-300/40",
     label: "text-fuchsia-200",
   },
   elite: {
     dot: "bg-indigo-300",
-    ring: "ring-indigo-300/40",
+    ready: "bg-indigo-300/80",
     glow: "0 0 10px rgba(165,180,252,0.55)",
     tooltipBorder: "border-indigo-300/40",
     label: "text-indigo-200",
@@ -79,13 +87,24 @@ type DotProps = {
   level: number;
   category: UpgradeCategory;
   canAfford: boolean;
-  costLine: string;
+  /** Resources the next price still needs, as a comma list. */
+  lacking: string;
   Icon: ComponentType<{ className?: string }>;
   tooltipPlacement: "above" | "below";
 };
 
-function UpgradeDot({ def, level, category, canAfford, costLine, Icon, tooltipPlacement }: DotProps) {
+// Memoized: every prop is a primitive or a module constant, so a dot only redraws when its own upgrade changes.
+const UpgradeDot = memo(function UpgradeDot({
+  def,
+  level,
+  category,
+  canAfford,
+  lacking,
+  Icon,
+  tooltipPlacement,
+}: DotProps) {
   const style = CATEGORY_STYLE[category];
+  const cost = useMemo(() => nextUpgradeCost(def, level), [def, level]);
   const owned = level > 0;
   const intensity = Math.min(1, level / 5);
   const tooltipId = `upgrade-dot-${def.key}`;
@@ -99,14 +118,7 @@ function UpgradeDot({ def, level, category, canAfford, costLine, Icon, tooltipPl
         aria-label={`${def.label} level ${level}`}
         {...triggerProps}
         className={cn(
-          "group relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:h-8 md:w-8",
-          owned
-            ? canAfford
-              ? "border-white/25 bg-white/[0.08] hover:bg-white/[0.14]"
-              : "border-white/15 bg-white/5 hover:bg-white/10"
-            : canAfford
-              ? "border-white/20 bg-white/5 hover:bg-white/10"
-              : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+          "group relative flex h-7 w-7 shrink-0 items-center justify-center rounded transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:h-8 md:w-8"
         )}
       >
         <Icon className={cn("h-3.5 w-3.5 md:h-4 md:w-4", owned ? "text-white/85" : "text-white/40")} />
@@ -123,13 +135,13 @@ function UpgradeDot({ def, level, category, canAfford, costLine, Icon, tooltipPl
             opacity: owned ? 0.7 + intensity * 0.3 : 0.4,
           }}
         />
-        {/* affordability ping — a subtle outer ring when the next level is buyable */}
+        {/* affordability cue: a pulsing underline when the next level is buyable */}
         {canAfford && (
           <span
             aria-hidden
             className={cn(
-              "pointer-events-none absolute inset-0 animate-pulse rounded-full ring-2",
-              style.ring
+              "pointer-events-none absolute inset-x-1.5 -bottom-1 h-px animate-pulse",
+              style.ready
             )}
           />
         )}
@@ -152,7 +164,7 @@ function UpgradeDot({ def, level, category, canAfford, costLine, Icon, tooltipPl
           </div>
           <div
             className={cn(
-              "shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-[0.2em]",
+              "shrink-0 text-[10px] uppercase tracking-[0.2em]",
               owned ? "text-white/80" : "text-white/40"
             )}
           >
@@ -164,12 +176,12 @@ function UpgradeDot({ def, level, category, canAfford, costLine, Icon, tooltipPl
           <span className={canAfford ? "text-emerald-300" : "text-white/35"}>
             {canAfford ? "Buy Ready" : "Saving"}
           </span>
-          <span className="text-white/55 normal-case tracking-normal">{costLine}</span>
+          <Cost cost={cost} lacking={lacking} className="normal-case tracking-normal" />
         </div>
       </TooltipPanel>
     </>
   );
-}
+});
 
 /**
  * Compact horizontal rail of one glowing dot per currently-unlocked upgrade.
@@ -201,16 +213,15 @@ export const UpgradeIndicatorRail = memo(function UpgradeIndicatorRail({
           reason as FieldStatsStrip: the outer div is the tooltip positioning
           context and must not have overflow set. shrink-0 on the outer div
           ensures the card's flex column never collapses this rail. */}
-      <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-1.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.12)_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/12 [&::-webkit-scrollbar-track]:bg-transparent md:gap-2 md:px-4">
+      <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-1.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.12)_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/12 [&::-webkit-scrollbar-track]:bg-transparent md:gap-2 md:px-4 land:flex-wrap land:px-3">
         <span className="shrink-0 text-[9px] uppercase tracking-[0.26em] text-white/35 md:text-[10px]">
           Upgrades
         </span>
-        <div className="flex items-center gap-1.5 md:gap-2">
+        <div className="flex items-center gap-1.5 md:gap-2 land:flex-wrap">
           {visible.map((def) => {
             const level = game.upgrades[def.key];
             const cost = nextUpgradeCost(def, level);
             const affordable = canAffordUpgrade(game.resources, cost);
-            const costLine = formatUpgradeCost(cost);
             const category = UPGRADE_CATEGORY[def.key];
             const Icon = upgradeIcons[def.key];
             return (
@@ -220,7 +231,7 @@ export const UpgradeIndicatorRail = memo(function UpgradeIndicatorRail({
                 level={level}
                 category={category}
                 canAfford={affordable}
-                costLine={costLine}
+                lacking={lackingKeys(cost, game.resources)}
                 Icon={Icon}
                 tooltipPlacement={tooltipPlacement}
               />

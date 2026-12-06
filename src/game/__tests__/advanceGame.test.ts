@@ -291,7 +291,11 @@ describe("advanceGame simulation invariants", () => {
     // 4.1: WORKER_SLOTS_BY_LEVEL gates the second slot at L10 and the third at
     // L22 (was L22 / L42). Pulled in as part of the Tier-0 deadlock fix so
     // mining isn't single-worker for hours after the economy is unblocked.
-    state.level = 10;
+    // 4.21.0: second slot L10 -> L6.
+    state.level = 5;
+    stepWorkerSlots(state);
+    expect(state.agents.filter((agent) => agent.active)).toHaveLength(3);
+    state.level = 6;
     stepWorkerSlots(state);
     expect(state.agents.filter((agent) => agent.kind === "miner" && agent.active)).toHaveLength(2);
     expect(state.agents.filter((agent) => agent.kind === "runner" && agent.active)).toHaveLength(2);
@@ -310,9 +314,12 @@ describe("advanceGame simulation invariants", () => {
     // resources only drop from minTier>=1 enemies), which froze miner/drill at
     // L2 and defined the Tier-0 economy deadlock. See balance.ts.
     expect(nextUpgradeCost(getUpgradeDef("miner"), 1)).toEqual({ gold: 27 });
-    expect(nextUpgradeCost(getUpgradeDef("miner"), 2)).toEqual({ gold: 114, ore: 150 });
-    expect(nextUpgradeCost(getUpgradeDef("drill"), 5)).toEqual({ gold: 1062, ore: 900 });
-    expect(nextUpgradeCost(getUpgradeDef("bot"), 5)).toEqual({ gold: 4908, ore: 900 });
+    // 4.8.0: the gold share of the surcharge dropped (80 → 40, 500 → 120) and
+    // the drill's own base cost is now part ore (110 G + 120 O at level 0).
+    expect(nextUpgradeCost(getUpgradeDef("miner"), 2)).toEqual({ gold: 74, ore: 150 });
+    expect(nextUpgradeCost(getUpgradeDef("drill"), 0)).toEqual({ gold: 110, ore: 120 });
+    expect(nextUpgradeCost(getUpgradeDef("drill"), 5)).toEqual({ gold: 483, ore: 1296 });
+    expect(nextUpgradeCost(getUpgradeDef("bot"), 5)).toEqual({ gold: 4528, ore: 900 });
   });
 
   it("never produces NaN resources over a long run", () => {
@@ -1157,6 +1164,16 @@ describe("zapper enemy", () => {
 });
 
 describe("worker damage funnel (3.1.0)", () => {
+  it("calm workers shed panic instead of building it", () => {
+    let state = createInitialGameState();
+    state.enemies = [];
+    for (const agent of state.agents) agent.panic = 60;
+    for (let i = 0; i < 30; i += 1) state = advanceGame(state);
+    const active = state.agents.filter((a) => a.active);
+    expect(active.length).toBeGreaterThan(0);
+    for (const agent of active) expect(agent.panic).toBeLessThan(60);
+  });
+
   it("damageWorker clamps hp at 0 and flags damage + panic", () => {
     const state = createInitialGameState();
     const agent = state.agents.find((a) => a.active)!;

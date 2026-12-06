@@ -74,7 +74,14 @@ export type UpgradeKey =
   | "sentinel"
   | "archive"
   | "focusedBeam"
-  | "missileLauncher";
+  | "missileLauncher"
+  | "tar"
+  | "dodge"
+  | "packShield"
+  | "smoke"
+  | "shock"
+  | "trade"
+  | "nexusPulse";
 export type StatusTone = "danger" | "toxic" | "ready" | "calm";
 
 export type LogCategory =
@@ -174,6 +181,24 @@ export type Agent = {
    * doesn't path right back through the lane it just fled from.
    */
   spookedTicks: number;
+  /** 4.28 - while > 0 a surrounded worker holds its breakout heading (breakoutDx / breakoutDy). */
+  breakoutTicks: number;
+  breakoutDx: number;
+  breakoutDy: number;
+  /** 4.11 — what the worker is carrying, by resource. Banked only when it reaches its home pad. */
+  cargo: Record<VisibleResourceKey, number>;
+  /** 4.11 — how full the pack is, in mining ticks spent loading (see `HAULING.capacity`). */
+  cargoLoad: number;
+  /** 4.12 - ticks until this worker can drop another tar patch (see `WORKER_DEFENSE.tar`). */
+  tarCooldown: number;
+  /** 4.13 - while > 0 the worker is mid-dodge and takes no damage (see `WORKER_DEFENSE.dodge`). */
+  dodgeTicks: number;
+  /** 4.13 - ticks until this worker can dodge again. */
+  dodgeCooldown: number;
+  /** 4.14 - hits the Pack Shield bubble can still soak; refilled when the worker unloads at its pad. */
+  shieldCharges: number;
+  /** 4.14 - counts down after the bubble soaks a hit: the pop flash shows and the worker bolts. */
+  shieldHitTicks: number;
   /**
    * 4.0 — soft player nudge stamped by `suggestWorkerToNode` (`kind: "node"`) or a
    * forced Send-home command stamped by `suggestWorkerHome` (`kind: "home"`, 4.1.0).
@@ -330,6 +355,8 @@ export type Enemy = {
    */
   latchedWorkerId?: number | null;
   goldRewardBonus?: number;
+  /** 4.17 - tick a Shock Prod last hit this enemy. Turrets favour it for `WORKER_DEFENSE.shock.callOutTicks`. */
+  calledOutAt?: number;
   coreDropOverride?: number;
   /** Fire cooldown for zapper enemies. 0 = ready to fire. */
   fireCooldown?: number;
@@ -409,6 +436,12 @@ export type Stats = {
   /** Running ticks with 3+ corrupted workers simultaneously — resets if count drops below 3. */
   corruptedWorkerOutbreakTicks: number;
   turretsBroken: number;
+  /** 4.13 — workers knocked out by enemies (each one costs a reboot and its cargo). Migration backfills `?? 0`. */
+  workersLost: number;
+  /** 4.19 - gold earned by Trade Post shipments this run. */
+  tradeGold: number;
+  /** 4.25 - Nexus Pulses fired this run. */
+  pulseUses: number;
   eventsExperienced: string[];
   eventTagsInspected: string[];
   touristClicks: number;
@@ -440,6 +473,12 @@ export type Timers = {
   bigEvent: number;
   /** Cooldown between warden spawns. Increments each tick; resets on spawn. */
   warden: number;
+  /**
+   * Render-only: the instant a blended field frame shows, as a fractional tick
+   * (`tick - 1` up to `tick`). Set by `interpolateField` on its copy, never on
+   * sim state, so it is never saved. Absent means the frame is exactly `tick`.
+   */
+  frame?: number;
 };
 
 export type ActiveEvent = {
@@ -468,6 +507,26 @@ export type LostDrone = {
   vx: number;
   wobblePhase: number;
   spawnTick: number;
+};
+
+/** 4.12 - a tar patch dropped by a fleeing worker. Enemies inside `WORKER_DEFENSE.tar.radius` move slower. */
+export type TarPatch = {
+  id: number;
+  x: number;
+  y: number;
+  /** Ticks left before the patch dries up. */
+  ticks: number;
+  /** Enemy speed multiplier inside the patch, fixed when it was dropped. */
+  slow: number;
+};
+
+/** 4.16 - a smoke cloud on the field. Enemies standing in it cannot see workers. */
+export type SmokeCloud = {
+  id: number;
+  x: number;
+  y: number;
+  /** Ticks left before the cloud clears. */
+  ticks: number;
 };
 
 export type GameState = {
@@ -512,6 +571,25 @@ export type GameState = {
   missileSilos: MissileSilo[];
   enemies: Enemy[];
   projectiles: Projectile[];
+  tarPatches: TarPatch[];
+  /** 4.16 - live smoke clouds. */
+  smokeClouds: SmokeCloud[];
+  /** 4.16 - ticks until the Smoke Bomb is ready again. One cooldown for the button and Auto. */
+  smokeCooldown: number;
+  /** 4.16 - Auto: the colony throws the bomb itself when a worker is about to be hit. */
+  smokeAuto: boolean;
+  /** 4.19 - ticks until the Trade Post can send its next shipment. One cooldown for the button and Auto. */
+  tradeCooldown: number;
+  /** 4.19 - Auto: the post sells the surplus itself whenever a shipment is ready. */
+  tradeAuto: boolean;
+  /** 4.19 - gold the last shipment brought in, for the readout beside the button. */
+  tradeLastGold: number;
+  /** 4.25 - ticks until the Nexus Pulse can fire again. One cooldown for the button and Auto. */
+  pulseCooldown: number;
+  /** 4.25 - Auto: the colony fires the pulse itself when enough enemies are on the field and the bank can spare it. */
+  pulseAuto: boolean;
+  /** 4.25 - ticks left on the expanding ring the renderer draws after a pulse. Not used by the sim. */
+  pulseRingTicks: number;
   city: CityState;
   stats: Stats;
   timers: Timers;
@@ -519,6 +597,8 @@ export type GameState = {
   lostDrone: LostDrone | null;
   lostWorkerFound: boolean;
   activeEvents: ActiveEvent[];
+  /** 4.11 — running average of hauled income per second, by resource (bumped on deposit, decays each tick). */
+  haulRate: Record<VisibleResourceKey, number>;
   eventModifiers: {
     yieldMultiplier: number;
     energyRate: number;
@@ -568,6 +648,8 @@ export type UpgradeDef = {
   growth: number;
   effectText: string;
   minTier?: number;
+  /** Hard level cap. Past it the tile reads "maxed" and autobuy skips it. */
+  maxLevel?: number;
 };
 
 export type EventId =
@@ -601,7 +683,6 @@ export type NodeVisual = {
 
 export type EnemyVisual = {
   fill: string;
-  glow: string;
   stroke: string;
   radius: number;
 };
@@ -621,7 +702,10 @@ export type ProgressionDirector = {
 
 export type DerivedState = {
   resources: ResourceMap;
+  /** What arrives on its own each second (the passive share). Away progress pays this. */
   rates: ResourceMap;
+  /** 4.11 — what the haulers banked per second, averaged over the last minute. Display only. */
+  haulRates: Record<VisibleResourceKey, number>;
   fluxRate: number;
   totalIncome: number;
   targetXp: number;
@@ -635,6 +719,8 @@ export type DerivedState = {
   activeCorruptionNodes: number;
   corruptedNodes: number;
   combatThreats: number;
+  /** combatThreats without cloaked enemies: the number the HUD shows. */
+  visibleCombatThreats: number;
   activeTurrets: number;
   activeScouts: number;
   activeSentinels: number;

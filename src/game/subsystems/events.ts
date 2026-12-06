@@ -3,7 +3,7 @@ import { EVENT_TICK } from "@/game/constants";
 import { activateEvent, EVENT_DEFS, recomputeEventModifiers } from "@/game/events/eventDefs";
 import { computeDerived } from "@/game/selectors";
 import type { GameState } from "@/game/types";
-import { elapsedTicks, appendLog } from "@/game/utils";
+import { dayFactor, elapsedTicks, appendLog } from "@/game/utils";
 
 const BIG_EVENT_TICK_MIN = 30 * 30;
 const BIG_EVENT_TICK_MAX = 90 * 30;
@@ -11,12 +11,6 @@ const LOST_DRONE_SCORE_THRESHOLD = 9 * PROGRESSION.tiersPerScore;
 
 function rollBigEventInterval(state: GameState) {
   return Math.floor(BIG_EVENT_TICK_MIN + state.rng.next() * (BIG_EVENT_TICK_MAX - BIG_EVENT_TICK_MIN));
-}
-
-function getNightFactor(runtimeMs: number) {
-  const cycleMs = 30 * 60_000;
-  const dayPhase = (runtimeMs % cycleMs) / cycleMs;
-  return Math.sin(dayPhase * Math.PI * 2) * 0.5 + 0.5;
 }
 
 function stepAmbientMessages(state: GameState) {
@@ -106,7 +100,7 @@ export function stepEvents(state: GameState) {
   );
   if (!eligible.length) return;
 
-  const isNight = getNightFactor(state.stats.runtimeMs) < 0.5;
+  const isNight = dayFactor(state.stats.runtimeMs) < 0.5;
   const adjustedWeight = (id: string, weight: number) => {
     if (isNight && (id === "xeno_bloom" || id === "dust_storm" || id === "null_surge")) return weight * 2.0;
     if (isNight && id === "core_breach") return weight * 1.4;
