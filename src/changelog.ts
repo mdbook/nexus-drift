@@ -16,6 +16,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.30.4",
+    badge: "Housekeeping",
+    summary: "Nothing new to play with. One internal check stopped failing at random.",
+    sections: [
+      {
+        title: "Under the hood",
+        items: [
+          "A worker speed test built a random world each run and failed on a few unlucky layouts, which could block a release. It now uses a fixed world. No gameplay changes.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.30.3",
     badge: "Live",
     summary: "The new screenshots from 4.30.2 go out to the main site.",
