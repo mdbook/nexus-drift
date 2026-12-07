@@ -138,6 +138,17 @@ Production builds on other hosts are unaffected. To ship fully-branded raster de
 
 Favicon assets live across `public/nexus-drift.svg`, `public/nexus-drift.png`, `public/favicon.ico`, `public/favicon-32x32.png`, `public/favicon-16x16.png`, `public/apple-touch-icon.png`, and `public/site.webmanifest`. Social embeds intentionally remain pointed at `public/og-image.png` — do not swap embed art when only the favicon changes.
 
+### Screenshots
+
+Two images show the game UI and go stale when the look changes: `docs/screenshots/colony.jpg` (README hero, 1440x900 JPEG) and `public/og-image.png` (link preview card, 1200x630 PNG). Retake both after a visible UI change. There is no capture script; the recipe is short:
+
+1. Open a build in a 1440x900 browser window on a fresh save and close the tour.
+2. Open the admin terminal, run `preset midgame`, close the terminal.
+3. Turn on Idle Mode, run at 4x for about two minutes so the city and defenses fill in, then drop back to 1x.
+4. Take the hero when no achievement toast is on screen. For the preview card, resize the window to 1440x756, take the shot and scale it to 1200x630.
+
+When `og-image.png` changes, bump the `?v=` value on both image URLs in `index.html` so link previews refetch it, and keep the `og:image:width` / `og:image:height` tags matching the file.
+
 ## ESLint Carve-Outs
 
 ESLint intentionally ignores `.claude/` so local agent configuration and auxiliary worktrees do not create parser-root conflicts during `npm run lint`. ESLint `no-explicit-any` is set to `error` — any `any` will fail the build.
