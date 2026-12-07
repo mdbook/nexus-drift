@@ -16,6 +16,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.30.2",
+    badge: "Fresh Shots",
+    summary: "The screenshots finally match the game you are looking at.",
+    sections: [
+      {
+        title: "Look",
+        items: [
+          "The link preview card (the picture that shows up when you share the game in a chat) now shows the current look instead of a very old one.",
+          "The README screenshot was retaken from the current game as well. No gameplay changes.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.30.1",
     badge: "Live",
     summary: "Everything from 4.6.0 through 4.30.0 goes out to the main site.",
