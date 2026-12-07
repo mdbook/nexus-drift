@@ -16,6 +16,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.30.3",
+    badge: "Live",
+    summary: "The new screenshots from 4.30.2 go out to the main site.",
+    sections: [
+      {
+        title: "Release",
+        items: [
+          "No gameplay changes from 4.30.2. This version number marks the move from beta to the main site.",
+        ],
+      },
+    ],
+  },
+  {
     version: "4.30.2",
     badge: "Fresh Shots",
     summary: "The screenshots finally match the game you are looking at.",
