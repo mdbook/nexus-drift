@@ -2087,7 +2087,8 @@ describe("worker class abilities (3.0.0 Step 6)", () => {
     // movement after one stepWorkers tick. Single node + cleared enemies ensures
     // the miner never re-targets to a different node mid-test.
     const runTest = (speedMod: number) => {
-      const state = createInitialGameState();
+      // Seeded: some random layouts put node 0 low by the city, where the miner gets pushed off its line.
+      const state = createInitialGameState(12345);
       state.nodes = [state.nodes[0]]; // single node → no re-targeting surprise
       state.enemies = [];
       const miner = getAgent(state, "miner");
