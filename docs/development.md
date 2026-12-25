@@ -2,18 +2,18 @@
 
 ## Setup
 
-You need Node.js 20 or newer (CI and the Docker image use 20) and npm.
+You need Node.js 24 or newer (CI and the Docker image use 24) and npm.
 
 ```bash
 npm ci
-npm run dev      # Vite dev server, reachable on your LAN
+npm run dev      # Vite dev server, on this machine only
 ```
 
 ## Scripts
 
 ```bash
 npm run typecheck     # type checking
-npm test              # unit tests (583 tests)
+npm test              # unit tests (609 tests)
 npm run lint
 npm run format:check
 npm run build         # typecheck + production build into dist/
@@ -23,7 +23,7 @@ npm run sim           # headless simulation harness (below)
 
 ## Testing
 
-583 tests across `src/game/__tests__/`, `src/sim/`, `src/lib/`, and `src/components/`. See [docs/agent/operations.md](agent/operations.md) for the per-file breakdown.
+609 tests across `src/game/__tests__/`, `src/sim/`, `src/lib/`, and `src/components/`. See [docs/agent/operations.md](agent/operations.md) for the per-file breakdown.
 
 ## Beta indicator
 
@@ -51,7 +51,7 @@ npm run sim -- --seed 42 --ticks 5000 --trace --out run.json
 - `--trace` captures decision traces into `result.traces`. Tracing doesn't change the sim; the run is byte-identical with it off.
 - `--out <path>` writes JSON to a file instead of stdout.
 
-Export uses plain `JSON.stringify`, and the output reloads through the existing `migrateGameState` path. See [`docs/agent/sim-harness.md`](docs/agent/sim-harness.md) for the full API and design.
+Export uses plain `JSON.stringify`, and the output reloads through the existing `migrateGameState` path. See [`docs/agent/sim-harness.md`](agent/sim-harness.md) for the full API and design.
 
 ## Build and deploy
 
@@ -76,4 +76,6 @@ GitLab CI runs:
 - **image build**: a Kaniko build that publishes the container image
 - **notifications**: success and failure alerts
 
-Release images are built only for `main` and `dev`. Each build publishes the commit SHA, `:latest`, and the exact `package.json` version tag (`dev` also keeps `:dev`). CI fails if that version tag already exists, so a version can't be silently retargeted.
+Release images are built only for `main` and `dev`. A push publishes the commit SHA and the exact `package.json` version tag; `main` also moves `:latest` and `dev` also moves `:dev`. Only `main` publishes `:latest`. CI fails if the version tag already exists, or if it can't tell, so a version can't be silently retargeted.
+
+The weekly scheduled pipeline rebuilds `main` to pick up base image updates. It runs the same **verify** checks first, then publishes only `:latest` and a dated tag such as `:2026-01-31`. It never touches a version tag.

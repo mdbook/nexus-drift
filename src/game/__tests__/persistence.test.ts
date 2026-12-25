@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadSavedAt, loadSavedState, SAVE_KEY, saveGameState } from "@/game/persistence";
+import { BACKUP_KEY_PREFIX, loadSavedAt, loadSavedState, SAVE_KEY, saveGameState } from "@/game/persistence";
 import { createInitialGameState, migrateGameState, SCHEMA_VERSION } from "@/game/factories";
 import { advanceGame } from "@/game/advanceGame";
 
@@ -105,6 +105,126 @@ describe("persistence load/save round-trip", () => {
   });
 });
 
+describe("saves are never lost", () => {
+  let storage: ReturnType<typeof installLocalStorageShim>;
+
+  beforeEach(() => {
+    storage = installLocalStorageShim();
+  });
+
+  afterEach(() => {
+    delete (globalThis as unknown as { localStorage?: unknown }).localStorage;
+  });
+
+  /** A browser tab: its own copy of the module, sharing localStorage, that has just loaded the save. */
+  async function openTab() {
+    vi.resetModules();
+    const tab = await import("@/game/persistence");
+    const game = tab.loadSavedState();
+    return {
+      ...tab,
+      game,
+      save: (gold: number) => {
+        game.resources.gold = gold;
+        tab.saveGameState(game);
+      },
+      notice: () => tab.saveNoticeStore.get()?.reason ?? null,
+    };
+  }
+
+  function storedGold() {
+    const save = JSON.parse(storage.getItem(SAVE_KEY)!) as { resources: { gold: number } };
+    return save.resources.gold;
+  }
+
+  function backups() {
+    const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)!);
+    return keys.filter((key) => key.startsWith(BACKUP_KEY_PREFIX)).map((key) => storage.getItem(key));
+  }
+
+  it.each(["old tab first", "new tab first"])("two tabs close, %s: the newer run stays", async (order) => {
+    const oldTab = await openTab();
+    oldTab.save(100);
+    const newTab = await openTab();
+    newTab.save(500);
+
+    const closeOld = () => oldTab.save(101);
+    const closeNew = () => newTab.save(900);
+    if (order === "old tab first") {
+      closeOld();
+      closeNew();
+    } else {
+      closeNew();
+      closeOld();
+    }
+
+    expect(storedGold()).toBe(900);
+    expect(oldTab.notice()).toBe("changed-elsewhere");
+    expect(newTab.notice()).toBeNull();
+  });
+
+  it("New Game is not undone by a second open tab", async () => {
+    const first = await openTab();
+    first.save(700);
+    const second = await openTab();
+
+    first.clearSavedState();
+    second.save(701);
+    expect(storage.getItem(SAVE_KEY)).toBeNull();
+    expect(second.notice()).toBe("changed-elsewhere");
+
+    // The first tab reloads into the new run, which saves as usual.
+    const reloaded = await openTab();
+    reloaded.save(5);
+    second.save(702);
+    expect(storedGold()).toBe(5);
+    expect(reloaded.notice()).toBeNull();
+  });
+
+  it.each([
+    ["malformed JSON", "{not valid json"],
+    ["missing resources", JSON.stringify({ schemaVersion: SCHEMA_VERSION })],
+    ["an entry the migration chokes on", JSON.stringify({ resources: {}, upgrades: {}, nodes: [null] })],
+  ])("a broken save (%s) is backed up before the new game saves", async (_name, broken) => {
+    storage.setItem(SAVE_KEY, broken);
+    storage.setItem(`${SAVE_KEY}:savedAt`, "1700000000000");
+
+    const tab = await openTab();
+    expect(backups()).toEqual([broken]);
+    expect(tab.notice()).toBe("broken-save");
+    expect(tab.loadSavedAt()).toBeNull(); // no away income from the lost run
+
+    tab.save(3);
+    expect(storedGold()).toBe(3);
+    expect(backups()).toEqual([broken]);
+  });
+
+  it("a broken save that cannot be backed up is left in place", async () => {
+    storage.setItem(SAVE_KEY, "{not valid json");
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+
+    const tab = await openTab();
+    expect(tab.notice()).toBe("backup-failed");
+    tab.save(3);
+    expect(storage.getItem(SAVE_KEY)).toBe("{not valid json");
+  });
+
+  it("a save from a newer version is never overwritten or wiped", async () => {
+    const newer = JSON.stringify({ ...serializedSave(7), schemaVersion: SCHEMA_VERSION + 1 });
+    storage.setItem(SAVE_KEY, newer);
+    storage.setItem(`${SAVE_KEY}:savedAt`, "1700000000000");
+
+    const tab = await openTab();
+    expect(tab.notice()).toBe("newer-save");
+    expect(tab.loadSavedAt()).toBeNull();
+    tab.save(3);
+    tab.clearSavedState();
+    expect(storage.getItem(SAVE_KEY)).toBe(newer);
+  });
+});
+
 describe("v13 autobuy-flag migration", () => {
   it("a pre-13 (3.x) save comes up with master=all, empty flags, and schema 13", () => {
     const raw = serializedSave(7);
@@ -167,6 +287,7 @@ describe("4.0 onboarding flag (state.meta)", () => {
     expect(migrateGameState(raw as RawSave).meta.v4OnboardingSeen).toBe(true);
 
     // Round-trip a not-yet-seen fresh save through disk — the flag survives.
+    loadSavedState(); // as the app does on start: a tab only writes over a save it has seen
     const fresh = createInitialGameState(14);
     fresh.meta.v4OnboardingSeen = false;
     saveGameState(fresh);

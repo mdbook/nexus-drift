@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-You need Node.js 20 or newer.
+You need Node.js 24 or newer.
 
 ## Before you open a PR
 

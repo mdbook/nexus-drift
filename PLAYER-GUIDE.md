@@ -28,8 +28,10 @@ let it run.
 4. **Score climbs and tiers unlock.** As the colony develops, its **score**
    rises and pulls you up through **tiers**. Each tier unlocks new upgrades,
    tougher enemies and more of the map's story.
-5. **Prestige loops the sector.** Once you're dominant you can prestige: reset
-   the run for a permanent bonus and climb again, faster each time.
+5. **Prestige loops the sector.** Once you're dominant the colony prestiges by
+   itself: it resets the run for a permanent bonus and climbs again, faster each
+   time. There's no button for it, and it only happens while autobuy is set to
+   **All** or **Custom**.
 
 You win by getting stronger. There's no lose screen; a bad wave sets you back
 but doesn't end the game.
@@ -145,7 +147,7 @@ manual, fully idle, or anywhere in between.
 
 ## The Field Archive (lore + secrets)
 
-Tap the **archive** button in the sidebar to open the **Field Archive**, the
+Tap the **archive** button in the header to open the **Field Archive**, the
 in-game codex. It catalogs every worker, enemy, resource, defense and event,
 and it hides a **deeper story**: the truth about the Nexus buried under your
 colony, the Drift that spawns the hostiles, and what prestige's loop really is.

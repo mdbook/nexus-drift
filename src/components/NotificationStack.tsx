@@ -27,6 +27,7 @@ import type {
   Notification,
   NotificationTone,
 } from "@/game/notifications";
+import type { SaveNotice, SaveNoticeReason } from "@/game/persistence";
 import type { EnemyKind } from "@/game/types";
 
 /**
@@ -111,8 +112,28 @@ const ENEMY_INFO: Record<EnemyKind, { title: string; tagline: string }> = {
   warden: { title: "Warden", tagline: "Does not fight. Infects. Vanishes." },
 };
 
+/** The title has to carry the message alone: short screens hide the detail line. */
+const SAVE_NOTICE_TEXT: Record<SaveNoticeReason, { title: string; detail: string }> = {
+  "changed-elsewhere": {
+    title: "This tab stopped saving",
+    detail: "The save changed in another tab. Reload this one to pick it up.",
+  },
+  "newer-save": {
+    title: "This run is not being saved",
+    detail: "Your save is from a newer version and was left alone. Reload to update.",
+  },
+  "broken-save": {
+    title: "Save broken, new game started",
+    detail: "Your old save could not be loaded. A backup copy is kept in this browser.",
+  },
+  "backup-failed": {
+    title: "This run is not being saved",
+    detail: "Your old save could not be loaded or backed up, so it was left alone.",
+  },
+};
+
 type Props = {
-  notifications: readonly Notification[];
+  notifications: readonly (Notification | SaveNotice)[];
   onDismiss: (id: string) => void;
   onAction: (action: NotificationAction) => void;
   /** Full screen field: stack down from the top right, under the resource pills and the leave button. */
@@ -168,11 +189,13 @@ function NotificationCard({
   onDismiss,
   onAction,
 }: {
-  notification: Notification;
+  notification: Notification | SaveNotice;
   onDismiss: () => void;
   onAction: (action: NotificationAction) => void;
 }) {
   switch (notification.kind) {
+    case "save-notice":
+      return <SaveNoticeBody notice={notification} onDismiss={onDismiss} />;
     case "achievement":
       return <AchievementBody notification={notification} onDismiss={onDismiss} />;
     case "enemy-discovered":
@@ -300,6 +323,32 @@ function EnemyDiscoveredBody({
             <BookOpen className="h-3 w-3" />
             View archive
           </button>
+        </div>
+      </div>
+      <DismissButton onClick={onDismiss} accent="text-white/70" />
+    </NotificationFrame>
+  );
+}
+
+function SaveNoticeBody({ notice, onDismiss }: { notice: SaveNotice; onDismiss: () => void }) {
+  const tone = TONE.combat;
+  const { title, detail } = SAVE_NOTICE_TEXT[notice.reason];
+
+  return (
+    <NotificationFrame tone={tone} ariaLabel={`${title}. ${detail}`}>
+      <div className={`mt-0.5 shrink-0 ${tone.accent}`}>
+        <AlertTriangle className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div
+          className={`flex items-center gap-1.5 text-[9px] uppercase tracking-[0.22em] ${tone.badge.split(" ").slice(-1)[0]}`}
+        >
+          <span className={`h-1 w-1 rounded-full ${tone.dot}`} />
+          Save problem
+        </div>
+        <div className={`mt-0.5 truncate text-sm font-semibold ${tone.accent}`}>{title}</div>
+        <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/55 land:hidden short:hidden">
+          {detail}
         </div>
       </div>
       <DismissButton onClick={onDismiss} accent="text-white/70" />
