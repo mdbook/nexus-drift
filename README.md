@@ -21,7 +21,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
   <a href="https://github.com/mdbook/nexus-drift/actions/workflows/pages.yml"><img src="https://github.com/mdbook/nexus-drift/actions/workflows/pages.yml/badge.svg" alt="Pages deploy"></a>
-  <img src="https://img.shields.io/badge/node-20%2B-339933" alt="Node 20+">
+  <img src="https://img.shields.io/badge/node-24%2B-339933" alt="Node 24+">
   <img src="https://img.shields.io/badge/TypeScript-React%20%2B%20Vite-3178C6" alt="TypeScript, React and Vite">
 </p>
 
@@ -31,7 +31,7 @@ Nexus Drift is a colony sim built with React, TypeScript and Vite. Your drones m
 
 ## Quick start
 
-The fastest way is to [play it online](https://mdbook.github.io/nexus-drift/). To run it yourself you need Node.js 20+ and Git.
+The fastest way is to [play it online](https://mdbook.github.io/nexus-drift/). To run it yourself you need Node.js 24+ and Git.
 
 ```bash
 git clone https://github.com/mdbook/nexus-drift

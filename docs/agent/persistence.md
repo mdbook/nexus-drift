@@ -8,6 +8,12 @@
 
 Autosaves to `localStorage["nexusDriftSave"]` every 30 seconds, plus a flush whenever the tab is hidden or closed (`visibilitychange` → hidden and `pagehide` in `useGameLoop`). New Game goes through `clearSavedState()`, which removes the save and drops any later save on that page so the close-flush during the reload cannot write the wiped run back. Saves carry a `schemaVersion` field (currently `13`). The sound switch (4.20.0) is its own key, `localStorage["nexusDriftSound"]` (`"on"` / `"off"`, missing means off), so wiping the save does not touch it.
 
+`persistence.ts` guards the save in three ways. Each one sets `saveNoticeStore`, which `App.tsx` puts at the head of the notification stack; it is page state, not part of `GameState`.
+
+- **Another tab changed it.** The module remembers the raw save this tab last read or wrote. If storage holds anything else (or nothing, after a New Game elsewhere), `saveGameState` refuses and the tab stops saving for good. A tab must call `loadSavedState()` before it can write over an existing save.
+- **It cannot be loaded.** The raw text moves to `nexusDriftSave:backup:<time>` before the new game starts. If that copy fails, the save stays put and the page does not save.
+- **It is from a newer version.** A save whose `schemaVersion` is above `SCHEMA_VERSION` is never overwritten, and New Game does not remove it.
+
 `migrateGameState()` in `factories.ts` always stamps `SCHEMA_VERSION` on the returned state and handles older saves gracefully via defensive `?? defaultValue` fallbacks for every backfillable field.
 
 Save migration must restore the serialized RNG state from `rng.state`, not just `citySeed`, or long-run determinism breaks after reload.

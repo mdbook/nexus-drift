@@ -89,7 +89,7 @@ import {
 import { FieldPopover, type PopoverTarget } from "@/components/FieldPopover";
 import { V4OnboardingCard } from "@/components/V4OnboardingCard";
 import { applyAwayProgress } from "@/game/awayProgress";
-import { clearSavedState, loadSavedAt, loadSavedState } from "@/game/persistence";
+import { clearSavedState, loadSavedAt, loadSavedState, saveNoticeStore } from "@/game/persistence";
 import {
   purchaseFailReason,
   purchaseUpgrade,
@@ -109,6 +109,7 @@ import { smokeTarget, throwSmoke } from "@/game/subsystems/workerDefense";
 import { useLowFxMode } from "@/hooks/useLowFxMode";
 import { useSound } from "@/hooks/useSound";
 import { INITIAL_MANUAL_OVERRIDE_SEQUENCE, recordManualOverrideClick } from "@/lib/manualOverride";
+import { useValueStore } from "@/lib/valueStore";
 
 function useAdminPanel() {
   const [open, setOpen] = useState(false);
@@ -598,6 +599,11 @@ export default function App() {
     initialGame,
     speed,
     !lowFxMode
+  );
+  const saveNotice = useValueStore(saveNoticeStore);
+  const notifications = useMemo(
+    () => (saveNotice ? [saveNotice, ...uiGame.notifications] : uiGame.notifications),
+    [saveNotice, uiGame.notifications]
   );
   const {
     liveVersion,
@@ -1510,13 +1516,17 @@ export default function App() {
       />
 
       <NotificationStack
-        notifications={uiGame.notifications}
+        notifications={notifications}
         topRight={fieldFull.full}
-        onDismiss={(id) =>
+        onDismiss={(id) => {
+          if (id === saveNotice?.id) {
+            saveNoticeStore.set(null);
+            return;
+          }
           mutateGame((next) => {
             dismissNotification(next, id);
-          })
-        }
+          });
+        }}
         onAction={(action: NotificationAction) => {
           if (action.kind === "open-wiki") {
             setWikiInitialEntryId(action.entryId);

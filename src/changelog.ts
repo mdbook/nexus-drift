@@ -21,6 +21,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     summary: "The new screenshots from 4.30.2 go out to the main site.",
     sections: [
       {
+        title: "Saves",
+        items: [
+          "An old tab can no longer overwrite a newer save or undo a New Game. It stops saving and tells you.",
+          "A save that cannot be loaded is kept as a backup copy in your browser before a new game starts, and you get a message.",
+          "A save from a newer version of the game is left alone.",
+        ],
+      },
+      {
         title: "Release",
         items: [
           "No gameplay changes from 4.30.2. This version number marks the move from beta to the main site.",
