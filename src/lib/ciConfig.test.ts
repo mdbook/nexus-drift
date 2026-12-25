@@ -31,6 +31,12 @@ describe("build and dev setup", () => {
     expect(versions[0]).toBeGreaterThanOrEqual(24);
   });
 
+  it("Vite is at a release with the dev server fixes", () => {
+    const lock = JSON.parse(read("package-lock.json")) as { packages: Record<string, { version: string }> };
+    const [major, minor, patch] = lock.packages["node_modules/vite"].version.split(".").map(Number);
+    expect(major * 1_000_000 + minor * 1_000 + patch).toBeGreaterThanOrEqual(6_004_006);
+  });
+
   it("the image follows the nginx stable branch instead of a fixed release", () => {
     expect(read("Dockerfile")).toMatch(/^FROM nginx:stable-alpine$/m);
   });

@@ -16,9 +16,9 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "4.30.3",
-    badge: "Live",
-    summary: "The new screenshots from 4.30.2 go out to the main site.",
+    version: "4.30.5",
+    badge: "Safe Saves",
+    summary: "Your save is much harder to lose.",
     sections: [
       {
         title: "Saves",
@@ -28,6 +28,13 @@ export const CHANGELOG: ChangelogEntry[] = [
           "A save from a newer version of the game is left alone.",
         ],
       },
+    ],
+  },
+  {
+    version: "4.30.3",
+    badge: "Live",
+    summary: "The new screenshots from 4.30.2 go out to the main site.",
+    sections: [
       {
         title: "Release",
         items: [

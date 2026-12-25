@@ -356,7 +356,7 @@ function SaveNoticeBody({ notice, onDismiss }: { notice: SaveNotice; onDismiss: 
   );
 }
 
-const AWAY_KEYS =["gold", "ore", "gems", "energy"] as const;
+const AWAY_KEYS = ["gold", "ore", "gems", "energy"] as const;
 
 function AwayBody({ notification, onDismiss }: { notification: AwayNotification; onDismiss: () => void }) {
   const tone = TONE[notification.tone];

@@ -13,7 +13,7 @@ npm run dev      # Vite dev server, on this machine only
 
 ```bash
 npm run typecheck     # type checking
-npm test              # unit tests (608 tests)
+npm test              # unit tests (609 tests)
 npm run lint
 npm run format:check
 npm run build         # typecheck + production build into dist/
@@ -23,7 +23,7 @@ npm run sim           # headless simulation harness (below)
 
 ## Testing
 
-608 tests across `src/game/__tests__/`, `src/sim/`, `src/lib/`, and `src/components/`. See [docs/agent/operations.md](agent/operations.md) for the per-file breakdown.
+609 tests across `src/game/__tests__/`, `src/sim/`, `src/lib/`, and `src/components/`. See [docs/agent/operations.md](agent/operations.md) for the per-file breakdown.
 
 ## Beta indicator
 
