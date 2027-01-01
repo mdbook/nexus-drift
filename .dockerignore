@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+.gitignore
+.gitlab-ci.yml
+.claude
+reference
+docs
+README.md
+*.md
+npm-debug.log*
